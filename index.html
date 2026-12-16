@@ -145,6 +145,11 @@ footer .row{justify-content:space-between;gap:2px}
 #mode button[aria-pressed=true]{background:var(--thumb);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.1),0 3px 10px -4px rgba(0,0,0,.18)}
 #mode button[data-m=flag][aria-pressed=true]{background:var(--acc);color:#fff}
 [data-skin=mono] #mode button[data-m=flag][aria-pressed=true]{color:var(--bg)}
+@media(max-width:429px){.tool{font-size:12px;padding:2px;min-width:46px}#mode button{font-size:14px;padding:0 10px}}
+@media(max-width:374px){.tool{min-width:44px}#mode button{font-size:13px;padding:0 7px}}
+@media(max-width:349px){.tool{font-size:11px}#mode button{font-size:12px;padding:0 5px}#tools{gap:0}}
+#mode .ml{display:grid}#mode .ml>span{grid-area:1/1}#mode .ml>span+span,#mode .hyp .ml>span:first-child{visibility:hidden}#mode .hyp .ml>span+span{visibility:visible}
+#mode button.hyp[data-m=flag][aria-pressed=true]{background:color-mix(in srgb,var(--acc) 13%,var(--thumb));color:var(--ink);outline:1.5px dashed var(--acc);outline-offset:-1.5px}
 .panel{max-width:900px;margin:0 auto 8px;max-height:40vh;max-height:40dvh;overflow:auto;-webkit-user-select:text;user-select:text;background:var(--soft);border-radius:18px;padding:14px 16px}
 .panel b{font-size:17px;font-weight:600;letter-spacing:-.02em;display:block;line-height:1.25}
 .panel p{margin:4px 0 10px;font-size:15px;line-height:1.45}
@@ -338,7 +343,7 @@ li.on .sv path,.sv.on path{fill:var(--prize);stroke:var(--gold)}
     <button class="tool" id="bHint"></button>
     <div id="mode" role="group" aria-label="Modo de toque">
       <button data-m="dig">Abrir</button>
-      <button data-m="flag">Bandera</button>
+      <button data-m="flag"><span class="ml"><span>Bandera</span><span>Hipótesis</span></span></button>
     </div>
     <button class="tool" id="bOut" aria-label="Alejar"></button>
     <button class="tool" id="bIn" aria-label="Acercar"></button>
@@ -363,6 +368,7 @@ const pl=(n,a,b)=>n===1?a:b;
 const ico=(d,x='')=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${x}>${d}</svg>`;
 const I={
   flag:'<svg viewBox="0 0 24 24"><path d="M7 3.5v17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7.8 4.5h10.4l-3 4 3 4H7.8z" style="fill:var(--acc);stroke:#fff;stroke-width:1.5;stroke-linejoin:round"/></svg>',
+  flagT:'<svg viewBox="0 0 24 24"><path d="M7 3.5v17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8 5h9.6l-2.8 3.75 2.8 3.75H8z" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round"/></svg>',
   mine:'<svg viewBox="0 0 24 24"><path d="M12 3v3.2M12 17.8V21M3 12h3.2M17.8 12H21M5.6 5.6l2.3 2.3M16.1 16.1l2.3 2.3M5.6 18.4l2.3-2.3M16.1 7.9l2.3-2.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="5.6" fill="currentColor"/><circle cx="10.2" cy="10.2" r="1.5" fill="#fff" opacity=".75"/></svg>',
   reset:ico('<path d="M20 12a8 8 0 1 1-2.35-5.65"/><path d="M19.5 3.8v4.6h-4.6"/>'),
   ok:ico('<path d="M5 12.5l4.5 4.5L19 7.5"/>',' stroke-width="2.4"'),
@@ -529,7 +535,7 @@ function playDaily(k){
   if(TR)exitTrain(true);
   closeHint(true);close();
   const ti=tierOf(k),t=DAILY[ti],prev=S;
-  S=blank('daily',t.r,t.c,t.m);if(prev)S.mode=prev.mode;
+  S=blank('daily',t.r,t.c,t.m);if(prev){S.mode=prev.mode;S.hyp=prev.hyp}
   S.date=k;S.tier=ti;S.live=k===today();S.status='gen';S.ngReq=true;
   store.last='daily';save();
   build();fit();render();saveGame(true);
@@ -553,7 +559,7 @@ let toastT=0;
 function toast(t,ms=2600){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),ms)}
 const untoast=()=>{clearTimeout(toastT);$('#toast').classList.remove('on')};
 
-function blank(d,r,c,m){const n=r*c;return {d,r,c,m,mine:Array(n).fill(0),num:Array(n).fill(0),open:Array(n).fill(0),flag:Array(n).fill(0),status:'ready',t0:0,el:0,hist:[],log:[],init:'',assist:false,counted:false,boom:-1,last:-1,mode:'dig',zoomed:false,cs:0,clicks:0,flagged:false,undoBoom:false,ng:false,ngReq:store.settings.ng,bv:0,grade:null,pre:null,hints:0,waiting:false,paused:false,strict:store.settings.strict,strictFail:-1,challenge:null}}
+function blank(d,r,c,m){const n=r*c;return {d,r,c,m,mine:Array(n).fill(0),num:Array(n).fill(0),open:Array(n).fill(0),flag:Array(n).fill(0),status:'ready',t0:0,el:0,hist:[],log:[],init:'',assist:false,counted:false,boom:-1,last:-1,mode:'dig',hyp:false,zoomed:false,cs:0,clicks:0,flagged:false,undoBoom:false,ng:false,ngReq:store.settings.ng,bv:0,grade:null,pre:null,hints:0,waiting:false,paused:false,strict:store.settings.strict,strictFail:-1,challenge:null}}
 function setMines(m){S.mine=m.slice();S.num=counts(S.r,S.c,S.mine)}
 function useBoard(g){setMines(g.mine);S.ng=S.ngReq&&g.ok;S.grade=g.g||null;S.pre=null;S.status='play';S.el=0;S.t0=Date.now()}
 
@@ -565,7 +571,7 @@ function newGame(d){
   if(TR)exitTrain(true);
   closeHint(true);
   const {r,c,m}=dims(d),prev=S;
-  S=blank(d,r,c,m);if(prev)S.mode=prev.mode;
+  S=blank(d,r,c,m);if(prev){S.mode=prev.mode;S.hyp=prev.hyp}
   store.last=d;save();
   pregen();
   build();fit();render();saveGame(true);
@@ -623,9 +629,9 @@ function opUndo(){
 function applyOp(k,i,v){
   if(k==='u'){opUndo();return}
   push();
-  if(k==='o'){if(S.flag[i]===2)S.flag[i]=0;openCell(i);check()}
-  else if(k==='f'){S.flag[i]=v;if(v===1)S.flagged=true}
-  else if(k==='c'){for(const j of nb(i))if(!S.open[j]&&S.flag[j]!==1){if(S.status!=='play')break;openCell(j)}check()}
+  if(k==='o'){if(S.flag[i]>1)S.flag[i]=0;openCell(i);check()}
+  else if(k==='f'){S.flag[i]=v;if(v===1||v===3)S.flagged=true}
+  else if(k==='c'){for(const j of nb(i))if(!S.open[j]&&S.flag[j]!==1&&S.flag[j]!==3){if(S.status!=='play')break;openCell(j)}check()}
   else if(k==='a'){for(const j of nb(i))if(!S.open[j])S.flag[j]=1;S.flagged=true}
   else if(k==='x'){S.strictFail=i;end(false)}
 }
@@ -634,7 +640,7 @@ function doOp(k,i,v){if(!SIM){if(HINT)closeHint();if(S.waiting){S.waiting=false;
 function chordAct(i){
   if(TR||RP||S.paused||!S.num[i]||S.status!=='play')return;
   S.li=i;
-  const ns=nb(i),fl=ns.filter(j=>S.flag[j]===1).length,todo=ns.filter(j=>!S.open[j]&&S.flag[j]!==1);
+  const ns=nb(i),fl=ns.filter(j=>S.flag[j]===1).length,todo=ns.filter(j=>!S.open[j]&&S.flag[j]!==1&&S.flag[j]!==3);
   if(fl===S.num[i]&&todo.length){S.clicks++;buzz(8);const bad=unproven(todo);doOp(bad!=null?'x':'c',bad!=null?bad:i);render();return}
   if(store.settings.autoflag&&!store.settings.nf){const cl=ns.filter(j=>!S.open[j]);if(cl.length===S.num[i]&&cl.some(j=>S.flag[j]!==1)){S.clicks++;doOp('a',i);render()}}
 }
@@ -652,8 +658,8 @@ function act(i,sec){
   S.li=i;
   const flagMode=!store.settings.nf&&((S.mode==='flag')!==sec);
   if(S.open[i]){if(store.settings.chord&&!store.settings.nf)chordAct(i);return}
-  if(flagMode){if(S.status!=='play')return;S.clicks++;doOp('f',i,store.settings.q?(S.flag[i]+1)%3:(S.flag[i]?0:1));buzz(12);render();return}
-  if(S.flag[i]===1)return;
+  if(flagMode){if(S.status!=='play')return;S.clicks++;const f=S.flag[i],t=S.hyp&&!sec;doOp('f',i,t?(f===3?0:3):f===3?1:store.settings.q?(f+1)%3:(f?0:1));buzz(t?8:12);render();return}
+  if(S.flag[i]===1||S.flag[i]===3)return;
   S.clicks++;
   if(S.status==='ready'){firstOpen(i);return}
   const bad=unproven([i]);
@@ -943,6 +949,7 @@ function render(){
     if(S.open[i]){cls+=' o';if(S.num[i]){cls+=' n'+S.num[i];c=S.num[i]}}
     else if((lost&&S.mine[i]&&S.flag[i]!==1)||(h&&h.wrong===i&&S.mine[i])){cls+=' o m'+(i===S.boom||(h&&h.wrong===i)?' x':'');c=I.mine}
     else if(S.flag[i]===1){cls+=' f'+(lost&&!S.mine[i]?' w':'');c=I.flag}
+    else if(S.flag[i]===3){cls+=' f t';c=I.flagT}
     else if(S.flag[i]===2){cls+=' q';c='?'}
     if(lost&&i===S.strictFail){cls+=' sx';if(!S.mine[i])c='?'}
     if(S.status==='ready'&&S.pre&&S.pre.start===i)cls+=' sm';
@@ -971,7 +978,7 @@ function render(){
   $('#mines').innerHTML=I.mine+'<span>'+(vis?'—':String(S.m-flags).padStart(3,'0'))+'</span>';
   const r=$('#reset');r.className=S.status==='won'?'won':lost?'lost':S.status==='gen'?'gen':'';r.innerHTML=S.status==='won'?I.ok:I.reset;
   const nf=store.settings.nf;
-  for(const b of $('#mode').children){b.setAttribute('aria-pressed',nf?b.dataset.m==='dig':b.dataset.m===S.mode);if(b.dataset.m==='flag')b.disabled=nf}
+  for(const b of $('#mode').children){b.setAttribute('aria-pressed',nf?b.dataset.m==='dig':b.dataset.m===S.mode);if(b.dataset.m==='flag'){b.disabled=nf;b.classList.toggle('hyp',!!S.hyp&&!nf)}}
   $('#bUndo').disabled=!S.hist.length;$('#bHint').disabled=!(S.status==='play'||S.status==='ready');
   const paused=!!S.paused&&!RP&&!TR;
   document.body.classList.toggle('paused',paused);
@@ -1115,7 +1122,7 @@ function analyze(rep){
       if(firstMove)first=false;
       else if(op==='o'||op==='c'||op==='x'||(op==='f'&&e[3]===1)){
         const st=new Int8Array(C.n);for(let j=0;j<C.n;j++)if(S.open[j])st[j]=1;
-        const targets=op==='c'?nb(i).filter(j=>!S.open[j]&&S.flag[j]!==1):[i];
+        const targets=op==='c'?nb(i).filter(j=>!S.open[j]&&S.flag[j]!==1&&S.flag[j]!==3):[i];
         const dt=prevT==null?0:t-prevT;
         if(targets.length&&op!=='f'){
           const cl=closure(C,st,S.num),bad=targets.filter(j=>cl.st[j]!==3);
@@ -1201,7 +1208,7 @@ function decodeChallenge(code){
 }
 function startChallenge(ch){
   close();if(RP)exitReplay(true);if(TR)exitTrain(true);closeHint(true);
-  const prev=S;S=blank(ch.d,ch.r,ch.c,ch.m);if(prev)S.mode=prev.mode;
+  const prev=S;S=blank(ch.d,ch.r,ch.c,ch.m);if(prev){S.mode=prev.mode;S.hyp=prev.hyp}
   ch.mines.forEach(i=>S.mine[i]=1);S.num=counts(S.r,S.c,S.mine);
   S.open=[...ch.init].map(Number);S.init=ch.init;S.status='play';S.t0=0;S.waiting=true;
   S.counted=true;S.challenge=ch;S.ng=ch.ng;S.ngReq=ch.ng;
@@ -1668,7 +1675,10 @@ board.addEventListener('contextmenu',e=>e.preventDefault());
 $('#diffs').innerHTML=Object.keys(DIFFS).map(k=>`<button data-d="${k}">${DIFFS[k].n}</button>`).join('');
 {const nv=$('#diffs'),fade=()=>nv.classList.toggle('more',nv.scrollLeft+nv.clientWidth<nv.scrollWidth-4);nv.addEventListener('scroll',fade,{passive:true});addEventListener('resize',fade);fade()}
 $('#diffs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.d==='custom')custom();else if(b.dataset.d==='daily'){hubSel=null;hubOff=0;dailyHub()}else newGame(b.dataset.d)});
-$('#mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;S.mode=b.dataset.m;render()});
+$('#mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+  if(b.dataset.m==='flag'&&S.mode==='flag'){S.hyp=!S.hyp;if(S.hyp&&!store.guide.hypOn){store.guide.hypOn=1;save();toast('Banderas de hipótesis: provisionales, no cuentan como minas',3600)}}
+  else{S.mode=b.dataset.m;if(S.mode==='flag'&&!store.guide.hypTip){store.guide.hypTip=1;save();toast('Toca otra vez «Bandera» para poner banderas de hipótesis',3600)}}
+  render()});
 $('#reset').addEventListener('click',()=>{close();newGame(base().d)});
 $('#time').addEventListener('click',()=>{if(TR||RP)return;if(S.paused)resumeGame();else pauseGame()});
 $('#pGo').addEventListener('click',resumeGame);
