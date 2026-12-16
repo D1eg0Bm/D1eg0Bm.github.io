@@ -50,6 +50,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;overscroll-behavior:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,-apple-system,"SF Pro Text",system-ui,sans-serif;letter-spacing:-.005em;display:flex;flex-direction:column;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
+*{touch-action:manipulation}
 button{font:inherit;letter-spacing:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:44px;min-width:44px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background-color .15s ease,color .15s ease,transform .16s var(--ease-out)}
 button:active:not(:disabled){transform:scale(.97)}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -447,6 +448,17 @@ function themeColor(){const c=getComputedStyle(document.body).backgroundColor;fo
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',themeColor);
 document.addEventListener('touchstart',()=>{},{passive:true});
+/* sin zoom por doble toque: iOS lo permite en zonas que no son botones (tablero, textos de los paneles) */
+{let sx=0,sy=0,lt=-1e9;
+document.addEventListener('touchstart',e=>{const t=e.touches[0];if(e.touches.length===1){sx=t.clientX;sy=t.clientY}},{passive:true});
+document.addEventListener('touchend',e=>{
+  if(e.touches.length||e.changedTouches.length!==1)return;
+  const t=e.changedTouches[0];if(Math.hypot(t.clientX-sx,t.clientY-sy)>10){lt=-1e9;return}
+  const now=e.timeStamp,dbl=now-lt<350;lt=now;if(!dbl||!e.cancelable)return;
+  const el=e.target.nodeType===1?e.target:e.target.parentElement;
+  if(el&&!el.closest('button,input,select,textarea,label,a'))e.preventDefault();
+},{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});}
 skin();
 
 const board=$('#board'),wrap=$('#wrap');
