@@ -1,5 +1,5 @@
 /* BombTech: works offline. Online it always fetches the latest files; offline it serves the saved copy. */
-const CACHE = 'bombtech-bc0f5be7e8d0';
+const CACHE = 'bombtech-e36a44aeac30';
 const FILES = ["./", "index.html", "logic.js", "manifest.webmanifest", "fonts/geist-latin.woff2", "fonts/geist-latin-ext.woff2", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/favicon.svg"];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

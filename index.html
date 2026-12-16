@@ -369,6 +369,7 @@ const ico=(d,x='')=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const I={
   flag:'<svg viewBox="0 0 24 24"><path d="M7 3.5v17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7.8 4.5h10.4l-3 4 3 4H7.8z" style="fill:var(--acc);stroke:#fff;stroke-width:1.5;stroke-linejoin:round"/></svg>',
   flagT:'<svg viewBox="0 0 24 24"><path d="M7 3.5v17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8 5h9.6l-2.8 3.75 2.8 3.75H8z" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round"/></svg>',
+  safeT:'<svg viewBox="0 0 24 24"><path d="M6.5 12.5l3.6 3.6 7.4-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   mine:'<svg viewBox="0 0 24 24"><path d="M12 3v3.2M12 17.8V21M3 12h3.2M17.8 12H21M5.6 5.6l2.3 2.3M16.1 16.1l2.3 2.3M5.6 18.4l2.3-2.3M16.1 7.9l2.3-2.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="5.6" fill="currentColor"/><circle cx="10.2" cy="10.2" r="1.5" fill="#fff" opacity=".75"/></svg>',
   reset:ico('<path d="M20 12a8 8 0 1 1-2.35-5.65"/><path d="M19.5 3.8v4.6h-4.6"/>'),
   ok:ico('<path d="M5 12.5l4.5 4.5L19 7.5"/>',' stroke-width="2.4"'),
@@ -658,7 +659,9 @@ function act(i,sec){
   S.li=i;
   const flagMode=!store.settings.nf&&((S.mode==='flag')!==sec);
   if(S.open[i]){if(store.settings.chord&&!store.settings.nf)chordAct(i);return}
-  if(flagMode){if(S.status!=='play')return;S.clicks++;const f=S.flag[i],t=S.hyp&&!sec;doOp('f',i,t?(f===3?0:3):f===3?1:store.settings.q?(f+1)%3:(f?0:1));buzz(t?8:12);render();return}
+  if(flagMode){if(S.status!=='play')return;S.clicks++;const f=S.flag[i],t=S.hyp&&!sec,v=t?(f===3?4:f===4?0:3):f>=3?1:store.settings.q?(f+1)%3:(f?0:1);doOp('f',i,v);buzz(t?8:12);render();
+    if(v===3&&!store.guide.hypSafe){store.guide.hypSafe=1;save();toast('Toca otra vez la casilla para marcarla como segura',3200)}
+    return}
   if(S.flag[i]===1||S.flag[i]===3)return;
   S.clicks++;
   if(S.status==='ready'){firstOpen(i);return}
@@ -950,6 +953,7 @@ function render(){
     else if((lost&&S.mine[i]&&S.flag[i]!==1)||(h&&h.wrong===i&&S.mine[i])){cls+=' o m'+(i===S.boom||(h&&h.wrong===i)?' x':'');c=I.mine}
     else if(S.flag[i]===1){cls+=' f'+(lost&&!S.mine[i]?' w':'');c=I.flag}
     else if(S.flag[i]===3){cls+=' f t';c=I.flagT}
+    else if(S.flag[i]===4){cls+=' f hs';c=I.safeT}
     else if(S.flag[i]===2){cls+=' q';c='?'}
     if(lost&&i===S.strictFail){cls+=' sx';if(!S.mine[i])c='?'}
     if(S.status==='ready'&&S.pre&&S.pre.start===i)cls+=' sm';
@@ -1676,7 +1680,7 @@ $('#diffs').innerHTML=Object.keys(DIFFS).map(k=>`<button data-d="${k}">${DIFFS[k
 {const nv=$('#diffs'),fade=()=>nv.classList.toggle('more',nv.scrollLeft+nv.clientWidth<nv.scrollWidth-4);nv.addEventListener('scroll',fade,{passive:true});addEventListener('resize',fade);fade()}
 $('#diffs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.d==='custom')custom();else if(b.dataset.d==='daily'){hubSel=null;hubOff=0;dailyHub()}else newGame(b.dataset.d)});
 $('#mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
-  if(b.dataset.m==='flag'&&S.mode==='flag'){S.hyp=!S.hyp;if(S.hyp&&!store.guide.hypOn){store.guide.hypOn=1;save();toast('Banderas de hipótesis: provisionales, no cuentan como minas',3600)}}
+  if(b.dataset.m==='flag'&&S.mode==='flag'){S.hyp=!S.hyp;if(S.hyp&&!store.guide.hypOn){store.guide.hypOn=1;store.guide.hypSafe=1;save();toast('Hipótesis: un toque, mina provisional; dos, casilla segura',3600)}}
   else{S.mode=b.dataset.m;if(S.mode==='flag'&&!store.guide.hypTip){store.guide.hypTip=1;save();toast('Toca otra vez «Bandera» para poner banderas de hipótesis',3600)}}
   render()});
 $('#reset').addEventListener('click',()=>{close();newGame(base().d)});
