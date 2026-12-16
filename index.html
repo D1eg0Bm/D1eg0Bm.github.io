@@ -67,10 +67,12 @@ header{padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-ri
 @media(max-width:359px){.brand span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 header .row:first-child button{min-width:42px;color:var(--ink)}
 @media(hover:hover) and (pointer:fine){header .row:first-child button:hover{background:var(--soft)}}
-.hud{margin-top:8px;justify-content:space-between;gap:12px;padding:0 4px}
+.hud{margin-top:8px;display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);gap:12px;padding:0 4px}
+#mines{justify-self:start}
+@media(max-width:374px){.hud .pill{font-size:26px;min-width:0}}
 .pill{display:flex;align-items:center;gap:9px;min-width:108px;padding:0 8px;font-weight:500;font-size:30px;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--ink)}
 .pill svg{width:18px;height:18px;color:var(--mute)}
-#time{justify-content:flex-end;min-height:52px;border-radius:16px}
+#time{justify-self:end;justify-content:flex-end;min-height:52px;border-radius:16px}
 #time svg{width:30px;height:30px;padding:6px;border-radius:50%;background:var(--soft);color:var(--ink)}
 @media(hover:hover) and (pointer:fine){#time:hover{background:var(--soft)}}
 #mines.pulse{animation:hint .9s ease-in-out 3;background:color-mix(in srgb,var(--hl) 30%,transparent);border-radius:16px}
@@ -994,7 +996,7 @@ function tick(){
   const t=$('#time');
   if(TR){t.innerHTML=TR.mode==='pz'?I.fire+'<span>'+String(store.pz.streak).padStart(2,'0')+'</span>':I.cap+'<span>'+Math.min(3,TR.ok)+'/3</span>';t.setAttribute('aria-label',TR.mode==='pz'?'Racha de puzles':'Progreso de la lección');return}
   const canPause=!RP&&S.status==='play'&&!S.waiting;
-  t.innerHTML=(S.paused&&!RP?I.play:canPause?I.pause:I.clock)+'<span>'+String(Math.min(999,Math.floor(time()/1000))).padStart(3,'0')+'</span>';
+  t.innerHTML=(S.paused&&!RP?I.play:canPause?I.pause:I.clock)+'<span>'+fmtS(Math.floor(time()/1000))+'</span>';
   t.setAttribute('aria-label',S.paused?'Continuar':canPause?'Pausar':'Tiempo');
 }
 setInterval(()=>{if(S&&S.status==='play'&&!RP&&!TR&&!S.paused)tick()},250);
