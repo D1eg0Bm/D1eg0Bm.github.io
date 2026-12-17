@@ -1,7 +1,8 @@
 /* Despeje: board logic. Generation, grading by technique and step-by-step deduction.
    Pure functions with no outside state: the page also runs them inside a Worker.
    Cell state st[i]: 0 unknown, 1 open, 2 known mine.
-   Technique levels: 1 one number; 2 two numbers compared; 3 cases over a whole zone; 4 total mine count. */
+   Technique levels: 1 one number; 2 two numbers compared; 3 cases over a whole zone.
+   The total mine count is never used: every board is solvable from the numbers alone. */
 
 function nbs(r,c,i){const y=Math.floor(i/c),x=i%c,o=[];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dy&&!dx)continue;const Y=y+dy,X=x+dx;if(Y>=0&&Y<r&&X>=0&&X<c)o.push(Y*c+X)}return o}
 function rngF(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -41,7 +42,7 @@ function enumZone(cells,cons,cap){
 
 /* The simplest deduction available, or null. */
 function deduce(X,st,num,maxLvl){
-  maxLvl=maxLvl||4;
+  maxLvl=maxLvl||3;
   const N=X.N,cons=[];
   for(let i=0;i<X.n;i++){
     if(st[i]!==1||!num[i])continue;
@@ -86,29 +87,6 @@ function deduce(X,st,num,maxLvl){
     z.cells.forEach((x,t)=>{if(mc[t]===0)safe.push(x);else if(mc[t]===tot)mines.push(x)});
     if(safe.length||mines.length)return {lvl:3,safe,mines,zone:z};
   }
-  if(maxLvl<4||zones.some(z=>!solve(z)))return null;
-  let known=0,U=0;const inZone=new Uint8Array(X.n);
-  for(const z of zones)for(const x of z.cells)inZone[x]=1;
-  const interior=[];
-  for(let i=0;i<X.n;i++){if(st[i]===2)known++;else if(st[i]===0&&!inZone[i]){U++;interior.push(i)}}
-  const M=X.m-known,ok=T=>M-T>=0&&M-T<=U;
-  const ks=zones.map(z=>Object.keys(z.sols).map(Number));
-  const sums=skip=>{let s=new Set([0]);ks.forEach((arr,t)=>{if(t===skip)return;const ns=new Set();for(const a of s)for(const b of arr)ns.add(a+b);s=ns});return s};
-  const safe=[],mines=[];
-  zones.forEach((z,j)=>{
-    const ex=[...sums(j)],valid=ks[j].filter(k=>ex.some(s=>ok(k+s)));
-    z.cells.forEach((x,t)=>{
-      if(valid.every(k=>z.sols[k].cnt[t]===0))safe.push(x);
-      else if(valid.every(k=>z.sols[k].cnt[t]===z.sols[k].n))mines.push(x);
-    });
-  });
-  const validT=[...sums(-1)].filter(ok);
-  let inner='';
-  if(U&&validT.length){
-    if(validT.every(T=>M-T===0)){safe.push(...interior);inner='safe'}
-    else if(validT.every(T=>M-T===U)){mines.push(...interior);inner='mines'}
-  }
-  if(safe.length||mines.length)return {lvl:4,safe,mines,M,U,validT,inner,zones};
   return null;
 }
 
@@ -120,7 +98,7 @@ function grade(X,mine,num,start){
   const open=i=>{const s=[i];while(s.length){const j=s.pop();if(st[j])continue;if(mine[j]){bad=true;return}st[j]=1;opened++;if(num[j]&&!inq[j]){inq[j]=1;q.push(j)}touch(j);if(!num[j])for(const k of N[j])if(!st[k])s.push(k)}};
   const flag=x=>{if(st[x])return;st[x]=2;touch(x)};
   open(start);
-  const g={ok:false,l1:0,l2:0,l3:0,l4:0,open:0};
+  const g={ok:false,l1:0,l2:0,l3:0,open:0};
   while(opened<goal&&!bad){
     while(q.length&&!bad){
       const i=q.pop();inq[i]=0;
@@ -131,7 +109,7 @@ function grade(X,mine,num,start){
       else if(k===u.length){g.l1++;for(const x of u)flag(x)}
     }
     if(opened>=goal||bad)break;
-    const d=deduce(X,st,num,4);
+    const d=deduce(X,st,num,3);
     if(!d){
       g.open=opened/goal;g.stuck=[];
       for(let x=0;x<X.n;x++)if(st[x]===0&&mine[x]){for(const k of N[x])if(st[k]===1){g.stuck.push(x);break}}
@@ -146,12 +124,12 @@ function grade(X,mine,num,start){
 }
 
 function meets(g,q){
-  const deep=g.l3+g.l4;
-  return g.ok&&!(q.minL2!=null&&g.l2<q.minL2)&&!(q.maxL2!=null&&g.l2>q.maxL2)&&!(q.minDeep!=null&&deep<q.minDeep)&&!(q.maxDeep!=null&&deep>q.maxDeep)&&!(q.minL4!=null&&g.l4<q.minL4);
+  const deep=g.l3;
+  return g.ok&&!(q.minL2!=null&&g.l2<q.minL2)&&!(q.maxL2!=null&&g.l2>q.maxL2)&&!(q.minDeep!=null&&deep<q.minDeep)&&!(q.maxDeep!=null&&deep>q.maxDeep);
 }
 function gap(g,q){
-  const deep=g.l3+g.l4,p=(a,b)=>Math.max(0,a-b);
-  return p(q.minL2||0,g.l2)+(q.maxL2!=null?p(g.l2,q.maxL2):0)+10*(p(q.minDeep||0,deep)+(q.maxDeep!=null?p(deep,q.maxDeep):0))+10*p(q.minL4||0,g.l4);
+  const deep=g.l3,p=(a,b)=>Math.max(0,a-b);
+  return p(q.minL2||0,g.l2)+(q.maxL2!=null?p(g.l2,q.maxL2):0)+10*(p(q.minDeep||0,deep)+(q.maxDeep!=null?p(deep,q.maxDeep):0));
 }
 
 /* o: {r,c,m,start(-1 = pick),seed?,noguess,req?,budget?(ms),maxIter?}
@@ -172,7 +150,7 @@ function genBoard(o){
     let start=o.start;
     if(start<0){start=bestZero(r,c,b.mine,num);if(start<0||num[start])return {g:{ok:false,open:0},s:-2000,start}}
     const g=grade(X,b.mine,num,start);
-    return {g,start,s:g.ok?-gap(g,req)+0.001*(g.l2+3*g.l3+3*g.l4):-200+100*g.open+10*(g.l3+g.l4)};
+    return {g,start,s:g.ok?-gap(g,req)+0.001*(g.l2+3*g.l3):-200+100*g.open+10*g.l3};
   };
   let b=fresh(),e=evalB(b),first={mine:b.mine.slice(),start:e.start},best=null,bestGap=1e9,stall=0;
   const done=(bb,ee,exact)=>({mine:bb.slice(),start:ee.start,ok:true,exact,g:ee.g,tries:it});
@@ -206,7 +184,7 @@ function genBoard(o){
 function closure(X,st0,num,maxLvl){
   const st=Int8Array.from(st0),lv=new Int8Array(X.n);let run=1;
   for(let g=0;g<X.n;g++){
-    const d=deduce(X,st,num,maxLvl||4);if(!d)break;
+    const d=deduce(X,st,num,maxLvl||3);if(!d)break;
     run=Math.max(run,d.lvl);
     for(const x of d.mines){st[x]=2;lv[x]=run}
     for(const x of d.safe){st[x]=3;lv[x]=run}
@@ -218,7 +196,7 @@ function closure(X,st0,num,maxLvl){
 function posSpec(k){return {
   l1safe:{r:8,c:8,m:10,req:{}},l1mine:{r:8,c:8,m:10,req:{}},
   p11:{r:9,c:9,m:14,req:{minL2:1}},p12:{r:9,c:9,m:14,req:{minL2:1}},
-  cases:{r:9,c:9,m:16,req:{minDeep:1}},count:{r:7,c:7,m:9,req:{minDeep:1}},
+  cases:{r:9,c:9,m:16,req:{minDeep:1}},
   t1:{r:14,c:12,m:28,req:{minL2:3}},t2:{r:18,c:12,m:42,req:{minDeep:2}},t3:{r:22,c:12,m:54,req:{minDeep:4}}
 }[k]}
 function matchPos(kind,d){
@@ -228,7 +206,6 @@ function matchPos(kind,d){
     case 'p11':return d.lvl===2&&!d.mines.length&&d.a.n===1&&d.b.n===1&&!d.a.f&&!d.b.f;
     case 'p12':return d.lvl===2&&d.mines.length===1&&d.a.n===1&&d.b.n===2&&!d.a.f&&!d.b.f;
     case 'cases':return d.lvl===3;
-    case 'count':return d.lvl===4&&d.inner==='safe';
     case 't1':return d.lvl===2;
     case 't2':return d.lvl===3&&d.zone.cells.length<=9;
     case 't3':return d.lvl===3&&d.zone.cells.length>9;
@@ -292,7 +269,7 @@ function findPositions(o){
     open(b.start);
     let took=0;
     for(let g=0;g<X.n;g++){
-      const d=deduce(X,st,num,4);if(!d)break;
+      const d=deduce(X,st,num,3);if(!d)break;
       if(matchPos(o.kind,d)&&(o.kind[0]!=='l'||Math.random()<0.3)){
         const goal=(o.kind==='l1mine'||o.kind==='p12')?'mine':'safe',key=goal==='safe'?'safe':'mines';
         // the first step itself must give a cell of the kind asked for, so the hint is one step of this technique

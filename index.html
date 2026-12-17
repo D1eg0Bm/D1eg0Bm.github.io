@@ -75,7 +75,6 @@ header .row:first-child button{min-width:42px;color:var(--ink)}
 #time{justify-self:end;justify-content:flex-end;min-height:52px;border-radius:16px}
 #time svg{width:30px;height:30px;padding:6px;border-radius:50%;background:var(--soft);color:var(--ink)}
 @media(hover:hover) and (pointer:fine){#time:hover{background:var(--soft)}}
-#mines.pulse{animation:hint .9s ease-in-out 3;background:color-mix(in srgb,var(--hl) 30%,transparent);border-radius:16px}
 #reset{width:54px;height:54px;border-radius:50%;background:var(--soft);color:var(--ink)}
 #reset svg{width:24px;height:24px}
 @media(hover:hover) and (pointer:fine){#reset:hover{background:color-mix(in srgb,var(--ink) 10%,var(--card))}}
@@ -162,6 +161,7 @@ body.hint #hintbox{display:block}
 #trbox{display:none;margin-bottom:0}
 body.train #trbox{display:block}body.train #tools,body.train #hintbox{display:none}
 #trbox.ok b{color:var(--ok)}#trbox.bad b{color:var(--acc)}
+body.tut #diffs{display:none}body.train.tutm #tools{display:flex;justify-content:center}body.tutm #tools .tool{display:none}body.tutm #trbox{margin-bottom:8px}
 #rbar{display:none}
 body.rp #rbar{display:block}body.rp #tools{display:none}
 #rinfo{font-variant-numeric:tabular-nums;font-weight:500;font-size:14px;text-align:center;flex:1}
@@ -187,7 +187,6 @@ body.rp #rbar{display:block}body.rp #tools{display:none}
 .acts .pri{background:var(--key);color:#fff}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;margin:12px 0 16px}
 .grid.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.grid.g4{grid-template-columns:repeat(4,minmax(0,1fr));gap:0 12px}
 .grid div{border-top:1px solid var(--line);padding:11px 0 8px}
 .grid b{display:flex;align-items:center;gap:4px;font-size:26px;font-weight:500;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1.2}
 .grid span{font-size:13px;color:var(--mute)}
@@ -303,7 +302,7 @@ li.on .sv path,.sv.on path{fill:var(--prize);stroke:var(--gold)}
 
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translate(-50%,calc(-100% - 54px - env(safe-area-inset-top)));background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:16px;font-weight:500;font-size:15px;z-index:9;transition:transform .3s var(--ease-out);max-width:calc(100% - 32px);text-align:center;pointer-events:none;box-shadow:0 14px 34px -12px rgba(0,0,0,.45)}
 #toast.on{transform:translate(-50%,0)}
-@media(prefers-reduced-motion:reduce){.k.ht,#mines.pulse,.k.sm::after,.stars3 li.new .sv,.k.rv.o,.k.rv svg{animation:none}#reset.gen svg{animation-duration:1.6s}.k.p,button:active:not(:disabled){transform:none}input[type=checkbox],input[type=checkbox]::before{transition:none}#toast{transform:translate(-50%,0);opacity:0;transition:opacity .2s ease}#toast.on{opacity:1}.card,.ov.on .card{transform:none;opacity:0;transition:opacity .2s ease}.ov.on .card{opacity:1}}
+@media(prefers-reduced-motion:reduce){.k.ht,.k.sm::after,.stars3 li.new .sv,.k.rv.o,.k.rv svg{animation:none}#reset.gen svg{animation-duration:1.6s}.k.p,button:active:not(:disabled){transform:none}input[type=checkbox],input[type=checkbox]::before{transition:none}#toast{transform:translate(-50%,0);opacity:0;transition:opacity .2s ease}#toast.on{opacity:1}.card,.ov.on .card{transform:none;opacity:0;transition:opacity .2s ease}.ov.on .card{opacity:1}}
 </style>
 </head>
 <body>
@@ -392,12 +391,12 @@ const I={
   next:ico('<path d="m9.5 6 6 6-6 6"/>'),
   fire:'<svg viewBox="0 0 24 24"><path d="M13.6 2.2c.4 2.8-.6 4.6-2.2 6.2C9.6 10.1 7 12.2 7 15.6a5 5 0 0 0 10 .1c0-2.4-1-4.4-2.4-5.9-.1 1.5-.8 2.6-1.7 3.2.4-3.4 0-7-.3-10.8z" fill="currentColor"/><path d="M12.3 13.5c-1.2 1.1-2 2-2 3.4a1.9 1.9 0 0 0 3.8.1c0-1.3-.7-2.3-1.8-3.5z" fill="#fff" opacity=".6"/></svg>'
 };
-/* Levels are graded by technique, not size: l2 = two numbers compared, deep = cases over a zone or total mine count. */
+/* Levels are graded by technique, not size: l2 = two numbers compared, deep = cases over a zone. The mine count is never needed. */
 const DIFFS={
   easy:{r:14,c:10,m:17,n:'Fácil',req:{maxL2:0,maxDeep:0},d:'Cada número se resuelve por sí solo'},
   medium:{r:20,c:12,m:38,n:'Medio',req:{minL2:5,maxDeep:0},d:'Hay que comparar números vecinos'},
   hard:{r:24,c:12,m:56,n:'Difícil',req:{minDeep:6},d:'Exige razonar por casos una y otra vez'},
-  expert:{r:28,c:12,m:71,n:'Experto',req:{minDeep:10},d:'Razonamientos por casos encadenados y recuento final'},
+  expert:{r:28,c:12,m:71,n:'Experto',req:{minDeep:10},d:'Razonamientos por casos encadenados'},
   master:{r:30,c:12,m:80,n:'Maestro',req:{minDeep:11},d:'Más minas y razonamientos por casos casi sin respiro'},
   daily:{r:24,c:12,m:56,n:'Reto diario',req:{minDeep:6},d:'Mismo tablero para todos; sube de lunes a domingo'},
   custom:{n:'Personal',req:{},d:'Tu tamaño, siempre resoluble con lógica'}
@@ -410,7 +409,7 @@ const DAILY=[
   {n:'Difícil',r:24,c:12,m:56,req:{minDeep:6},it:3000},
   {n:'Difícil alto',r:26,c:12,m:63,req:{minDeep:8},it:4500},
   {n:'Experto',r:28,c:12,m:71,req:{minDeep:10},it:8000},
-  {n:'Maestro',r:30,c:12,m:80,req:{minDeep:11},it:9000}
+  {n:'Maestro',r:30,c:12,m:80,req:{minDeep:11},it:14000}
 ];
 const DAYN=['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
 const STARS=['Completado','Sin ayuda y todo demostrado','Sin ayuda y bajo el tiempo objetivo'];
@@ -506,12 +505,12 @@ const dShort=k=>k.split('-').reverse().slice(0,2).join('/');
 const dLong=k=>{const t=parseDk(k).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});return t.charAt(0).toUpperCase()+t.slice(1)};
 const fmtS=sec=>Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
 /* Target time for the third star: grows with the clicks the board needs and the reasoning it asks for. */
-const targetOf=(bv,g)=>Math.ceil((10+0.6*bv+(g?3*g.l2+10*(g.l3+g.l4):0))/5)*5;
+const targetOf=(bv,g)=>Math.ceil((10+0.6*bv+(g?3*g.l2+10*g.l3:0))/5)*5;
 
 /* Daily boards are built once per device and kept, since Sunday's can take several seconds. */
 const DGEN={};
 function dcRead(){try{return JSON.parse(localStorage.getItem('despeje.dc')||'{}')||{}}catch(e){return {}}}
-function dcGet(k){const e=dcRead()[k];return e&&Array.isArray(e.mines)?e:null}
+function dcGet(k){const e=dcRead()[k];return e&&e.v===2&&Array.isArray(e.mines)?e:null}
 function dcPut(k,e){try{const c=dcRead();delete c[k];c[k]=e;const ks=Object.keys(c);while(ks.length>16)delete c[ks.shift()];localStorage.setItem('despeje.dc',JSON.stringify(c))}catch(e2){}}
 function dailyBoard(k){
   const c=dcGet(k);if(c)return Promise.resolve(c);
@@ -526,7 +525,7 @@ function dailyBoard(k){
   }).then(g=>{
     delete DGEN[k];if(!g)return null;
     const mines=[];g.mine.forEach((v,i)=>{if(v)mines.push(i)});
-    const e={mines,start:g.start,g:g.g,ok:g.ok,target:targetOf(threeBV(t.r,t.c,g.mine,counts(t.r,t.c,g.mine)),g.g)};
+    const e={v:2,mines,start:g.start,g:g.g,ok:g.ok,target:targetOf(threeBV(t.r,t.c,g.mine,counts(t.r,t.c,g.mine)),g.g)};
     dcPut(k,e);return e;
   });
   DGEN[k]=p;return p;
@@ -654,7 +653,7 @@ function unproven(cells){
   return null;
 }
 function act(i,sec){
-  if(TR){trTap(i);return}
+  if(TR){if(TR.mode==='tut')tutTap(i,sec);else trTap(i);return}
   if(RP||S.paused||(S.status!=='ready'&&S.status!=='play'))return;
   S.li=i;
   const flagMode=!store.settings.nf&&((S.mode==='flag')!==sec);
@@ -791,7 +790,7 @@ function hint(){
   if(wrong>=0){showHint({title:'Bandera mal colocada',text:'En esta casilla no hay ninguna mina. Quita la bandera: puede que te esté llevando a conclusiones equivocadas en los números de alrededor.',t:[],m:[],fix:wrong,ev:{},mark:[wrong]});return}
   const C=ctx(),st=playerState(),pre=[];let d=null;
   for(let g=0;g<200;g++){
-    d=deduce(C,st,S.num,4);
+    d=deduce(C,st,S.num,3);
     if(!d)break;
     if(store.settings.nf&&!d.safe.length){for(const x of d.mines){st[x]=2;pre.push(x)}continue}
     break;
@@ -810,7 +809,7 @@ function hint(){
    opt.prefer: a cell to start from if it works. */
 function explain(d,st,pre,opt){
   opt=opt||{};
-  const nf=store.settings.nf,t=d.safe,m=d.mines,num=curNum(),h={t,m,ev:{},chain:[],bad:-1,pre,ctr:false,lvl:d.lvl};
+  const nf=store.settings.nf,t=d.safe,m=d.mines,num=curNum(),h={t,m,ev:{},chain:[],bad:-1,pre,lvl:d.lvl};
   const mn=k=>`${k} ${pl(k,'mina','minas')}`;
   const have=f=>nf?`${f} ${pl(f,'localizada','localizadas')}`:`${f} ${pl(f,'bandera','banderas')}`;
   const need=q=>q.f?`necesita ${q.k} ${pl(q.k,'mina más','minas más')} (ya tiene ${have(q.f)})`:`necesita ${mn(q.k)}`;
@@ -854,38 +853,18 @@ function explain(d,st,pre,opt){
       for(const q of d.zone.cons)h.ev[q.i]='';
       h.text=`Mira los números resaltados. De todas las formas de repartir minas en sus casillas cerradas que cumplen a la vez todos esos números, en todas ${colors(t.length,m.length)}. Si supones lo contrario en una de ellas, no hay ningún reparto que cumpla todos los números.`;
     }
-  }else{
-    h.title='Cuenta las minas';h.ctr=true;
-    const M=d.M,U=d.U,pm=pre.length;
-    const lead=pm?`El contador marca ${M+pm}, pero ${pm} de esas minas ${pl(pm,'ya está localizada','ya están localizadas')} (icono de mina tenue): ${pl(M,'queda','quedan')} ${mn(M)} por situar.`:`${pl(M,'Queda','Quedan')} ${mn(M)} por encontrar (lo dice el contador).`;
-    const out=U===1?'la casilla que no toca ningún número':`las ${U} casillas que no tocan ningún número`;
-    let zmin=0,zmax=0;for(const z of d.zones){const ks=Object.keys(z.sols).map(Number);zmin+=Math.min(...ks);zmax+=Math.max(...ks)}
-    for(const z of d.zones)for(const q of z.cons)h.ev[q.i]='';
-    const extraT=t.length-(d.inner==='safe'?U:0),extraM=m.length-(d.inner==='mines'?U:0);
-    const extra=(extraT||extraM)?` Y con ese total, ${colors(extraT,extraM,d.inner==='safe',d.inner==='mines')}.`:'';
-    if(d.inner==='safe'){
-      h.text=lead+(zmin===M?` Los números resaltados necesitan como mínimo ${mn(M)} entre todos: justo ${pl(M,'la que queda','las que quedan')}.`:` Todas las formas de cumplir los números resaltados que encajan con ese total ponen las ${M} junto a ellos.`)+` No sobra ninguna para ${out}: ${pl(U,'es segura','son seguras')}.`+extra;
-    }else if(d.inner==='mines'){
-      h.text=lead+(zmax===M-U?` Los números resaltados admiten como mucho ${mn(M-U)} entre todos.`:` Todas las formas de cumplir los números resaltados que encajan con ese total dejan ${M-U} junto a ellos.`)+` Las otras ${U} tienen que estar en ${out}: ${U===1?'es una mina':'todas son minas'}.`+extra;
-    }else{
-      const v=[...d.validT].sort((a,b)=>a-b),cont=v.every((x,j)=>!j||x===v[j-1]+1);
-      const T=v.length===1?`exactamente ${v[0]}`:cont?`entre ${v[0]} y ${v[v.length-1]}`:v.slice(0,-1).join(', ')+' o '+v[v.length-1];
-      const why=U?` Hay ${U} ${pl(U,'casilla cerrada que no toca','casillas cerradas que no tocan')} ningún número, así que junto a los números tiene que haber entre ${Math.max(0,M-U)} y ${M}.`:` Todas las casillas cerradas tocan algún número, así que entre todas llevan las ${M}.`;
-      h.text=lead+why+` De todas las formas de cumplir los números resaltados, solo encajan las que ponen ${T} junto a ellos, y en todas ${colors(t.length,m.length)}.`;
-    }
   }
   if(pre.length)h.text+=` Las casillas con una mina tenue son minas que ya se deducen antes (en este modo no se marcan).`;
   return h;
 }
 /* Staged hints: 1 shades the area, 2 points at the numbers that matter, 3 explains it all. */
-const TECH=['','un solo número','dos números a la vez','razonar por casos','el recuento de minas'];
+const TECH=['','un solo número','dos números a la vez','razonar por casos'];
 function stageInfo(h,stg){
   if(stg===1)return {title:'Pista 1 de 3',text:`En la zona sombreada hay una deducción segura. Técnica: ${TECH[h.lvl]}.`};
   if(stg===2)return {title:'Pista 2 de 3 · '+h.title,text:{
     1:'Fíjate en el número resaltado: compara cuántas minas le faltan (descontando las banderas) con cuántas casillas cerradas sin bandera le quedan.',
     2:'Compara los números A y B: mira qué casillas cerradas comparten y cuántas minas le faltan a cada uno.',
-    3:h.focus!=null?`Supón que la casilla marcada con ? ${h.assume?'tiene una mina':'no tiene mina'} y aplica las reglas simples a los números resaltados: alguno acabará sin cuadrar.`:'Prueba todas las formas de repartir minas entre los números resaltados: hay casillas que salen igual en todas.',
-    4:'Mira el contador de minas: compara las que quedan con las que pueden caber junto a los números del borde.'}[h.lvl]||h.text};
+    3:h.focus!=null?`Supón que la casilla marcada con ? ${h.assume?'tiene una mina':'no tiene mina'} y aplica las reglas simples a los números resaltados: alguno acabará sin cuadrar.`:'Prueba todas las formas de repartir minas entre los números resaltados: hay casillas que salen igual en todas.'}[h.lvl]||h.text};
   return {title:h.title,text:h.text};
 }
 function zoneOf(h){
@@ -917,7 +896,6 @@ function showHint(h){
   $('#hApply').style.display=canApply?'':'none';
   $('#hApply').textContent=h.fix!=null?'Quitar bandera':h.first!=null?'Empezar ahí':(h.t&&h.t.length)?'Abrir':'Marcar minas';
   document.body.classList.add('hint');
-  $('#mines').classList.toggle('pulse',!!h.ctr&&stg>=2);
   render();
   requestAnimationFrame(()=>{const f=h.focus!=null?h.focus:(h.t&&h.t[0])!=null?h.t[0]:(h.m&&h.m[0])!=null?h.m[0]:h.fix;if(f!=null&&board.children[f])board.children[f].scrollIntoView({block:'nearest',inline:'nearest',behavior:RM.matches?'auto':'smooth'})});
 }
@@ -925,7 +903,7 @@ function moreHint(){if(!HINT||!(HINT.stage<3))return;HINT.stage++;showHint(HINT)
 function closeHint(silent){
   if(!HINT)return;
   HINT=null;if(S)S.hl=null;
-  document.body.classList.remove('hint');$('#mines').classList.remove('pulse');
+  document.body.classList.remove('hint');
   if(!silent){fit();render()}
 }
 function applyHint(){
@@ -959,6 +937,7 @@ function render(){
     if(S.status==='ready'&&S.pre&&S.pre.start===i)cls+=' sm';
     if(RP&&i===S.last)cls+=' h';
     if(h){
+      if(h.nz&&h.nz.includes(i))cls+=' hz';
       if(stg===1){if(h.zn&&h.zn[i])cls+=' hz'}
       else{
         if(stg===3){
@@ -981,7 +960,7 @@ function render(){
   }
   $('#mines').innerHTML=I.mine+'<span>'+(vis?'—':String(S.m-flags).padStart(3,'0'))+'</span>';
   const r=$('#reset');r.className=S.status==='won'?'won':lost?'lost':S.status==='gen'?'gen':'';r.innerHTML=S.status==='won'?I.ok:I.reset;
-  const nf=store.settings.nf;
+  const nf=store.settings.nf&&!tutOn();
   for(const b of $('#mode').children){b.setAttribute('aria-pressed',nf?b.dataset.m==='dig':b.dataset.m===S.mode);if(b.dataset.m==='flag'){b.disabled=nf;b.classList.toggle('hyp',!!S.hyp&&!nf)}}
   $('#bUndo').disabled=!S.hist.length;$('#bHint').disabled=!(S.status==='play'||S.status==='ready');
   const paused=!!S.paused&&!RP&&!TR;
@@ -989,7 +968,7 @@ function render(){
   if(paused)$('#pT').textContent=lvName(S.d)+' · '+S.r+'×'+S.c+' · '+fmt(S.el);
   const tags=[],lv=DIFFS[S.d]||DIFFS.custom;
   if(RP)tags.push('Repetición · '+lvName(S.d)+' '+S.r+'×'+S.c);
-  else if(TR)tags.push(TR.mode==='pz'?'Puzles de técnica · '+TIER[trKind()]:'Guía de patrones · '+lesson(TR.kind)[1]);
+  else if(TR)tags.push(TR.mode==='tut'?'Tutorial para empezar':TR.mode==='pz'?'Puzles de técnica · '+TIER[trKind()]:'Guía de patrones · '+lesson(TR.kind)[1]);
   else{
     if(S.challenge)tags.push('Reto de un amigo · '+fmt(S.challenge.by.el)+' a batir');
     else if(S.d==='daily'&&S.date){tags.push(`Reto del ${DAYN[S.tier]} ${dShort(S.date)}`,`nivel ${S.tier+1} de 7`);if(S.target)tags.push('objetivo '+fmtS(S.target))}
@@ -1005,6 +984,7 @@ function render(){
 function tick(){
   if(!S)return;
   const t=$('#time');
+  if(TR&&TR.mode==='tut'){const n=(TR.steps||[]).length,k=Math.min(n,TR.step+1);t.innerHTML=I.cap+'<span>'+k+'/'+n+'</span>';t.setAttribute('aria-label',`Tutorial, paso ${k} de ${n}`);return}
   if(TR){t.innerHTML=TR.mode==='pz'?I.fire+'<span>'+String(store.pz.streak).padStart(2,'0')+'</span>':I.cap+'<span>'+Math.min(3,TR.ok)+'/3</span>';t.setAttribute('aria-label',TR.mode==='pz'?'Racha de puzles':'Progreso de la lección');return}
   const canPause=!RP&&S.status==='play'&&!S.waiting;
   t.innerHTML=(S.paused&&!RP?I.play:canPause?I.pause:I.clock)+'<span>'+fmtS(Math.floor(time()/1000))+'</span>';
@@ -1108,7 +1088,7 @@ function exitReplay(quiet){
 
 /* ---- game analysis: every opening is checked against what could be proven from the open cells at that moment ---- */
 function minLvl(C,st,num,cells,cl){
-  let top=1;for(const j of cells)top=Math.max(top,cl.lv[j]||4);
+  let top=1;for(const j of cells)top=Math.max(top,cl.lv[j]||3);
   if(top<=1)return 1;
   for(let L=1;L<top;L++){const c=closure(C,st,num,L).st;if(cells.every(j=>c[j]===3))return L}
   return top;
@@ -1116,7 +1096,7 @@ function minLvl(C,st,num,cells,cl){
 function analyze(rep){
   const keep=S,keepSim=SIM;
   SIM=true;S=replayState(rep);
-  const C=ctx(),out={moves:0,logic:0,lv:[0,0,0,0,0],risky:[],think:null};
+  const C=ctx(),out={moves:0,logic:0,lv:[0,0,0,0],risky:[],think:null};
   let first=!rep.init,prevT=null;
   try{
     for(let k=0;k<rep.log.length;k++){
@@ -1149,12 +1129,12 @@ function analyze(rep){
   return out;
 }
 function minMine(C,st,num,i,cl){
-  const top=cl.lv[i]||4;if(top<=1)return 1;
+  const top=cl.lv[i]||3;if(top<=1)return 1;
   for(let L=1;L<top;L++)if(closure(C,st,num,L).st[i]===2)return L;
   return top;
 }
 let AN=null;
-const LVN=['','Simple','Dos números','Por casos','Recuento'];
+const LVN=['','Simple','Dos números','Por casos'];
 function analysisView(rep,back){
   if(!rep||!rep.log||!rep.log.length){toast('No hay jugadas que analizar');return}
   show('<h2>Análisis</h2><p>Revisando cada jugada…</p>');
@@ -1171,7 +1151,7 @@ function analysisView(rep,back){
     show(`<h2>Análisis</h2><p>${esc(lvName(rep.d))} · ${rep.r}×${rep.c} · ${rep.won?'ganada':'perdida'}${rep.el?' en '+fmt(rep.el):''}</p>
       <div class="grid g3"><div><b>${pct}%</b><span>Aperturas demostradas</span></div><div><b>${a.risky.length}</b><span>Con riesgo</span></div><div><b>${th&&th.dt>0?fmt(th.dt):'—'}</b><span>Pausa más larga</span></div></div>
       <h3>Técnica de tus aperturas</h3>
-      <div class="grid g4"><div><b>${a.lv[1]}</b><span>Simples</span></div><div><b>${a.lv[2]}</b><span>Pares</span></div><div class="deep"><b>${a.lv[3]}</b><span>Por casos</span></div><div class="deep"><b>${a.lv[4]}</b><span>Recuento</span></div></div>
+      <div class="grid g3"><div><b>${a.lv[1]}</b><span>Simples</span></div><div><b>${a.lv[2]}</b><span>Pares</span></div><div class="deep"><b>${a.lv[3]}</b><span>Por casos</span></div></div>
       <p class="note">Cada apertura cuenta con la técnica más sencilla que la demostraba con lo que había a la vista. El primer toque no cuenta.</p>
       ${a.risky.length?`<h3>Jugadas con riesgo${a.risky.length>8?` <small>las 8 primeras de ${a.risky.length}</small>`:''}</h3>${risky}`:`<h3>Sin riesgos</h3><p>Todas tus aperturas estaban demostradas.</p>`}
       ${thHTML}
@@ -1230,15 +1210,17 @@ const LESSONS=[
   ['l1mine','Sin margen','mine','Faltan tantas minas como casillas','A cada número réstale las banderas que ya tiene alrededor: son las minas que le faltan. Si le faltan tantas como casillas cerradas sin bandera le quedan, todas esas casillas son minas.'],
   ['p11','Patrón 1-1','safe','Dos unos que comparten casillas','Mira dos unos que comparten casillas cerradas. Si todas las casillas cerradas de uno de ellos tocan también al otro, su mina está en esa parte compartida, y esa misma mina es la única del otro 1: las demás casillas del otro 1 son seguras.'],
   ['p12','Patrón 1-2','mine','Un 1 junto a un 2','El 1 tiene una sola mina, así que en las casillas que comparte con el 2 cabe como mucho una. El 2 necesita dos: al menos una tiene que estar en las casillas del 2 que el 1 no toca. Si ahí solo queda una casilla cerrada, es una mina.'],
-  ['cases','Razonar por casos','safe','Suponer y comprobar','Cuando ningún número basta por sí solo, supón que una casilla tiene mina y aplica las reglas simples a los números de alrededor. Si alguno acaba con más minas de las que indica, o sin sitio para las suyas, la suposición es imposible: esa casilla es segura.'],
-  ['count','Contar minas','safe','El contador también es una pista','El contador dice cuántas minas quedan por encontrar. Si los números ya necesitan todas esas minas junto a ellos, no sobra ninguna para las casillas que no tocan ningún número: son seguras.']
+  ['cases','Razonar por casos','safe','Suponer y comprobar','Cuando ningún número basta por sí solo, supón que una casilla tiene mina y aplica las reglas simples a los números de alrededor. Si alguno acaba con más minas de las que indica, o sin sitio para las suyas, la suposición es imposible: esa casilla es segura.']
 ];
 const lesson=k=>LESSONS.find(l=>l[0]===k)||LESSONS[0];
 const TIER={t1:'nivel 1, dos números',t2:'nivel 2, por casos',t3:'nivel 3, por casos en zonas grandes'};
 const trKind=()=>TR.mode==='pz'?(store.pz.streak<3?'t1':store.pz.streak<8?'t2':'t3'):TR.kind;
 function trainMenu(){
   const pz=store.pz,done=LESSONS.filter(l=>store.guide[l[0]]).length;
-  show(`<h2>Entrenar</h2><p>Posiciones reales de partida elegidas para practicar una técnica concreta. No cuentan para las estadísticas.</p>
+  const tu=!!store.guide.tut;
+  show(`<h2>Entrenar</h2><p>Aprende a jugar desde cero o practica técnicas concretas con posiciones reales de partida. Nada de esto cuenta para las estadísticas.</p>
+    <h3>Para empezar</h3>
+    <div class="rep les"><i class="${tu?'ok':''}">${tu?I.ok:I.play}</i><div><b>Tutorial: cómo se juega</b><small>Desde cero: qué dicen los números, cómo poner banderas y cómo abrir sin arriesgar</small></div><button class="les-b" data-a="tut">${tu?'Repasar':'Empezar'}</button></div>
     <h3>Guía de patrones <small>${done} de ${LESSONS.length}</small></h3>
     ${LESSONS.map(([k,n,,d],ix)=>`<div class="rep les"><i class="${store.guide[k]?'ok':''}">${store.guide[k]?I.ok:ix+1}</i><div><b>${esc(n)}</b><small>${esc(d)}</small></div><button class="les-b" data-tl="${k}">${store.guide[k]?'Repasar':'Empezar'}</button></div>`).join('')}
     <h3>Puzles de técnica</h3><p>Una posición tras otra. Con la racha sube el nivel: primero pares de números, luego razonar por casos y al final por casos en zonas grandes.</p>
@@ -1254,12 +1236,12 @@ function enterTrain(mode,kind){
     TR={back:g};saveGame(true);
   }
   Object.assign(TR,{mode,kind,q:[],pend:null,n:0,ok:0,answered:false,hs:0,hinted:false,loading:false});
-  document.body.classList.add('train');
-  nextPos();
+  document.body.classList.add('train');document.body.classList.toggle('tut',mode==='tut');document.body.classList.remove('tutm');
+  if(mode==='tut')tutStart();else nextPos();
 }
 function exitTrain(quiet){
   if(!TR)return;
-  closeHint(true);S=TR.back;TR=null;document.body.classList.remove('train');
+  closeHint(true);S=TR.back;TR=null;document.body.classList.remove('train','tut','tutm');
   if(quiet)return;
   if(S.status==='gen'){newGame(S.d);return}
   build();fit();render();
@@ -1292,7 +1274,7 @@ function loadPos(p){
   if(p.crop){g.vis=new Uint8Array(n);const c=p.crop;for(let y=0;y<c.h;y++)for(let x=0;x<c.w;x++)g.vis[(c.r0+y)*p.c+c.c0+x]=1}
   S=g;TR.n++;TR.answered=false;TR.hs=0;TR.hinted=false;
   const st0=playerState();
-  if(p.crop){const v=cropView(ctx(),st0,S.num,p.crop);TR.st0=v.st;TR.num=v.num;TR.max=3}else{TR.st0=st0;TR.num=S.num;TR.max=4}
+  if(p.crop){const v=cropView(ctx(),st0,S.num,p.crop);TR.st0=v.st;TR.num=v.num;TR.max=3}else{TR.st0=st0;TR.num=S.num;TR.max=3}
   TR.cl=closure(ctx(),TR.st0,TR.num,TR.max).st;
   build();fit();render();trPrompt();
 }
@@ -1300,7 +1282,7 @@ function trGoal(){return S.pos.goal==='safe'?'Toca una casilla que puedas asegur
 function trPrompt(){
   const L=TR.mode==='lesson'?lesson(TR.kind):null;
   let title,text=trGoal();
-  if(L){title=`${L[1]} · ejemplo ${Math.min(3,TR.ok+1)} de 3`;if(TR.n===1)text=L[4]+' '+text;if(TR.kind==='count'&&TR.n>1)text+=' El contador de arriba dice cuántas minas quedan.'}
+  if(L){title=`${L[1]} · ejemplo ${Math.min(3,TR.ok+1)} de 3`;if(TR.n===1)text=L[4]+' '+text;}
   else{title=`Puzle · ${TIER[trKind()]}`;if(TR.n===1)text+=' La línea discontinua del borde indica que el tablero sigue más allá, pero todo lo que necesitas está a la vista. Los números pegados a esa línea tocan casillas que no ves.'}
   trBox(title,text,[['Salir','trexit'],['Pista','trhint'],...(L?[['Otro ejemplo','trnext']]:[])]);
 }
@@ -1317,6 +1299,7 @@ function trStep(opt){
 }
 const trKey=()=>S.pos.goal==='safe'?'safe':'mines';
 function trHint(){
+  if(TR&&TR.mode==='tut'){tutHint();return}
   if(!TR||TR.answered||TR.loading)return;
   const h=trStep({want:trKey()});if(!h)return;
   TR.hs=Math.min(2,TR.hs+1);
@@ -1360,6 +1343,135 @@ function trTap(i){
   trBox(title,lead+why,btns,ok?'ok':'bad');
 }
 
+/* ---- beginner tutorial: a handmade 7×6 board, one idea per step. Nothing can be lost here. ---- */
+const TB={r:7,c:6,m:7,mines:[0,19,20,27,29,36,37]};
+const TUTS=[
+  {k:'info',t:'Cómo se juega',go:'Empezar',x:'Debajo de estas casillas hay 7 minas. Tu objetivo es abrir todas las casillas que no tienen mina. Los números que vayan saliendo te dirán dónde están, sin necesidad de suerte. Aquí no puedes perder: si te equivocas, te lo explico.'},
+  {k:'open',to:[10],t:'Abre una casilla',x:'Toca la casilla amarilla. En una partida, la primera casilla que tocas nunca tiene mina.',ok:'Se ha abierto una zona entera. Las casillas vacías no tienen ninguna mina alrededor, por eso abren solas a sus vecinas. Donde sale un número, hay minas cerca.'},
+  {k:'num',t:'Qué dice cada número',x:'Cada número indica cuántas minas hay en las casillas que lo rodean, diagonales incluidas. Toca un número para ver cuáles son.'},
+  {k:'flag',to:[20],at:15,t:'Marca una mina',x:'Este 1 tiene una mina alrededor y solo toca una casilla cerrada: la mina está ahí. Mantén pulsada esa casilla hasta que salga la bandera (o elige «Bandera» abajo y tócala).',ok:'¡Bien! El contador de arriba ha bajado de 7 a 6: son las minas que te quedan por marcar.'},
+  {k:'flag',to:[19],at:14,t:'Resta las banderas',x:'Este 2 necesita dos minas y ya tiene una bandera al lado: le falta una. Solo le queda una casilla cerrada sin bandera, así que la mina está ahí. Márcala.',ok:'Eso es: el número menos sus banderas te dice cuántas minas le faltan.'},
+  {k:'safe',to:[6,12,18],at:13,t:'Abre las casillas seguras',x:'Este 2 ya tiene sus dos banderas: no le caben más minas. Sus otras tres casillas cerradas son seguras. Tócalas para abrirlas.',ok:'Así se avanza siempre: bandera donde seguro hay mina, y abrir donde seguro no la hay.'},
+  {k:'chord',at:18,t:'Atajo: abrir alrededor',x:'Este 1 ya tiene su bandera, así que las dos casillas cerradas de debajo son seguras. Para abrirlas de golpe, toca el propio número.',ok:'Úsalo solo si las banderas están bien puestas: si una está mal, abrirás una mina.'},
+  {k:'play',t:'Ahora tú',x:'Termina el tablero con las mismas dos reglas. Si a un número le faltan tantas minas como casillas cerradas le quedan, todas son minas. Si ya tiene todas sus banderas, las demás son seguras. ¿Atascado? Pulsa Pista.'},
+  {k:'end',t:'¡Tablero resuelto!',x:'Ya sabes jugar. En las partidas tienes Deshacer y Pista en la barra de abajo. Empieza por Fácil: todos los tableros se resuelven sin adivinar. Los niveles difíciles piden técnicas nuevas, y la Guía de patrones te las enseña.'}
+];
+const tutOn=()=>!!TR&&TR.mode==='tut';
+const tutSt=()=>TR.steps[TR.step];
+function tutStart(){
+  const g=blank('train',TB.r,TB.c,TB.m);
+  TB.mines.forEach(i=>g.mine[i]=1);g.num=counts(TB.r,TB.c,g.mine);
+  g.status='play';g.counted=true;g.ng=true;g.ngReq=true;g.strict=false;
+  S=g;TR.steps=TUTS.filter(s=>s.k!=='chord'||store.settings.chord);TR.step=0;
+  build();tutShow();
+}
+/* The step's own highlight: the number it is about and the cells around it; `show` also marks the answer. */
+function tutHL(s,show){
+  if(s.k==='open')return {stage:3,t:s.to};
+  if(s.at==null)return null;
+  const h={stage:show?3:2,ev:{[s.at]:''},nz:nb(s.at)};
+  if(show){if(s.k==='flag')h.m=s.to.filter(j=>S.flag[j]!==1);else if(s.k==='safe')h.t=s.to.filter(j=>!S.open[j]);h.nz=h.nz.filter(j=>!s.to.includes(j))}
+  return h;
+}
+function tutShow(){
+  const s=tutSt(),m=document.body.classList,had=m.contains('tutm');
+  TR.miss=0;TR.wait=false;TR.seen=0;S.hl=tutHL(s);
+  m.toggle('tutm',TR.steps.findIndex(x=>x.k==='flag')<=TR.step&&s.k!=='end');
+  if(TR.step===0||had!==m.contains('tutm'))fit();
+  tutBox();
+}
+function tutBox(msg,bad){
+  const s=tutSt();let btns=[['Salir','trexit']];
+  if(s.k==='info')btns.push([s.go,'tutnext',1]);
+  else if(s.k==='num'&&TR.seen)btns.push(['Siguiente','tutnext',1]);
+  else if(s.k==='play')btns.push(['Pista','tuthint']);
+  else if(s.k==='end'){const g=TR.back;btns=[['Guía de patrones','trmenu'],g&&g.status==='play'?['Volver a la partida','trexit',1]:['Jugar en Fácil','tuteasy',1]]}
+  trBox(s.t,msg||s.x,btns,bad?'bad':s.k==='end'?'ok':'');
+}
+function tutNext(){if(TR.step<TR.steps.length-1){TR.step++;tutShow()}}
+function tutDone(){const s=tutSt();TR.wait=true;S.hl=null;buzz(10);trBox(s.t,s.ok,[['Salir','trexit'],['Siguiente','tutnext',1]],'ok')}
+function tutMiss(msg){
+  const s=tutSt();TR.miss++;buzz([30,40,60]);
+  if(TR.miss>=2&&(s.k==='flag'||s.k==='safe')){S.hl=tutHL(s,true);msg+=s.k==='flag'?' Te la marco en rojo.':' Te las marco en amarillo.'}
+  tutBox(msg,true);
+}
+const tutOpenTip=()=>S.mode==='flag'?'Abajo está elegido «Bandera»: cambia a «Abrir» y da un toque corto.':'Mantener pulsado pone una bandera; para abrir, da un toque corto.';
+const tutFlagTip='Para poner una bandera, mantén pulsada la casilla o elige «Bandera» abajo y tócala.';
+function tutAround(i){for(const j of nb(i))if(!S.open[j]&&S.flag[j]!==1)flood(j)}
+function tutTap(i,sec){
+  const s=tutSt();if(!s||TR.wait||s.k==='info'||s.k==='end')return;
+  const fm=(S.mode==='flag')!==!!sec;
+  if(s.k==='play'){tutPlay(i,fm);return}
+  if(S.open[i]){
+    if(!S.num[i])return;
+    if(s.k==='num'){
+      TR.seen++;const n=S.num[i],ns=nb(i);S.hl={stage:2,ev:{[i]:''},nz:ns};
+      tutBox(`Este ${n} cuenta las ${ns.length} casillas sombreadas: entre ellas hay ${n} ${pl(n,'mina','minas')}. Las abiertas nunca tienen mina, así que ${n===1?'la mina está':'las minas están'} en las cerradas.${TR.seen===1?' Prueba con otro número o pulsa Siguiente.':''}`);
+    }else if(s.k==='chord'){if(i===s.at){tutAround(i);render();tutDone()}else tutMiss('Toca el número resaltado.')}
+    return;
+  }
+  if(s.k==='num'){tutMiss('Toca un número: las casillas cerradas todavía no dicen nada.');return}
+  if(s.k==='open'){
+    if(fm){tutMiss(tutOpenTip());return}
+    if(!s.to.includes(i)){tutMiss('Toca la casilla amarilla.');return}
+    flood(i);render();tutDone();return;
+  }
+  if(s.k==='chord'){tutMiss('Prueba el atajo: en vez de la casilla, toca el número resaltado.');return}
+  if(S.flag[i]===1){tutMiss('Esa bandera ya está bien puesta: déjala.');return}
+  if(s.k==='flag'){
+    if(!fm){tutMiss((s.to.includes(i)?'¡Cuidado! Ahí está la mina: si la abrieras, perderías. ':'Ahora toca poner una bandera, no abrir. ')+tutFlagTip);return}
+    if(!s.to.includes(i)){tutMiss('Esa casilla no toca el número resaltado. Busca la casilla cerrada que sí lo toca.');return}
+    S.flag[i]=1;buzz(12);render();
+    if(s.to.every(j=>S.flag[j]===1))tutDone();
+    return;
+  }
+  if(s.k==='safe'){
+    if(fm){tutMiss((s.to.includes(i)?'Esa casilla es segura: no lleva bandera. ':'Ahora toca abrir casillas seguras, no poner banderas. ')+tutOpenTip());return}
+    if(!s.to.includes(i)){tutMiss('Esa casilla no toca el número resaltado, así que todavía no se puede saber si es segura. Abre solo las que lo tocan.');return}
+    flood(i);buzz(8);
+    if(s.to.every(j=>S.open[j])){render();tutDone()}else{S.hl=tutHL(s,TR.miss>=2);tutBox()}
+  }
+}
+/* Free practice: a mistake is explained instead of ending the game. */
+function tutPlay(i,fm){
+  S.hl=null;
+  if(S.open[i]){
+    if(!S.num[i]||!store.settings.chord)return;
+    const ns=nb(i),fl=ns.filter(j=>S.flag[j]===1),todo=ns.filter(j=>!S.open[j]&&S.flag[j]!==1);
+    if(fl.length!==S.num[i]||!todo.length){render();return}
+    const bad=fl.filter(j=>!S.mine[j]);
+    if(bad.length){S.hl={stage:3,mark:bad};buzz([30,40,60]);render();tutBox('Cuidado: una bandera de este número está mal puesta (en rojo) y el atajo habría abierto una mina. En una partida habrías perdido. Quita esa bandera manteniéndola pulsada.',true);return}
+    buzz(8);tutAround(i);tutAfter('');return;
+  }
+  if(fm){S.flag[i]=S.flag[i]===1?0:1;buzz(12);render();tutBox();return}
+  if(S.flag[i]===1)return;
+  if(S.mine[i]){S.flag[i]=1;buzz([30,40,60]);render();tutBox('Ahí había una mina. En una partida habrías perdido; aquí te pongo la bandera para que sigas. Antes de abrir, busca un número que te garantice que la casilla es segura.',true);return}
+  const st=new Int8Array(S.r*S.c);for(let j=0;j<st.length;j++)if(S.open[j])st[j]=1;
+  const luck=closure(ctx(),st,S.num).st[i]!==3;
+  flood(i);buzz(8);
+  tutAfter(luck?'Era segura, pero has tenido suerte: con lo que se veía aún no se podía saber. Busca primero una casilla que un número te garantice.':'');
+}
+function tutAfter(note){
+  let o=0;for(const v of S.open)o+=v;
+  if(o===S.r*S.c-S.m){
+    S.mine.forEach((v,j)=>{if(v)S.flag[j]=1});
+    store.guide.tut=Date.now();save();buzz([12,60,12]);
+    TR.step++;tutShow();return;
+  }
+  render();tutBox(note,!!note);
+}
+function tutHint(){
+  if(!tutOn())return;const s=tutSt();if(!s||s.k!=='play')return;
+  const w=S.flag.findIndex((f,j)=>f===1&&!S.mine[j]);
+  if(w>=0){S.hl={stage:3,mark:[w]};render();tutBox('Esta bandera (en rojo) está mal: ahí no hay mina. Quítala manteniendo pulsada la casilla.');return}
+  const d=deduce(ctx(),playerState(),S.num,1);if(!d)return;
+  const q=d.a,u=q.u.length;
+  S.hl={stage:3,ev:{[q.i]:''},nz:nb(q.i).filter(j=>!q.u.includes(j)),t:d.safe,m:d.mines};render();
+  tutBox(q.k===0
+    ?`Este ${q.n} ya tiene ${q.n===1?'su bandera':`sus ${q.n} banderas`}, así que ${u===1?'la casilla cerrada que le queda (en amarillo) es segura. Ábrela.':`las ${u} casillas cerradas que le quedan (en amarillo) son seguras. Ábrelas.`}`
+    :`A este ${q.n} le ${pl(q.k,'falta','faltan')} ${q.k} ${pl(q.k,'mina','minas')}${q.f?` (ya tiene ${q.f} ${pl(q.f,'bandera','banderas')})`:''} y solo le ${pl(u,'queda','quedan')} ${u} ${pl(u,'casilla cerrada','casillas cerradas')}: ${u===1?'es una mina (en rojo). Ponle una bandera.':'todas son minas (en rojo). Ponles bandera.'}`);
+}
+
 /* ---- overlays ---- */
 const ov=$('#ov'),card=$('#card');
 let lastFocus=null;
@@ -1377,7 +1489,7 @@ const drop=e=>{if(!dg||e.pointerId!==dg.id)return;const d=dg;dg=null;card.style.
   if(e.type==='pointerup'&&d.dy>8&&(d.dy/Math.max(1,e.timeStamp-d.t)>.11||d.dy>d.h*.3))close()};
 card.addEventListener('pointerup',drop);card.addEventListener('pointercancel',drop);}
 const achHTML=got=>got.map(id=>{const a=ACH.find(x=>x[0]===id);return a?`<div class="newach">Logro desbloqueado: ${esc(a[1])}</div>`:''}).join('');
-const techHTML=g=>g?`<h3>Lo que pedía este tablero</h3><div class="grid g4"><div><b>${g.l1}</b><span>Simples</span></div><div><b>${g.l2}</b><span>Pares</span></div><div class="deep"><b>${g.l3}</b><span>Por casos</span></div><div class="deep"><b>${g.l4}</b><span>Recuento</span></div></div>`:'';
+const techHTML=g=>g?`<h3>Lo que pedía este tablero</h3><div class="grid g3"><div><b>${g.l1}</b><span>Simples</span></div><div><b>${g.l2}</b><span>Pares</span></div><div class="deep"><b>${g.l3}</b><span>Por casos</span></div></div>`:'';
 
 function result(win,rec,got){
   if(RP||TR||S.status!=='won'&&S.status!=='lost'||S.status!==(win?'won':'lost'))return;
@@ -1627,6 +1739,7 @@ card.addEventListener('click',e=>{
   if(a==='chal')copyCode(chCode(),'Reto');
   if(a==='chretry'&&S.challenge)startChallenge(S.challenge);
   if(a==='pzgo')enterTrain('pz');
+  if(a==='tut')enterTrain('tut');
   if(a==='hub'){const g=base(),k=g&&g.d==='daily'&&g.date?g.date:today(),d=parseDk(k),n=new Date();hubSel=k;hubOff=(d.getFullYear()-n.getFullYear())*12+d.getMonth()-n.getMonth();dailyHub()}
   if(a==='paste'){
     const v=$('#pc').value.trim();
@@ -1664,10 +1777,10 @@ board.addEventListener('pointerdown',e=>{
   const el=e.target.closest('.k');if(!el||RP)return;
   const i=+el.dataset.i;
   if(e.button===2){e.preventDefault();act(i,true);return}
-  if(e.button===1){e.preventDefault();if(S.open[i])chordAct(i);return}
+  if(e.button===1){e.preventDefault();if(S.open[i]){if(tutOn())act(i,false);else chordAct(i)}return}
   if(e.button!==0||ptrs.size>1)return;
   if(S.status!=='ready'&&S.status!=='play')return;
-  const lp=store.settings.lp,sec=store.settings.nf||TR?null:S.mode==='flag'?'o':S.status==='play'?'f':null,lpd=Math.min(150,lp*.4);
+  const lp=store.settings.lp,sec=tutOn()?(S.mode==='flag'?'o':'f'):store.settings.nf||TR?null:S.mode==='flag'?'o':S.status==='play'?'f':null,lpd=Math.min(150,lp*.4);
   if(sec)board.dataset.sec=sec;else delete board.dataset.sec;
   board.style.setProperty('--lpd',lpd+'ms');board.style.setProperty('--lpr',(lp-lpd)+'ms');
   cancelPress();el.classList.add('p');
@@ -1680,8 +1793,8 @@ $('#diffs').innerHTML=Object.keys(DIFFS).map(k=>`<button data-d="${k}">${DIFFS[k
 {const nv=$('#diffs'),fade=()=>nv.classList.toggle('more',nv.scrollLeft+nv.clientWidth<nv.scrollWidth-4);nv.addEventListener('scroll',fade,{passive:true});addEventListener('resize',fade);fade()}
 $('#diffs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.d==='custom')custom();else if(b.dataset.d==='daily'){hubSel=null;hubOff=0;dailyHub()}else newGame(b.dataset.d)});
 $('#mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
-  if(b.dataset.m==='flag'&&S.mode==='flag'){S.hyp=!S.hyp;if(S.hyp&&!store.guide.hypOn){store.guide.hypOn=1;store.guide.hypSafe=1;save();toast('Hipótesis: un toque, mina provisional; dos, casilla segura',3600)}}
-  else{S.mode=b.dataset.m;if(S.mode==='flag'&&!store.guide.hypTip){store.guide.hypTip=1;save();toast('Toca otra vez «Bandera» para poner banderas de hipótesis',3600)}}
+  if(b.dataset.m==='flag'&&S.mode==='flag'){if(tutOn())return;S.hyp=!S.hyp;if(S.hyp&&!store.guide.hypOn){store.guide.hypOn=1;store.guide.hypSafe=1;save();toast('Hipótesis: un toque, mina provisional; dos, casilla segura',3600)}}
+  else{S.mode=b.dataset.m;if(S.mode==='flag'&&!TR&&!store.guide.hypTip){store.guide.hypTip=1;save();toast('Toca otra vez «Bandera» para poner banderas de hipótesis',3600)}}
   render()});
 $('#reset').addEventListener('click',()=>{close();newGame(base().d)});
 $('#time').addEventListener('click',()=>{if(TR||RP)return;if(S.paused)resumeGame();else pauseGame()});
@@ -1692,6 +1805,9 @@ $('#trA').addEventListener('click',e=>{
   else if(a==='trhint')trHint();
   else if(a==='trnext')nextPos();
   else if(a==='trmenu')trainMenu();
+  else if(a==='tutnext')tutNext();
+  else if(a==='tuthint')tutHint();
+  else if(a==='tuteasy')newGame('easy');
   else if(a.startsWith('trles:'))enterTrain('lesson',a.slice(6));
 });
 const tool=(id,ic,t,fn)=>{$(id).innerHTML=ic+t;$(id).addEventListener('click',fn)};
@@ -1717,7 +1833,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){if(HINT)closeHint();else if(RP)exitReplay();else if(TR)exitTrain();return}
   if(RP){if(e.key===' '){e.preventDefault();rplay()}return}
   const k=e.key.toLowerCase();
-  if(TR){if(k==='h')trHint();return}
+  if(TR){if(k==='h')trHint();if(k==='f'&&tutOn()){S.mode=S.mode==='dig'?'flag':'dig';render()}return}
   if(k==='p'||k===' '){e.preventDefault();if(S.paused)resumeGame();else pauseGame();return}
   if(S.paused)return;
   if(k==='r'){close();newGame()}
