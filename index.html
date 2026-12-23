@@ -391,25 +391,25 @@ const I={
   next:ico('<path d="m9.5 6 6 6-6 6"/>'),
   fire:'<svg viewBox="0 0 24 24"><path d="M13.6 2.2c.4 2.8-.6 4.6-2.2 6.2C9.6 10.1 7 12.2 7 15.6a5 5 0 0 0 10 .1c0-2.4-1-4.4-2.4-5.9-.1 1.5-.8 2.6-1.7 3.2.4-3.4 0-7-.3-10.8z" fill="currentColor"/><path d="M12.3 13.5c-1.2 1.1-2 2-2 3.4a1.9 1.9 0 0 0 3.8.1c0-1.3-.7-2.3-1.8-3.5z" fill="#fff" opacity=".6"/></svg>'
 };
-/* Levels are graded by technique, not size: l2 = two numbers compared, deep = cases over a zone. The mine count is never needed. */
+/* Levels are graded by technique, not size: l2 = two numbers compared, deep = two cases ("uno de dos"). The mine count is never needed. */
 const DIFFS={
   easy:{r:14,c:10,m:17,n:'Fácil',req:{maxL2:0,maxDeep:0},d:'Cada número se resuelve por sí solo'},
   medium:{r:20,c:12,m:38,n:'Medio',req:{minL2:5,maxDeep:0},d:'Hay que comparar números vecinos'},
-  hard:{r:24,c:12,m:56,n:'Difícil',req:{minDeep:6},d:'Exige razonar por casos una y otra vez'},
-  expert:{r:28,c:12,m:71,n:'Experto',req:{minDeep:10},d:'Razonamientos por casos encadenados'},
-  master:{r:30,c:12,m:80,n:'Maestro',req:{minDeep:11},d:'Más minas y razonamientos por casos casi sin respiro'},
-  daily:{r:24,c:12,m:56,n:'Reto diario',req:{minDeep:6},d:'Mismo tablero para todos; sube de lunes a domingo'},
+  hard:{r:24,c:12,m:56,n:'Difícil',req:{minDeep:5},d:'Exige razonar por casos una y otra vez'},
+  expert:{r:28,c:12,m:71,n:'Experto',req:{minDeep:7},d:'Razonamientos por casos encadenados'},
+  master:{r:30,c:12,m:80,n:'Maestro',req:{minDeep:9},d:'Más minas y razonamientos por casos casi sin respiro'},
+  daily:{r:24,c:12,m:56,n:'Reto diario',req:{minDeep:5},d:'Mismo tablero para todos; sube de lunes a domingo'},
   custom:{n:'Personal',req:{},d:'Tu tamaño, siempre resoluble con lógica'}
 };
 /* Daily challenge: Monday is the easiest, Sunday the hardest. `it` caps generation so every device builds the same board. */
 const DAILY=[
   {n:'Fácil',r:14,c:10,m:17,req:{maxL2:0,maxDeep:0},it:60},
   {n:'Medio',r:20,c:12,m:38,req:{minL2:5,maxDeep:0},it:300},
-  {n:'Medio alto',r:22,c:12,m:48,req:{minDeep:3},it:1200},
-  {n:'Difícil',r:24,c:12,m:56,req:{minDeep:6},it:3000},
-  {n:'Difícil alto',r:26,c:12,m:63,req:{minDeep:8},it:4500},
-  {n:'Experto',r:28,c:12,m:71,req:{minDeep:10},it:8000},
-  {n:'Maestro',r:30,c:12,m:80,req:{minDeep:11},it:14000}
+  {n:'Medio alto',r:22,c:12,m:48,req:{minDeep:3},it:3500},
+  {n:'Difícil',r:24,c:12,m:56,req:{minDeep:5},it:6000},
+  {n:'Difícil alto',r:26,c:12,m:63,req:{minDeep:6},it:4500},
+  {n:'Experto',r:28,c:12,m:71,req:{minDeep:7},it:8000},
+  {n:'Maestro',r:30,c:12,m:80,req:{minDeep:9},it:14000}
 ];
 const DAYN=['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
 const STARS=['Completado','Sin ayuda y todo demostrado','Sin ayuda y bajo el tiempo objetivo'];
@@ -477,7 +477,7 @@ const base=()=>RP?RP.back:TR?TR.back:S;
 /* ---- generator worker: one job at a time; a new job cancels the running one ---- */
 let W=null,job=null;
 let WURL=null;
-function workerURL(){if(!WURL){const src=[nbs,rngF,counts,mkCtx,bestZero,enumZone,deduce,grade,meets,gap,genBoard,closure,posSpec,matchPos,assumeBreak,cropView,cropFor,findPositions,workerJob].map(f=>f.toString()).join('\n')+'\nonmessage=e=>postMessage(workerJob(e.data));';WURL=URL.createObjectURL(new Blob([src],{type:'text/javascript'}))}return WURL}
+function workerURL(){if(!WURL){const src=[nbs,rngF,counts,mkCtx,bestZero,enumZone,caseRun,caseNeed,deduce,grade,meets,gap,genBoard,closure,posSpec,matchPos,assumeBreak,cropView,cropFor,findPositions,workerJob].map(f=>f.toString()).join('\n')+'\nonmessage=e=>postMessage(workerJob(e.data));';WURL=URL.createObjectURL(new Blob([src],{type:'text/javascript'}))}return WURL}
 function mkWorker(){try{return new Worker(workerURL())}catch(e){return null}}
 function gen(o){
   if(job){const j=job;job=null;j(null);if(W){W.terminate();W=null}}
@@ -510,7 +510,7 @@ const targetOf=(bv,g)=>Math.ceil((10+0.6*bv+(g?3*g.l2+10*g.l3:0))/5)*5;
 /* Daily boards are built once per device and kept, since Sunday's can take several seconds. */
 const DGEN={};
 function dcRead(){try{return JSON.parse(localStorage.getItem('despeje.dc')||'{}')||{}}catch(e){return {}}}
-function dcGet(k){const e=dcRead()[k];return e&&e.v===2&&Array.isArray(e.mines)?e:null}
+function dcGet(k){const e=dcRead()[k];return e&&e.v===3&&Array.isArray(e.mines)?e:null}
 function dcPut(k,e){try{const c=dcRead();delete c[k];c[k]=e;const ks=Object.keys(c);while(ks.length>16)delete c[ks.shift()];localStorage.setItem('despeje.dc',JSON.stringify(c))}catch(e2){}}
 function dailyBoard(k){
   const c=dcGet(k);if(c)return Promise.resolve(c);
@@ -525,7 +525,7 @@ function dailyBoard(k){
   }).then(g=>{
     delete DGEN[k];if(!g)return null;
     const mines=[];g.mine.forEach((v,i)=>{if(v)mines.push(i)});
-    const e={v:2,mines,start:g.start,g:g.g,ok:g.ok,target:targetOf(threeBV(t.r,t.c,g.mine,counts(t.r,t.c,g.mine)),g.g)};
+    const e={v:3,mines,start:g.start,g:g.g,ok:g.ok,target:targetOf(threeBV(t.r,t.c,g.mine,counts(t.r,t.c,g.mine)),g.g)};
     dcPut(k,e);return e;
   });
   DGEN[k]=p;return p;
@@ -790,7 +790,7 @@ function hint(){
   if(wrong>=0){showHint({title:'Bandera mal colocada',text:'En esta casilla no hay ninguna mina. Quita la bandera: puede que te esté llevando a conclusiones equivocadas en los números de alrededor.',t:[],m:[],fix:wrong,ev:{},mark:[wrong]});return}
   const C=ctx(),st=playerState(),pre=[];let d=null;
   for(let g=0;g<200;g++){
-    d=deduce(C,st,S.num,3);
+    d=deduce(C,st,S.num,4);
     if(!d)break;
     if(store.settings.nf&&!d.safe.length){for(const x of d.mines){st[x]=2;pre.push(x)}continue}
     break;
@@ -833,7 +833,24 @@ function explain(d,st,pre,opt){
       h.text=`El número A (un ${A.n}) ${need(A)}, así que en las casillas que comparte con el número B (un ${B.n}) ${pl(A.k,'cabe','caben')} como mucho ${A.k}. B ${need(B)}: al menos ${diff} ${pl(diff,'tiene','tienen')} que ir en las casillas de B que A no toca, y ahí solo hay ${m.length}: ${allMines(m.length)}.`+(t.length?` Así, a B le ${pl(A.k,'queda','quedan')} ${A.k} para la parte compartida, justo ${pl(A.k,'la que necesita','las que necesita')} A: ${sideA(t.length)}.`:'');
     }
   }else if(d.lvl===3){
-    h.title='Razonamiento por casos';
+    // uno de dos: the number needs one mine and touches only A and B, so there are exactly two cases
+    const q=d.a,brA=d.ca.bad>=0,brB=d.cb.bad>=0;
+    h.title='Uno de dos';h.ab=[d.A,d.B];h.ev[q.i]='A/B';h.ev2={[q.i]:'A/B'};h.sc=q.i;
+    const lead=`A este ${q.n} (el marcado con A/B) le falta una sola mina${q.f?` (ya tiene ${have(q.f)})`:''} y solo toca dos casillas cerradas, A y B: o la mina está en A, o está en B.`;
+    if(brA||brB){
+      const r=brA?d.ca:d.cb,x=brA?'A':'B',y=brA?'B':'A';
+      h.chain=[];h.chainM=[];h.bad=r.bad;h.chainLeg='Contorno punteado: lo que pasaría en el caso imposible (bandera tenue: tendría mina)';
+      const need=r.need||r.steps;
+      for(const s of need){h.ev[s.i]='';for(const c of s.cells){h.chain.push(c);if(s.mine)h.chainM.push(c)}}
+      const mid=need.length?` y, aplicando las reglas simples a los números resaltados, pasaría lo que marca el contorno punteado${h.chainM.length?' (bandera tenue: tendría mina)':''}. Entonces`:', y entonces';
+      h.text=`${lead} Si estuviera en ${x}, ${y} quedaría libre${mid} el ${num[r.bad]} marcado con ✕ ${r.over?'tendría más minas de las que indica':'no tendría sitio para todas sus minas'}. Ese caso es imposible: la mina está en ${y} y ${x} es segura.`;
+    }else{
+      for(const r of [d.ca,d.cb])for(const s of r.need||r.steps)h.ev[s.i]='';
+      const fT=t.length?(t.length===1?'la casilla en amarillo queda libre':`las ${t.length} casillas en amarillo quedan libres`):'',fM=m.length?(m.length===1?'la casilla en rojo tiene mina':`las ${m.length} casillas en rojo tienen mina`):'';
+      h.text=`${lead} Prueba los dos casos con las reglas simples, usando los números resaltados: tanto si la mina está en A como si está en B, ${[fT,fM].filter(Boolean).join(' y ')}. No hay más casos posibles, así que es seguro.`;
+    }
+  }else if(d.lvl===4){
+    h.title='Razonamiento por zonas';
     let best=null;
     const tryX=(x,mine)=>{const r=contra(st,x,mine);if(r&&(!best||r.chain.length<best.r.chain.length))best={x,r,mine}};
     if(opt.prefer!=null&&(t.includes(opt.prefer)||m.includes(opt.prefer)))tryX(opt.prefer,t.includes(opt.prefer));
@@ -858,19 +875,20 @@ function explain(d,st,pre,opt){
   return h;
 }
 /* Staged hints: 1 shades the area, 2 points at the numbers that matter, 3 explains it all. */
-const TECH=['','un solo número','dos números a la vez','razonar por casos'];
+const TECH=['','un solo número','dos números a la vez','uno de dos','razonar por zonas'];
 function stageInfo(h,stg){
   if(stg===1)return {title:'Pista 1 de 3',text:`En la zona sombreada hay una deducción segura. Técnica: ${TECH[h.lvl]}.`};
   if(stg===2)return {title:'Pista 2 de 3 · '+h.title,text:{
     1:'Fíjate en el número resaltado: compara cuántas minas le faltan (descontando las banderas) con cuántas casillas cerradas sin bandera le quedan.',
     2:'Compara los números A y B: mira qué casillas cerradas comparten y cuántas minas le faltan a cada uno.',
-    3:h.focus!=null?`Supón que la casilla marcada con ? ${h.assume?'tiene una mina':'no tiene mina'} y aplica las reglas simples a los números resaltados: alguno acabará sin cuadrar.`:'Prueba todas las formas de repartir minas entre los números resaltados: hay casillas que salen igual en todas.'}[h.lvl]||h.text};
+    3:'Busca un «uno de dos»: al número marcado con A/B le falta exactamente una mina y solo toca dos casillas cerradas, A y B. Solo hay dos casos, o la mina está en A o está en B: pruébalos los dos con las reglas simples.',
+    4:h.focus!=null?`Supón que la casilla marcada con ? ${h.assume?'tiene una mina':'no tiene mina'} y aplica las reglas simples a los números resaltados: alguno acabará sin cuadrar.`:'Prueba todas las formas de repartir minas entre los números resaltados: hay casillas que salen igual en todas.'}[h.lvl]||h.text};
   return {title:h.title,text:h.text};
 }
 function zoneOf(h){
   const C=ctx(),z=new Uint8Array(C.n);
   const cells=[...(h.t||[]),...(h.m||[]),...Object.keys(h.ev||{}).map(Number),...(h.chain||[])];
-  if(h.focus!=null)cells.push(h.focus);if(h.bad>=0)cells.push(h.bad);
+  if(h.focus!=null)cells.push(h.focus);if(h.bad>=0)cells.push(h.bad);if(h.ab)cells.push(...h.ab);
   if(!cells.length)return z;
   let r0=1e9,r1=-1,c0=1e9,c1=-1;
   for(const i of cells){const y=Math.floor(i/C.c),x=i%C.c;r0=Math.min(r0,y);r1=Math.max(r1,y);c0=Math.min(c0,x);c1=Math.max(c1,x)}
@@ -888,7 +906,8 @@ function showHint(h){
   if(stg===1)leg.push('Zona sombreada: ahí está la deducción');
   if(stg===3&&h.t&&h.t.length)leg.push('Amarillo: seguras');
   if(stg===3&&h.m&&h.m.length)leg.push(store.settings.nf?'Rojo: minas (no hay que tocarlas)':'Rojo: minas');
-  if(stg===3&&h.chain&&h.chain.length)leg.push('Contorno punteado: lo que obligaría la suposición (bandera tenue: tendría mina)');
+  if(stg===3&&h.chain&&h.chain.length)leg.push(h.chainLeg||'Contorno punteado: lo que obligaría la suposición (bandera tenue: tendría mina)');
+  if(stg>=2&&h.ab)leg.push('A y B: las dos casillas donde puede estar la mina');
   if(stg>=2&&h.ev&&Object.keys(h.ev).length)leg.push('Borde amarillo: números que cuentan');
   $('#hLeg').textContent=leg.join(' · ');
   const canApply=stg===3&&!h.noApply&&(h.fix!=null||h.first!=null||(h.t&&h.t.length)||(!store.settings.nf&&h.m&&h.m.length));
@@ -897,8 +916,10 @@ function showHint(h){
   $('#hApply').textContent=h.fix!=null?'Quitar bandera':h.first!=null?'Empezar ahí':(h.t&&h.t.length)?'Abrir':'Marcar minas';
   document.body.classList.add('hint');
   render();
-  requestAnimationFrame(()=>{const f=h.focus!=null?h.focus:(h.t&&h.t[0])!=null?h.t[0]:(h.m&&h.m[0])!=null?h.m[0]:h.fix;if(f!=null&&board.children[f])board.children[f].scrollIntoView({block:'nearest',inline:'nearest',behavior:RM.matches?'auto':'smooth'})});
+  requestAnimationFrame(()=>{if(h.ab){seeCells([h.sc,...h.ab]);return}const f=h.focus!=null?h.focus:(h.t&&h.t[0])!=null?h.t[0]:(h.m&&h.m[0])!=null?h.m[0]:h.fix;if(f!=null&&board.children[f])board.children[f].scrollIntoView({block:'nearest',inline:'nearest',behavior:RM.matches?'auto':'smooth'})});
 }
+/* Bring a few cells into view, top to bottom, so the lowest one is never hidden behind the panel. */
+function seeCells(cells){for(const i of cells.slice().sort((a,b)=>a-b)){const el=board.children[i];if(el)el.scrollIntoView({block:'nearest',inline:'nearest'})}}
 function moreHint(){if(!HINT||!(HINT.stage<3))return;HINT.stage++;showHint(HINT)}
 function closeHint(silent){
   if(!HINT)return;
@@ -921,7 +942,7 @@ function undo(){if(RP||TR||S.paused||!S.hist.length)return;doOp('u');close();ren
 function buzz(p){if(store.settings.haptic&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
 
 function render(){
-  const cells=board.children,lost=S.status==='lost',h=S.hl,stg=h?(h.stage||3):0,vis=S.vis;
+  const cells=board.children,lost=S.status==='lost',h=S.hl,stg=h?(h.stage||3):0,vis=S.vis,ev=h&&(stg===2&&h.ev2||h.ev);
   let flags=0;
   for(let i=0;i<cells.length;i++){
     if(vis&&!vis[i]){if(cells[i].className!=='k z')cells[i].className='k z';continue}
@@ -949,9 +970,10 @@ function render(){
         }
         if(h.wrong===i)cls+=' hb';
         else if(stg===3&&i===h.bad){cls+=' hb';c+='<b class="lb">✕</b>'}
-        else if(h.ev&&h.ev[i]!=null){cls+=' ev';if(h.ev[i])c+=`<b class="lb">${h.ev[i]}</b>`}
+        else if(ev&&ev[i]!=null){cls+=' ev';if(ev[i])c+=`<b class="lb">${ev[i]}</b>`}
         if(h.focus===i){cls+=' hf';c+='<b class="lb">?</b>'}
-        if(h.ev&&h.ev[i])cls+=' ev'+h.ev[i];
+        if(h.ab&&h.ab.includes(i)){cls+=' hab';c+=`<b class="lb">${h.ab[0]===i?'A':'B'}</b>`}
+        if(ev&&ev[i])cls+=' ev'+(ev[i]==='A/B'?'AB':ev[i]);
       }
     }
     if(S.rv&&S.rv[i]!=null&&(lost||S.status==='won'))cls+=' rv';
@@ -1088,7 +1110,7 @@ function exitReplay(quiet){
 
 /* ---- game analysis: every opening is checked against what could be proven from the open cells at that moment ---- */
 function minLvl(C,st,num,cells,cl){
-  let top=1;for(const j of cells)top=Math.max(top,cl.lv[j]||3);
+  let top=1;for(const j of cells)top=Math.max(top,cl.lv[j]||4);
   if(top<=1)return 1;
   for(let L=1;L<top;L++){const c=closure(C,st,num,L).st;if(cells.every(j=>c[j]===3))return L}
   return top;
@@ -1096,7 +1118,7 @@ function minLvl(C,st,num,cells,cl){
 function analyze(rep){
   const keep=S,keepSim=SIM;
   SIM=true;S=replayState(rep);
-  const C=ctx(),out={moves:0,logic:0,lv:[0,0,0,0],risky:[],think:null};
+  const C=ctx(),out={moves:0,logic:0,lv:[0,0,0,0,0],risky:[],think:null};
   let first=!rep.init,prevT=null;
   try{
     for(let k=0;k<rep.log.length;k++){
@@ -1129,12 +1151,12 @@ function analyze(rep){
   return out;
 }
 function minMine(C,st,num,i,cl){
-  const top=cl.lv[i]||3;if(top<=1)return 1;
+  const top=cl.lv[i]||4;if(top<=1)return 1;
   for(let L=1;L<top;L++)if(closure(C,st,num,L).st[i]===2)return L;
   return top;
 }
 let AN=null;
-const LVN=['','Simple','Dos números','Por casos'];
+const LVN=['','Simple','Dos números','Uno de dos','Por zonas'];
 function analysisView(rep,back){
   if(!rep||!rep.log||!rep.log.length){toast('No hay jugadas que analizar');return}
   show('<h2>Análisis</h2><p>Revisando cada jugada…</p>');
@@ -1151,7 +1173,7 @@ function analysisView(rep,back){
     show(`<h2>Análisis</h2><p>${esc(lvName(rep.d))} · ${rep.r}×${rep.c} · ${rep.won?'ganada':'perdida'}${rep.el?' en '+fmt(rep.el):''}</p>
       <div class="grid g3"><div><b>${pct}%</b><span>Aperturas demostradas</span></div><div><b>${a.risky.length}</b><span>Con riesgo</span></div><div><b>${th&&th.dt>0?fmt(th.dt):'—'}</b><span>Pausa más larga</span></div></div>
       <h3>Técnica de tus aperturas</h3>
-      <div class="grid g3"><div><b>${a.lv[1]}</b><span>Simples</span></div><div><b>${a.lv[2]}</b><span>Pares</span></div><div class="deep"><b>${a.lv[3]}</b><span>Por casos</span></div></div>
+      <div class="grid g3"><div><b>${a.lv[1]}</b><span>Simples</span></div><div><b>${a.lv[2]}</b><span>Pares</span></div><div class="deep"><b>${a.lv[3]+a.lv[4]}</b><span>Por casos</span></div></div>
       <p class="note">Cada apertura cuenta con la técnica más sencilla que la demostraba con lo que había a la vista. El primer toque no cuenta.</p>
       ${a.risky.length?`<h3>Jugadas con riesgo${a.risky.length>8?` <small>las 8 primeras de ${a.risky.length}</small>`:''}</h3>${risky}`:`<h3>Sin riesgos</h3><p>Todas tus aperturas estaban demostradas.</p>`}
       ${thHTML}
@@ -1210,10 +1232,10 @@ const LESSONS=[
   ['l1mine','Sin margen','mine','Faltan tantas minas como casillas','A cada número réstale las banderas que ya tiene alrededor: son las minas que le faltan. Si le faltan tantas como casillas cerradas sin bandera le quedan, todas esas casillas son minas.'],
   ['p11','Patrón 1-1','safe','Dos unos que comparten casillas','Mira dos unos que comparten casillas cerradas. Si todas las casillas cerradas de uno de ellos tocan también al otro, su mina está en esa parte compartida, y esa misma mina es la única del otro 1: las demás casillas del otro 1 son seguras.'],
   ['p12','Patrón 1-2','mine','Un 1 junto a un 2','El 1 tiene una sola mina, así que en las casillas que comparte con el 2 cabe como mucho una. El 2 necesita dos: al menos una tiene que estar en las casillas del 2 que el 1 no toca. Si ahí solo queda una casilla cerrada, es una mina.'],
-  ['cases','Razonar por casos','safe','Suponer y comprobar','Cuando ningún número basta por sí solo, supón que una casilla tiene mina y aplica las reglas simples a los números de alrededor. Si alguno acaba con más minas de las que indica, o sin sitio para las suyas, la suposición es imposible: esa casilla es segura.']
+  ['cases','Uno de dos','safe','Razonar por casos con solo dos opciones','Busca un número al que le falte exactamente una mina y que solo toque dos casillas cerradas, A y B. Solo hay dos casos: o la mina está en A, o está en B. Aplica las reglas simples en cada caso. Si uno acaba con un número imposible, vale el otro; y lo que sale igual en los dos casos es seguro.']
 ];
 const lesson=k=>LESSONS.find(l=>l[0]===k)||LESSONS[0];
-const TIER={t1:'nivel 1, dos números',t2:'nivel 2, por casos',t3:'nivel 3, por casos en zonas grandes'};
+const TIER={t1:'nivel 1, dos números',t2:'nivel 2, uno de dos',t3:'nivel 3, uno de dos con más pasos'};
 const trKind=()=>TR.mode==='pz'?(store.pz.streak<3?'t1':store.pz.streak<8?'t2':'t3'):TR.kind;
 function trainMenu(){
   const pz=store.pz,done=LESSONS.filter(l=>store.guide[l[0]]).length;
@@ -1223,7 +1245,7 @@ function trainMenu(){
     <div class="rep les"><i class="${tu?'ok':''}">${tu?I.ok:I.play}</i><div><b>Tutorial: cómo se juega</b><small>Desde cero: qué dicen los números, cómo poner banderas y cómo abrir sin arriesgar</small></div><button class="les-b" data-a="tut">${tu?'Repasar':'Empezar'}</button></div>
     <h3>Guía de patrones <small>${done} de ${LESSONS.length}</small></h3>
     ${LESSONS.map(([k,n,,d],ix)=>`<div class="rep les"><i class="${store.guide[k]?'ok':''}">${store.guide[k]?I.ok:ix+1}</i><div><b>${esc(n)}</b><small>${esc(d)}</small></div><button class="les-b" data-tl="${k}">${store.guide[k]?'Repasar':'Empezar'}</button></div>`).join('')}
-    <h3>Puzles de técnica</h3><p>Una posición tras otra. Con la racha sube el nivel: primero pares de números, luego razonar por casos y al final por casos en zonas grandes.</p>
+    <h3>Puzles de técnica</h3><p>Una posición tras otra. Con la racha sube el nivel: primero pares de números, luego «uno de dos» y al final «uno de dos» con más pasos.</p>
     <div class="grid g3"><div><b>${pz.streak}</b><span>Racha</span></div><div><b>${pz.best}</b><span>Mejor racha</span></div><div><b>${pz.solved}</b><span>Resueltos</span></div></div>
     <div class="acts"><button data-a="close">Cerrar</button><button class="pri" data-a="pzgo">Empezar puzles</button></div>`);
 }
@@ -1274,7 +1296,7 @@ function loadPos(p){
   if(p.crop){g.vis=new Uint8Array(n);const c=p.crop;for(let y=0;y<c.h;y++)for(let x=0;x<c.w;x++)g.vis[(c.r0+y)*p.c+c.c0+x]=1}
   S=g;TR.n++;TR.answered=false;TR.hs=0;TR.hinted=false;
   const st0=playerState();
-  if(p.crop){const v=cropView(ctx(),st0,S.num,p.crop);TR.st0=v.st;TR.num=v.num;TR.max=3}else{TR.st0=st0;TR.num=S.num;TR.max=3}
+  if(p.crop){const v=cropView(ctx(),st0,S.num,p.crop);TR.st0=v.st;TR.num=v.num;TR.max=4}else{TR.st0=st0;TR.num=S.num;TR.max=4}
   TR.cl=closure(ctx(),TR.st0,TR.num,TR.max).st;
   build();fit();render();trPrompt();
 }
@@ -1304,6 +1326,7 @@ function trHint(){
   const h=trStep({want:trKey()});if(!h)return;
   TR.hs=Math.min(2,TR.hs+1);
   h.stage=TR.hs===1?2:3;S.hl=h;
+  if(h.ab)requestAnimationFrame(()=>seeCells([h.sc,...h.ab]));
   if(h.stage===3){TR.hinted=true;trBox(h.title,h.text+(S.pos.goal==='safe'?' Ahora toca una casilla en amarillo.':' Ahora toca una casilla en rojo.'),[['Salir','trexit']])}
   else{const inf=stageInfo(h,2);trBox(inf.title.replace('Pista 2 de 3 · ','Pista · '),inf.text,[['Salir','trexit'],['Más pista','trhint']])}
 }

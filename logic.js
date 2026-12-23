@@ -1,7 +1,9 @@
 /* Despeje: board logic. Generation, grading by technique and step-by-step deduction.
    Pure functions with no outside state: the page also runs them inside a Worker.
    Cell state st[i]: 0 unknown, 1 open, 2 known mine.
-   Technique levels: 1 one number; 2 two numbers compared; 3 cases over a whole zone.
+   Technique levels: 1 one number; 2 two numbers compared; 3 two cases ("uno de dos"): a number that
+   still needs exactly one mine and touches exactly two unknown cells, each case followed with single
+   numbers only. Level 4 (every arrangement of a whole zone) only proves cells: boards never need it.
    The total mine count is never used: every board is solvable from the numbers alone. */
 
 function nbs(r,c,i){const y=Math.floor(i/c),x=i%c,o=[];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dy&&!dx)continue;const Y=y+dy,X=x+dx;if(Y>=0&&Y<r&&X>=0&&X<c)o.push(Y*c+X)}return o}
@@ -40,41 +42,99 @@ function enumZone(cells,cons,cap){
   return dead?null:sols;
 }
 
+/* One case of a "uno de dos": cell m holds the mine and s is free. Single numbers only, at most
+   `depth` rounds. bad: the number that breaks (-1 if none, over: too many mines rather than no room);
+   steps: each number used, in order, with the cells it forces. */
+function caseRun(X,st0,num,m,s,depth){
+  const st=Int8Array.from(st0),steps=[];st[m]=2;st[s]=3;
+  let front=[m,s];
+  for(let d=0;;d++){
+    const seen=new Set(),next=[];
+    for(const x of front)for(const i of X.N[x]){
+      if(st[i]!==1||!num[i]||seen.has(i))continue;seen.add(i);
+      const u=[];let f=0;for(const k of X.N[i]){if(st[k]===0)u.push(k);else if(st[k]===2)f++}
+      const k=num[i]-f;
+      if(k<0||k>u.length)return {bad:i,over:k<0,steps,st};
+      if(d>=depth||!u.length||(k&&k<u.length))continue;
+      for(const y of u){st[y]=k?2:3;next.push(y)}
+      steps.push({i,cells:u,mine:k>0});
+    }
+    if(!next.length)break;
+    front=next;
+  }
+  return {bad:-1,steps,st};
+}
+
+/* Only the steps of a case that lead to its result: the number that breaks and/or the cells asked for,
+   then, step by step backwards, the earlier steps those depend on. */
+function caseNeed(X,r,cells){
+  const owner=new Map(),need=new Set(),todo=[];
+  r.steps.forEach((s,k)=>{for(const c of s.cells)owner.set(c,k)});
+  const add=(c,lim)=>{const k=owner.get(c);if(k!=null&&k<lim&&!need.has(k)){need.add(k);todo.push(k)}};
+  if(r.bad>=0)for(const c of X.N[r.bad])add(c,1e9);
+  for(const c of cells)add(c,1e9);
+  while(todo.length){const k=todo.pop();for(const c of X.N[r.steps[k].i])add(c,k)}
+  return r.steps.filter((_,k)=>need.has(k));
+}
+
 /* The simplest deduction available, or null. */
 function deduce(X,st,num,maxLvl){
-  maxLvl=maxLvl||3;
+  maxLvl=maxLvl||3;const CASE_DEPTH=3;
   const N=X.N,cons=[];
   for(let i=0;i<X.n;i++){
     if(st[i]!==1||!num[i])continue;
-    const u=[];let f=0;for(const k of N[i]){if(st[k]===0)u.push(k);else if(st[k]===2)f++}
-    if(u.length)cons.push({i,u,k:num[i]-f,n:num[i],f});
+    let u=null,f=0;for(const k of N[i]){if(st[k]===0)(u||(u=[])).push(k);else if(st[k]===2)f++}
+    if(u)cons.push({i,u,k:num[i]-f,n:num[i],f});
   }
   for(const q of cons){
     if(q.k===0)return {lvl:1,safe:q.u,mines:[],a:q};
     if(q.k===q.u.length)return {lvl:1,safe:[],mines:q.u,a:q};
   }
   if(maxLvl<2)return null;
-  const by=new Map();
-  cons.forEach((q,j)=>{q.j=j;q.s=new Set(q.u);for(const k of q.u){let l=by.get(k);if(!l)by.set(k,l=[]);l.push(q)}});
+  // by[x]: the numbers that touch unknown cell x. Stamps instead of sets keep this loop allocation-free.
+  const by=new Array(X.n),mark=new Int32Array(X.n),seen=new Int32Array(cons.length);
+  cons.forEach((q,j)=>{q.j=j;for(const k of q.u)(by[k]||(by[k]=[])).push(q)});
   for(const A of cons){
-    const seen=new Set([A]);
-    for(const k of A.u)for(const B of by.get(k)){
-      if(seen.has(B))continue;seen.add(B);
-      const oB=B.u.filter(x=>!A.s.has(x)),oA=A.u.filter(x=>!B.s.has(x));
-      if(B.k-A.k===oB.length&&(oB.length||oA.length))return {lvl:2,safe:oA,mines:oB,a:A,b:B};
+    const sA=A.j+1;
+    for(const k of A.u)mark[k]=sA;
+    seen[A.j]=sA;
+    for(const k of A.u)for(const B of by[k]){
+      if(seen[B.j]===sA)continue;seen[B.j]=sA;
+      let sh=0;for(const x of B.u)if(mark[x]===sA)sh++;
+      const nB=B.u.length-sh,nA=A.u.length-sh;
+      if(B.k-A.k===nB&&(nB||nA))return {lvl:2,safe:A.u.filter(x=>!B.u.includes(x)),mines:B.u.filter(x=>mark[x]!==sA),a:A,b:B};
     }
   }
   if(maxLvl<3)return null;
+  // two cases: A holds the mine and B is free, or the other way round
+  let best=null;
+  for(const q of cons){
+    if(q.k!==1||q.u.length!==2)continue;
+    const A=q.u[0],B=q.u[1],ca=caseRun(X,st,num,A,B,CASE_DEPTH),cb=caseRun(X,st,num,B,A,CASE_DEPTH);
+    let safe=[],mines=[],cost;
+    if(ca.bad>=0&&cb.bad>=0)continue;
+    if(ca.bad>=0){safe=[A];mines=[B];ca.need=caseNeed(X,ca,[]);cost=ca.need.length}
+    else if(cb.bad>=0){safe=[B];mines=[A];cb.need=caseNeed(X,cb,[]);cost=cb.need.length}
+    else{
+      for(const s of ca.steps)for(const x of s.cells)if(ca.st[x]===cb.st[x])(s.mine?mines:safe).push(x);
+      if(!safe.length&&!mines.length)continue;
+      const both=safe.concat(mines);ca.need=caseNeed(X,ca,both);cb.need=caseNeed(X,cb,both);
+      cost=ca.need.length+cb.need.length+1;
+    }
+    if(!best||cost<best.cost)best={lvl:3,safe,mines,a:q,A,B,ca,cb,cost};
+  }
+  if(best)return best;
+  if(maxLvl<4)return null;
   // zones: numbers linked through shared unknown cells
   const par=cons.map((_,j)=>j),find=j=>{while(par[j]!==j)j=par[j]=par[par[j]];return j};
-  for(const l of by.values())for(let t=1;t<l.length;t++)par[find(l[t].j)]=find(l[0].j);
+  for(const l of by)if(l)for(let t=1;t<l.length;t++)par[find(l[t].j)]=find(l[0].j);
   const groups=new Map();
   for(const q of cons){const g=find(q.j);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(q)}
   const zones=[];
   for(const zc of groups.values()){
     // order cells along the zone so that the search prunes early
     const cells=[],seenC=new Set(),seenQ=new Set([zc[0]]),qq=[zc[0]];
-    for(let h=0;h<qq.length;h++){for(const x of qq[h].u){if(seenC.has(x))continue;seenC.add(x);cells.push(x);for(const B of by.get(x))if(!seenQ.has(B)){seenQ.add(B);qq.push(B)}}}
+    for(let h=0;h<qq.length;h++){for(const x of qq[h].u){if(seenC.has(x))continue;seenC.add(x);cells.push(x);for(const B of by[x])if(!seenQ.has(B)){seenQ.add(B);qq.push(B)}}}
     zones.push({cells,cons:zc,sols:undefined});
   }
   zones.sort((a,b)=>a.cells.length-b.cells.length);
@@ -85,7 +145,7 @@ function deduce(X,st,num,maxLvl){
     for(const k in z.sols){const e=z.sols[k];tot+=e.n;for(let t=0;t<mc.length;t++)mc[t]+=e.cnt[t]}
     const safe=[],mines=[];
     z.cells.forEach((x,t)=>{if(mc[t]===0)safe.push(x);else if(mc[t]===tot)mines.push(x)});
-    if(safe.length||mines.length)return {lvl:3,safe,mines,zone:z};
+    if(safe.length||mines.length)return {lvl:4,safe,mines,zone:z};
   }
   return null;
 }
@@ -184,7 +244,7 @@ function genBoard(o){
 function closure(X,st0,num,maxLvl){
   const st=Int8Array.from(st0),lv=new Int8Array(X.n);let run=1;
   for(let g=0;g<X.n;g++){
-    const d=deduce(X,st,num,maxLvl||3);if(!d)break;
+    const d=deduce(X,st,num,maxLvl||4);if(!d)break;
     run=Math.max(run,d.lvl);
     for(const x of d.mines){st[x]=2;lv[x]=run}
     for(const x of d.safe){st[x]=3;lv[x]=run}
@@ -205,10 +265,10 @@ function matchPos(kind,d){
     case 'l1mine':return d.lvl===1&&d.mines.length>1;
     case 'p11':return d.lvl===2&&!d.mines.length&&d.a.n===1&&d.b.n===1&&!d.a.f&&!d.b.f;
     case 'p12':return d.lvl===2&&d.mines.length===1&&d.a.n===1&&d.b.n===2&&!d.a.f&&!d.b.f;
-    case 'cases':return d.lvl===3;
+    case 'cases':return d.lvl===3&&d.cost<=3;
     case 't1':return d.lvl===2;
-    case 't2':return d.lvl===3&&d.zone.cells.length<=9;
-    case 't3':return d.lvl===3&&d.zone.cells.length>9;
+    case 't2':return d.lvl===3&&d.cost<=3;
+    case 't3':return d.lvl===3&&d.cost>3;
   }
   return false;
 }
@@ -245,6 +305,12 @@ function cropView(X,st,num,crop){
 function cropFor(X,d){
   let cells=[],nums=[];
   if(d.lvl===2){nums=[d.a.i,d.b.i];cells=d.a.u.concat(d.b.u)}
+  else if(d.lvl===3){
+    // the uno de dos and the cases it needs: only the impossible one when a case breaks
+    nums=[d.a.i];cells=[d.A,d.B];
+    const cs=d.ca.bad>=0?[d.ca]:d.cb.bad>=0?[d.cb]:[d.ca,d.cb];
+    for(const r of cs){for(const s of r.need||r.steps){nums.push(s.i);cells.push(...s.cells)}if(r.bad>=0)nums.push(r.bad)}
+  }
   else if(d.zone){nums=d.zone.cons.map(q=>q.i);cells=d.zone.cells}
   else return null;
   const all=new Set(cells.concat(nums));
@@ -279,12 +345,12 @@ function findPositions(o){
           if(crop){
             // judged only on what is visible: same technique, and the edge numbers add nothing
             const v=cropView(X,st,num,crop),vd=deduce(X,v.st,v.num,3);
-            if(vd&&matchPos(o.kind,vd)&&vd[key].length&&(vd.lvl!==3||vd.safe.some(x=>assumeBreak(X,v.st,v.num,x,true)))){
-              const a=closure(X,v.st,v.num,3).st,e=closure(X,v.st,v.edge,3).st;
+            if(vd&&matchPos(o.kind,vd)&&vd[key].length){
+              const a=closure(X,v.st,v.num,4).st,e=closure(X,v.st,v.edge,4).st;
               ok=true;for(let i=0;i<X.n;i++)if(v.vis[i]&&!v.st[i]&&(a[i]>1)!==(e[i]>1)){ok=false;break}
             }
           }
-        }else ok=d[key].length>0&&(o.kind!=='cases'||d.safe.some(x=>assumeBreak(X,st,num,x,true)));
+        }else ok=d[key].length>0;
         if(ok){
           const mines=[];b.mine.forEach((v,i)=>{if(v)mines.push(i)});
           out.push({kind:o.kind,goal,r:sp.r,c:sp.c,m:sp.m,mines,st:Array.from(st).join(''),crop,lvl:d.lvl});
