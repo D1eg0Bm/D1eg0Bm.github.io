@@ -1,6 +1,7 @@
 // Piezas compartidas por la app y por la lista que se envía.
 import { ALIMENTOS } from './datos/alimentos.js';
-import { bocado, barras } from './dibujo.js';
+import { bocado, barras, plato } from './dibujo.js';
+import { FOTOS } from './datos/fotos.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const eur = x => x.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
 export const minus = s => s[0].toLowerCase() + s.slice(1);
@@ -11,7 +12,9 @@ export function formato(k, p, n) { // «2 envases de 400 g»
   const tam = p.uds > 1 && p.un ? `${p.uds} ${p.un}` : kilos(p.t, p.l) + (p.esc ? ' escurridos' : '');
   return `${n} ${n > 1 ? 'envases' : 'envase'} de ${tam}`;
 }
-export const foto = (p, k) => `<span class="foto">${bocado(k)}${p?.img ? `<img src="${esc(p.img)}?fit=crop&h=300&w=300" alt="" loading="lazy" decoding="async">` : ''}</span>`;
+export const foto = (p, k, tam = '') => `<span class="foto ${tam}">${bocado(k)}${p?.img ? `<img src="${esc(p.img)}?fit=crop&h=${tam === 'grande' ? 600 : 300}&w=${tam === 'grande' ? 600 : 300}" alt="" loading="lazy" decoding="async">` : ''}</span>`;
+// Foto real de un plato; si no hay o no carga, el dibujo de sus ingredientes
+export const fotoPlato = (r, ing, clave, sizes = '84px') => `<span class="fp">${plato(ing, clave)}${FOTOS[r] ? `<img src="fotos/${r}-480.webp" srcset="fotos/${r}-480.webp 480w, fotos/${r}.webp 1080w" sizes="${sizes}" alt="" ${sizes === '84px' ? 'loading="lazy" ' : ''}decoding="async">` : ''}</span>`;
 // Si la foto no carga (sin conexión, por ejemplo), queda el dibujo
 addEventListener('error', e => { if (e.target instanceof HTMLImageElement) e.target.remove(); }, true);
 export function codigo(p) {
