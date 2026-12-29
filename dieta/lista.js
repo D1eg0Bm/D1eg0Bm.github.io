@@ -1,7 +1,7 @@
 // La lista que se envía. Solo conoce los productos: ni perfil, ni objetivos, ni menú.
 import { leerItems, descodifica, codifica, envases } from './motor.js';
 import { ALIMENTOS, PASILLOS } from './datos/alimentos.js';
-import { esc, formato, foto, codigo, ico, aviso, compartir, minus } from './comun.js';
+import { marca, esc, formato, foto, codigo, ico, aviso, compartir, minus } from './comun.js';
 const app = document.getElementById('app'), panel = document.getElementById('panel');
 let cat, L, est, clave;
 const guarda = () => { try { localStorage.setItem(clave, JSON.stringify(est)); } catch {} };
@@ -13,7 +13,7 @@ function toca(x) {
 }
 function pinta() {
   const n = L.items.length, ya = L.items.filter(x => est.ya[x.k]).length, sin = L.items.filter(x => !toca(x)).length;
-  app.innerHTML = `<header><h1>Lista de la compra</h1></header><div class="cuenta"><span id="cuenta">${ya} de ${n} en el carro</span><div class="progreso" aria-hidden="true"><i style="transform:scaleX(${ya / n})"></i></div></div>
+  app.innerHTML = `<header>${marca}<h1>Lista de la compra</h1></header><div class="cuenta"><span id="cuenta">${ya} de ${n} en el carro</span><div class="progreso" aria-hidden="true"><i style="transform:scaleX(${ya / n})"></i></div></div>
   ${PASILLOS.map((p, i) => { const xs = L.items.filter(x => ALIMENTOS[x.k].pasillo === i); return xs.length ? `<section class="pasillo"><h2>${p}</h2>${xs.map(x => { const t = toca(x), P = t && cat.productos[t.id]; return `<div class="item ${est.ya[x.k] ? 'ya' : ''}"><label class="tic"><input type="checkbox" data-k="${x.k}" ${est.ya[x.k] ? 'checked' : ''} ${t ? '' : 'disabled'}><span>${ico('ok')}</span><span class="oculto">${esc(P?.n || ALIMENTOS[x.k].nombre)} en el carro</span></label><button type="button" class="fila" data-ver="${x.k}">${foto(P, x.k)}<span><b>${esc(P ? P.n : ALIMENTOS[x.k].nombre)}</b><small>${P ? formato(x.k, P, t.n) : 'No había. Sáltatelo'}</small></span></button></div>`; }).join('')}</section>` : ''; }).join('')}
   <div class="fijo"><button type="button" class="b ancho" id="fin">${ya + sin >= n ? 'Avisar de que está comprado' : 'He terminado'}</button></div>`;
 }

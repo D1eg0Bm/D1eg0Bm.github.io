@@ -22,6 +22,8 @@ ul,ol{list-style:none;padding:0}
 #app>*+*{margin-top:24px}
 .cab{display:flex;align-items:end;justify-content:space-between;gap:12px}
 .cab p{margin-top:4px}
+.marca{display:flex;align-items:center;gap:9px;font-weight:800;font-size:22px;letter-spacing:-.02em;line-height:1}
+.mesa .marca{margin-top:20px}.mesa .marca+h1{margin-top:14px}.lista-env .marca{margin-bottom:14px}.cab .marca{margin:0;align-self:center}
 
 /* Botones */
 .b{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 22px;border-radius:99px;background:var(--accion);color:var(--accion-t);font-weight:600;transition:transform 140ms var(--sale)}

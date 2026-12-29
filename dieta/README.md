@@ -1,4 +1,4 @@
-# Puchero
+# MyDiet
 
 Menú semanal y lista de la compra del Mercadona. Es una web sin servidor: los datos se guardan en el navegador.
 

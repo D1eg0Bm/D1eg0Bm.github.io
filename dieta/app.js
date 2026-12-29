@@ -3,9 +3,10 @@ import { ALIMENTOS, PASILLOS } from './datos/alimentos.js';
 import { POR_ID, ESTILOS } from './datos/recetas.js';
 import { plato } from './dibujo.js';
 import { FOTOS } from './datos/fotos.js';
-import { esc, eur, minus, formato, foto, fotoPlato, codigo, ico, aviso, recolocaAviso, compartir } from './comun.js';
+import { marca, esc, eur, minus, formato, foto, fotoPlato, codigo, ico, aviso, recolocaAviso, compartir } from './comun.js';
 
 const $ = (s, d = document) => d.querySelector(s), app = $('#app'), barra = $('#barra'), panel = $('#panel'), cocina = $('#cocina');
+// «puchero» es el nombre antiguo: se mantiene para no perder los datos guardados
 const CLAVE = 'puchero.v1';
 let cat, e, pest = 'hoy', semVista = null, abierto = null;
 
@@ -62,7 +63,7 @@ function pinta() {
   if (!e?.perfil) return;
   barra.innerHTML = PEST.map(([k, n]) => `<button type="button" data-pest="${k}" ${k === pest ? 'aria-current="page"' : ''}>${ico(k)}${n}</button>`).join('');
   app.innerHTML = { hoy: vHoy, semana: vSemana, lista: vLista, despensa: vDespensa, perfil: vPerfil }[pest]();
-  document.title = `${PEST.find(p => p[0] === pest)[1]} | Puchero`;
+  document.title = `${PEST.find(p => p[0] === pest)[1]} | MyDiet`;
 }
 function ir(p) { pest = p; pinta(); scrollTo(0, 0); }
 
@@ -147,7 +148,7 @@ function vPerfil() {
   const p = e.perfil, o = M.objetivos(p), n = p.entrenos.filter(Boolean).length;
   const enc = Object.keys(e.gustos).filter(k => e.gustos[k] === 3).length, no = Object.keys(e.gustos).filter(k => e.gustos[k] === 0).length;
   const dif = p.pesos.length > 1 ? p.pesos.at(-1).kg - p.pesos[0].kg : 0;
-  return `<header><h1>Perfil</h1></header>
+  return `<header class="cab"><h1>Perfil</h1>${marca}</header>
   ${o.avisos.map(a => `<p class="nota-b">${esc(a)}</p>`).join('')}
   <section><ul class="filas">
   <li><button type="button" class="fila" data-a="datos"><span><b>${p.peso.toLocaleString('es-ES')} kg, ${p.altura} cm, ${p.edad} años</b><small>${p.pesos.length > 1 && Math.abs(dif) >= .1 ? `${dif > 0 ? 'Has subido' : 'Has bajado'} ${Math.abs(dif).toLocaleString('es-ES', { maximumFractionDigits: 1 })} kg desde el ${dm(p.pesos[0].f)}` : 'Toca para cambiar tus datos'}</small></span>${ico('sigue')}</button></li>
@@ -276,10 +277,10 @@ function recalcula() { for (const [l, s] of Object.entries(e.semanas)) if (l >= 
 
 let alta = { sexo: '', objetivo: 'mantener', actividad: 'media', entrenos: [0, 0, 0, 0, 0, 0, 0], pesos: [] }, pasoAlta = 0;
 function vAlta() {
-  barra.hidden = true; document.title = 'Empezar | Puchero';
+  barra.hidden = true; document.title = 'Empezar | MyDiet';
   const boton = (t, atras) => `<div class="botones"><button class="b" type="submit">${t}</button>${atras ? '<button class="b tx" type="button" data-a="altaatras">Atrás</button>' : ''}</div>`;
   app.innerHTML = [
-    `<header class="mesa">${dibujaR(POR_ID['salmon-horno'], GRANDE)}<h1>Tu menú y tu compra, resueltos</h1><p class="min">Dinos cómo eres y qué te gusta. Cada domingo tendrás la semana lista.</p></header><form id="falta" novalidate style="display:grid;gap:22px">${fDatos(alta)}${boton('Continuar')}</form>`,
+    `<header class="mesa">${dibujaR(POR_ID['salmon-horno'], GRANDE)}${marca}<h1>Tu menú y tu compra, resueltos</h1><p class="min">Dinos cómo eres y qué te gusta. Cada domingo tendrás la semana lista.</p></header><form id="falta" novalidate style="display:grid;gap:22px">${fDatos(alta)}${boton('Continuar')}</form>`,
     `<header><h1>Tu objetivo</h1><p class="suave">Sirve para ajustar los platos y las cantidades. No tendrás que contar nada.</p></header><form id="falta" style="display:grid;gap:26px">${fObjetivo(alta)}${boton('Continuar', 1)}</form>`,
     `<header><h1>Tus gustos</h1><p class="suave">Marca lo que te encanta y lo que no quieres ver. El resto se queda en «Bien» y lo puedes cambiar cuando quieras.</p></header><form id="falta" class="fg">${fGustos()}${boton('Crear mi primer menú', 1)}</form>`][pasoAlta];
   scrollTo(0, 0);
@@ -371,7 +372,7 @@ const A = {
   datos: () => abre('Tus datos', `<form id="fdatos" novalidate style="display:grid;gap:22px">${fDatos(e.perfil)}</form>`, '<button type="submit" form="fdatos" class="b">Guardar</button>'),
   objetivo: () => abre('Tu objetivo', `<form id="fobj" style="display:grid;gap:26px">${fObjetivo(e.perfil)}</form>`, '<button type="submit" form="fobj" class="b">Guardar</button>'),
   gustos: () => abre('Mis gustos', `<p class="suave">Cuentan a partir del próximo menú. Para aplicarlos ya, replanifica la semana.</p>${fGustos()}`),
-  copia: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(e)], { type: 'application/json' })); a.download = `puchero-${hoy()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
+  copia: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(e)], { type: 'application/json' })); a.download = `mydiet-${hoy()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
   importar: () => $('#fich').click(),
   borrar: () => { abre('Borrar todo', '<p>Se borran tu perfil, tus gustos, los menús y la despensa de este dispositivo. No se puede recuperar sin una copia.</p>', '<button type="button" class="b sec" data-a="cerrar">Cancelar</button><button type="button" class="b" data-x="si" style="background:var(--mal);color:var(--fondo)">Borrar todo</button>'); $('[data-x=si]', panel).onclick = () => { localStorage.removeItem(CLAVE); location.reload(); }; },
   altaatras: () => { if (pasoAlta === 1) Object.assign(alta, leeObj($('#falta'))); pasoAlta--; vAlta(); },
@@ -398,7 +399,7 @@ document.addEventListener('change', ev => {
     pPlato(dia, m); $(`[data-c=estilo][value="${est}"]`, panel)?.focus({ preventScroll: true });
   }
   if (t.closest('.rejilla')) t.classList.toggle('puesto', !!t.value);
-  if (t.id === 'fich' && t.files[0]) t.files[0].text().then(x => { let o = null; try { o = limpia(JSON.parse(x)); } catch {} if (!o?.perfil) return aviso('Ese archivo no es una copia de Puchero.'); cambia(() => { e = o; }, 'Copia recuperada'); }).finally(() => { t.value = ''; });
+  if (t.id === 'fich' && t.files[0]) t.files[0].text().then(x => { let o = null; try { o = limpia(JSON.parse(x)); } catch {} if (!o?.perfil) return aviso('Ese archivo no es una copia de MyDiet.'); cambia(() => { e = o; }, 'Copia recuperada'); }).finally(() => { t.value = ''; });
 });
 document.addEventListener('submit', ev => {
   ev.preventDefault(); const f = ev.target;

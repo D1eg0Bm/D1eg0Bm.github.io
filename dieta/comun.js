@@ -32,6 +32,7 @@ export const ICO = {
   cambia: '<path d="M4 8h15M15.5 4.5 19 8l-3.5 3.5M20 16H5M8.5 12.5 5 16l3.5 3.5"/>', sigue: '<path d="m9.5 5 7 7-7 7"/>', frio: '<path d="M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9"/>', enviar: '<path d="M12 15V4M8 7.5 12 3.5l4 4M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/>',
   atras: '<path d="m14.5 5-7 7 7 7"/>', borrar: '<path d="M5 7h14M10 3.5h4M7 7l1 13h8l1-13"/>'
 };
+export const marca = '<p class="marca"><img src="iconos/icono.svg" alt="" width="32" height="32">MyDiet</p>';
 export const ico = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
 let tTimer;
 const t = document.getElementById('aviso');
