@@ -70,7 +70,7 @@ ul,ol{list-style:none;padding:0}
 
 /* Paneles */
 dialog{border:0;padding:0;color:inherit;background:var(--fondo);width:100%;max-width:620px;max-height:none}
-.panel{margin:auto auto 0;border-radius:26px 26px 0 0;height:auto;max-height:min(92dvh,900px);overflow:hidden;flex-direction:column;transform:translateY(100%);transition:transform 260ms var(--hoja),overlay 260ms allow-discrete,display 260ms allow-discrete}
+.panel{margin:auto auto 0;border-radius:26px 26px 0 0;height:fit-content;max-height:min(92dvh,900px);overflow:hidden;flex-direction:column;transform:translateY(100%);transition:transform 260ms var(--hoja),overlay 260ms allow-discrete,display 260ms allow-discrete}
 .panel[open]{display:flex;transform:none;transition-duration:380ms}
 .panel::backdrop,.lleno::backdrop{background:rgb(20 8 34/.55);opacity:0;transition:opacity 260ms,overlay 260ms allow-discrete,display 260ms allow-discrete}
 .panel[open]::backdrop,.lleno[open]::backdrop{opacity:1}
