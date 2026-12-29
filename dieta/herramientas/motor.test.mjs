@@ -1,0 +1,131 @@
+// node --test dieta/herramientas/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as M from '../motor.js';
+import { ALIMENTOS as A } from '../datos/alimentos.js';
+import { RECETAS, POR_ID } from '../datos/recetas.js';
+const cat = JSON.parse(readFileSync(new URL('../datos/catalogo.json', import.meta.url)));
+const L = '2026-12-28';
+const perfil = (x = {}) => ({ sexo: 'h', edad: 28, altura: 178, peso: 75, objetivo: 'ganar', actividad: 'media', entrenos: [1, 0, 1, 0, 1, 0, 0], ...x });
+const nuevo = (p, g = {}) => ({ ...M.vacio(), perfil: perfil(p), gustos: g });
+const compraTodo = (e, sem, dia = L) => M.comprado(e, cat, sem, M.lista(e, cat, sem).filter(x => x.id), dia);
+const plan0 = new Map(), planifica = (e, o = {}) => { const q = JSON.stringify([e, o]); if (!plan0.has(q)) plan0.set(q, M.planificar(e, cat, L, o)); return structuredClone(plan0.get(q)); };
+const PERFILES = [{}, { sexo: 'm', peso: 55, altura: 162, objetivo: 'perder', actividad: 'poca' }, { peso: 110, altura: 185, objetivo: 'perder' }, { sexo: 'm', edad: 60, peso: 68, altura: 165, objetivo: 'mantener', entrenos: [0, 0, 0, 0, 0, 0, 0] }, { peso: 88, altura: 190, actividad: 'alta', entrenos: [1, 1, 1, 1, 1, 1, 0] }];
+
+test('todos los alimentos tienen producto y todas las recetas son válidas', () => {
+  for (const k in A) assert.ok(cat.porAlimento[k]?.length, k);
+  for (const r of RECETAS) for (const i of r.ing) assert.ok(A[i.k], r.id + i.k);
+  for (const p of Object.values(cat.productos)) assert.ok(p.g > 0 && p.p > 0 && p.nota >= 0 && p.nota <= 100 && p.ean, p.n);
+});
+test('la semana tiene 7 comidas y 7 cenas, con desayunos y meriendas repetidos', () => {
+  for (const p of PERFILES) for (const modo of ['barata', 'normal', 'disfrutar']) {
+    const e = nuevo(p), s = planifica(e, { modo });
+    for (const m of 'DCMN') assert.equal(s.dias.filter(d => d[m].r).length, 7);
+    assert.ok(new Set(s.dias.map(d => d.D.r)).size <= 2);
+    s.dias.forEach(d => assert.notEqual(d.C.r, d.N.r));
+    const v = {}; s.dias.forEach(d => ['C', 'N'].forEach(m => v[d[m].r] = (v[d[m].r] || 0) + 1));
+    assert.ok(Math.max(...Object.values(v)) <= 3, JSON.stringify(v));
+  }
+});
+test('cada día aporta la energía y la proteína del objetivo', () => {
+  let peorK = 0, peorP = 9;
+  for (const p of PERFILES) {
+    const e = nuevo(p), s = planifica(e), o = M.objetivos(e.perfil);
+    let K = 0, P = 0;
+    for (const d of s.dias) { const n = M.MOMENTOS.map(m => M.nutre(d[m].ing)).reduce((a, b) => a.map((x, i) => x + b[i])); K += n[0] / 7; P += n[1] / 7; }
+    console.log('   ', JSON.stringify(p).slice(0, 60), (K / o.kcal).toFixed(2), (P / o.prot).toFixed(2), Math.round(o.kcal), Math.round(o.prot)); peorK = Math.max(peorK, Math.abs(K / o.kcal - 1)); peorP = Math.min(peorP, P / o.prot); if (o.entrenos >= 2) assert.ok(P / Math.min(e.perfil.peso, 27 * (e.perfil.altura / 100) ** 2) >= 1.4, 'proteína por debajo del rango recomendado');
+  }
+  console.log('  desviación máxima de energía', peorK.toFixed(3), '· proteína mínima', peorP.toFixed(2));
+  assert.ok(peorK < .12 && peorP > .88);
+});
+test('se cumplen las raciones semanales de pescado, legumbre y carne roja', () => {
+  for (const p of PERFILES) { const b = M.balance(planifica(nuevo(p))); assert.ok(b.pescado >= 3 && b.azul >= 1 && b.legumbre >= 3 && b.roja <= 3, JSON.stringify(b)); }
+});
+test('nunca aparece un alimento vetado', () => {
+  const g = { pollo: 0, salmon: 0, huevo: 0, brocoli: 0, garbanzo: 0, platano: 0 }, s = M.planificar(nuevo({}, g), cat, L);
+  for (const d of s.dias) for (const m of M.MOMENTOS) for (const k in d[m].ing) assert.ok(!(k in g), k);
+});
+test('lo que encanta sale más', () => {
+  const cuenta = g => { const s = M.planificar(nuevo({}, g), cat, L); return s.dias.flatMap(d => [d.C.r, d.N.r]).filter(r => POR_ID[r].ing.some(i => i.k === 'pollo' && i.r)).length; };
+  assert.ok(cuenta({ pollo: 3 }) > cuenta({ pollo: 1 }));
+});
+test('la semana barata cuesta menos', () => {
+  const eur = modo => { let t = 0; for (const vuelta of [0, 1, 2]) { const e = nuevo(), s = planifica(e, { modo, vuelta }); t += M.lista(e, cat, s).reduce((a, x) => a + x.coste, 0); } return t / 3; };
+  const b = eur('barata'), n = eur('normal'), d = eur('disfrutar'); console.log('  €', b.toFixed(0), n.toFixed(0), d.toFixed(0)); assert.ok(b < n * .93 && n <= d * 1.1);
+});
+test('el estilo pedido se respeta', () => {
+  const s = M.planificar(nuevo(), cat, L, { estilo: { '1N': 'E', '5C': 'D', '2C': 'R' } });
+  assert.ok(POR_ID[s.dias[1].N.r].estilo.includes('E') && POR_ID[s.dias[5].C.r].estilo.includes('D') && POR_ID[s.dias[2].C.r].estilo.includes('R'));
+});
+test('la carne y el pescado comprados se gastan casi enteros', () => {
+  let c = 0, u = 0;
+  for (const p of PERFILES) { const e = nuevo(p), s = planifica(e); for (const x of M.lista(e, cat, s)) if ([1, 2].includes(A[x.k].pasillo)) { c += x.n * cat.productos[x.id].g; u += x.falta; } }
+  console.log('  aprovechado', (u / c).toFixed(2)); assert.ok(u / c > .85);
+});
+test('comprar cubre la semana, y al terminar no falta nada', () => {
+  for (const p of PERFILES) {
+    const e = nuevo(p), s = planifica(e); e.semanas[L] = s; compraTodo(e, s);
+    assert.equal(M.lista(e, cat, s).length, 0);
+    s.dias.forEach((d, i) => M.MOMENTOS.forEach(m => { assert.deepEqual(M.faltanPara(e, s, d[m].ing, d[m]), []); M.cocinado(e, s, i, m); }));
+    assert.ok(e.stock.every(l => l.g > 0));
+  }
+});
+test('comer fuera antes de comprar reduce la lista', () => {
+  const e = nuevo(), s = planifica(e), t = () => M.lista(e, cat, s).reduce((a, x) => a + x.falta, 0), a = t();
+  M.comerFuera(e, cat, s, 2, 'C', L); assert.ok(t() < a);
+});
+test('comer fuera después de comprar no pierde comida y el resto sigue cubierto', () => {
+  let movidos = 0;
+  for (const p of PERFILES) for (let i = 0; i < 7; i++) for (const m of ['C', 'N']) {
+    const e = nuevo(p), s = planifica(e); compraTodo(e, s);
+    const antes = M.stockTotal(e), r = M.comerFuera(e, cat, s, i, m, L); if (r.movido) movidos++;
+    const desp = M.stockTotal(e);
+    for (const k in antes) assert.ok(Math.abs(antes[k] - (desp[k] || 0)) < 5, k);
+    assert.equal(M.lista(e, cat, s).length, 0, JSON.stringify(M.lista(e, cat, s)));
+    assert.ok(r.guardado.length > 0); s.dias.forEach(d => M.MOMENTOS.forEach(q => { for (const g of Object.values(d[q].ing)) assert.ok(g > 0); }));
+  }
+  console.log('  platos adelantados', movidos); assert.ok(movidos > 0);
+});
+test('lo que sobra se descuenta de la compra siguiente', () => {
+  const e = nuevo(), s = planifica(e); compraTodo(e, s); M.comerFuera(e, cat, s, 3, 'C', L);
+  s.dias.forEach((d, i) => M.MOMENTOS.forEach(m => M.cocinado(e, s, i, m)));
+  const L2 = M.sumaDias(L, 7), s2 = M.planificar(e, cat, L2), con = M.lista(e, cat, s2).reduce((a, x) => a + x.coste, 0);
+  const sin = M.lista({ ...e, stock: [] }, cat, s2).reduce((a, x) => a + x.coste, 0); assert.ok(con < sin);
+});
+test('sustituir un ingrediente mantiene la proteína', () => {
+  const e = nuevo(), s = planifica(e); M.cambiar(e, cat, s, 1, 'C', 'pollo-arroz'); const a = M.nutre(s.dias[1].C.base)[1];
+  M.sustituir(e, cat, s, 1, 'C', 'pollo', 'pavo'); assert.ok(s.dias[1].C.ing.pavo && !s.dias[1].C.ing.pollo); assert.ok(Math.abs(M.nutre(s.dias[1].C.base)[1] - a) < 6);
+  M.sustituir(e, cat, s, 1, 'C', 'pavo', 'pollo'); assert.deepEqual(s.dias[1].C.subs, {});
+});
+test('sin existencias se pasa al siguiente mejor y después se avisa', () => {
+  const e = nuevo(), s = planifica(e); const x = M.lista(e, cat, s)[0]; s.compra.nohay[x.k] = [x.id];
+  const y = M.lista(e, cat, s).find(z => z.k === x.k); assert.notEqual(y.id, x.id);
+  s.compra.nohay[x.k] = cat.porAlimento[x.k]; assert.equal(M.lista(e, cat, s).find(z => z.k === x.k).id, null);
+});
+test('menores y personas con peso bajo no reciben recorte', () => {
+  assert.ok(M.objetivos(perfil({ edad: 16, objetivo: 'perder' })).avisos.length);
+  assert.ok(M.objetivos(perfil({ peso: 52, objetivo: 'perder' })).avisos.length);
+});
+test('semana empezada a medias y perfiles extremos', () => {
+  const s = M.planificar(nuevo(), cat, L, { inicio: 3 }); assert.ok(s.dias.slice(0, 3).every(d => d.C.fuera && !d.C.r)); assert.ok(s.dias[3].C.r);
+  const fuera = {}; for (let i = 0; i < 7; i++) for (const m of 'DCMN') fuera[i + m] = 1;
+  assert.equal(M.lista(nuevo(), cat, M.planificar(nuevo(), cat, L, { fuera })).length, 0);
+  assert.throws(() => M.planificar(nuevo({}, Object.fromEntries(Object.keys(A).map(k => [k, 0]))), cat, L), /sin-platos/);
+});
+test('los enlaces rechazan datos manipulados', () => {
+  const id = cat.porAlimento.pollo[0];
+  assert.deepEqual(M.leerItems(cat, M.descodifica(M.codifica({ v: 1, f: L, i: [['pollo', id, 2]] }))).items, [{ k: 'pollo', id, n: 2 }]);
+  assert.equal(M.descodifica('%%%'), null); assert.equal(M.leerItems(cat, { v: 1, f: '<b>', i: [] }), null);
+  assert.equal(M.leerItems(cat, { v: 1, f: L, i: [['__proto__', id, 1], ['pollo', 'x', 1], ['pollo', id, 1e9]] }).items.length, 0);
+});
+test('las semanas pasadas se dan por comidas y las fechas aguantan el cambio de hora', () => {
+  const e = nuevo(), s = planifica(e); e.semanas[L] = s; compraTodo(e, s); M.ponerAlDia(e, M.sumaDias(L, 2));
+  assert.equal(s.dias[1].N.hecho, 1); assert.equal(s.dias[2].D.hecho, 0);
+  assert.equal(M.entre('2026-03-23', '2026-03-30'), 7); assert.equal(M.lunesDe('2027-01-03'), L);
+});
+test('no se repite proteína el mismo día y las sustituciones tienen sentido', () => {
+  let rep = 0; for (const p of PERFILES) planifica(nuevo(p)).dias.forEach(d => { const q = r => POR_ID[r].ing.filter(i => i.r === 'p').map(i => i.k); if (q(d.C.r).some(k => q(d.N.r).includes(k))) rep++; });
+  console.log('  días con la misma proteína dos veces', rep, 'de 35'); assert.ok(rep <= 2);
+  assert.deepEqual(M.equivalentes(nuevo(), 'ajo'), []); assert.ok(M.equivalentes(nuevo(), 'merluza').includes('lubina')); assert.deepEqual(M.equivalentes(nuevo(), 'prepLentejas'), []);
+});

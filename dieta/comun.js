@@ -1,0 +1,54 @@
+// Piezas compartidas por la app y por la lista que se envía.
+import { ALIMENTOS } from './datos/alimentos.js';
+import { bocado, barras } from './dibujo.js';
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export const eur = x => x.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+export const minus = s => s[0].toLowerCase() + s.slice(1);
+export const kilos = (g, l) => g >= 1000 ? `${(g / 1000).toLocaleString('es-ES', { maximumFractionDigits: 2 })} ${l ? 'l' : 'kg'}` : `${Math.round(g)} ${l ? 'ml' : 'g'}`;
+export function formato(k, p, n) { // «2 envases de 400 g»
+  if (p.pz) return `${n} ${n > 1 ? 'piezas' : 'pieza'}`;
+  if (k === 'huevo') return `${n > 1 ? n + ' cajas' : '1 caja'} de ${p.uds}`;
+  const tam = p.uds > 1 && p.un ? `${p.uds} ${p.un}` : kilos(p.t, p.l) + (p.esc ? ' escurridos' : '');
+  return `${n} ${n > 1 ? 'envases' : 'envase'} de ${tam}`;
+}
+export const foto = (p, k) => `<span class="foto">${bocado(k)}${p?.img ? `<img src="${esc(p.img)}?fit=crop&h=300&w=300" alt="" loading="lazy" decoding="async">` : ''}</span>`;
+// Si la foto no carga (sin conexión, por ejemplo), queda el dibujo
+addEventListener('error', e => { if (e.target instanceof HTMLImageElement) e.target.remove(); }, true);
+export function codigo(p) {
+  const interno = /^2/.test(p.ean), b = barras(p.ean);
+  return `<div class="codigo">${b}<p class="num">${esc(p.ean)}</p>${interno ? '<p class="nota">Se vende al peso, así que la etiqueta de la tienda puede llevar otro código. Guíate por la foto y el nombre.</p>' : ''}</div>`;
+}
+export const ICO = {
+  hoy: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/>',
+  semana: '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  lista: '<path d="M4 9h16l-1.6 9.2A2 2 0 0 1 16.4 20H7.6a2 2 0 0 1-2-1.8ZM8 9l3-5M16 9l-3-5"/>',
+  despensa: '<path d="M7 3.5h10v3H7zM6.5 6.5h11A2 2 0 0 1 19 8.5V18a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18V8.5a2 2 0 0 1 1.5-2ZM5 12h14"/>',
+  perfil: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/>',
+  cerrar: '<path d="M6 6l12 12M18 6 6 18"/>', ok: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', mas: '<path d="M12 5v14M5 12h14"/>',
+  reloj: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', fuera: '<path d="M4 20V5.5A1.5 1.5 0 0 1 5.5 4H14v16M4 20h16M17 8l3.5 3.5L17 15M20 11.5h-7"/>',
+  cambia: '<path d="M4 8h15M15.5 4.5 19 8l-3.5 3.5M20 16H5M8.5 12.5 5 16l3.5 3.5"/>', sigue: '<path d="m9.5 5 7 7-7 7"/>', frio: '<path d="M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9"/>', enviar: '<path d="M12 15V4M8 7.5 12 3.5l4 4M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/>',
+  atras: '<path d="m14.5 5-7 7 7 7"/>', borrar: '<path d="M5 7h14M10 3.5h4M7 7l1 13h8l1-13"/>'
+};
+export const ico = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
+let tTimer;
+const t = document.getElementById('aviso');
+// Con un panel modal abierto, solo se puede pulsar lo que está dentro de él: el aviso se muda ahí
+function colocaAviso() {
+  const casa = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
+  if (t.parentNode !== casa) casa.append(t);
+  if (t.showPopover) { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); }
+}
+export function aviso(txt, accion, fn, ms = 6000) {
+  clearTimeout(tTimer);
+  t.innerHTML = `<span>${esc(txt)}</span>${accion ? `<button type="button">${esc(accion)}</button>` : ''}`;
+  colocaAviso(); void t.offsetWidth; t.classList.add('ve');
+  const fuera = () => { t.classList.remove('ve'); clearTimeout(tTimer); };
+  if (accion) t.querySelector('button').onclick = () => { fuera(); fn(); };
+  tTimer = setTimeout(fuera, ms);
+}
+export const recolocaAviso = () => { if (t.classList.contains('ve')) colocaAviso(); };
+export async function compartir(titulo, texto, url) {
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: titulo, text: texto, url }); return 'enviado'; } catch (e) { if (e.name === 'AbortError') return ''; } }
+  try { await navigator.clipboard.writeText(url); return 'copiado'; } catch { prompt('Copia este enlace:', url); return ''; }
+}
+export const aliNombre = k => ALIMENTOS[k].nombre;

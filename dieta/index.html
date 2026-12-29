@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Puchero</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://prod-mercadona.imgix.net; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Tu menú semanal y la lista de la compra.">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#35204D">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-title" content="Puchero">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="iconos/icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="iconos/icono-180.png">
+<link rel="preload" href="fuentes/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<main id="app"></main>
+<nav id="barra" aria-label="Secciones" hidden></nav>
+<dialog id="panel" class="panel" aria-labelledby="ptit"></dialog>
+<dialog id="cocina" class="lleno" aria-label="Cocinar paso a paso"></dialog>
+<div id="aviso" role="status" popover="manual"></div>
+<noscript>Esta app necesita JavaScript.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
