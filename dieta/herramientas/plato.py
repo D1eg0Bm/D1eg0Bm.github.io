@@ -1,0 +1,28 @@
+# Recorta platos redondos y los deja a todos con el mismo fondo, tamaño y sombra
+import sys,json,numpy as np
+from pathlib import Path
+from PIL import Image,ImageDraw,ImageFilter
+BG=(236,235,231);SAL=str(Path(__file__).resolve().parent.parent/'fotos')+'/'
+def ajusta(g,cx,cy,r):
+    # el borde del plato es el círculo con mayor salto de luz (dentro claro, fuera sombra o fondo)
+    a=np.linspace(0,2*np.pi,180,endpoint=False);c,s=np.cos(a),np.sin(a);H,W=g.shape
+    def v(x,y,q):return g[np.clip((y+q*s).astype(int),0,H-1),np.clip((x+q*c).astype(int),0,W-1)]
+    paso=max(2,int(r*.012));m=(-1e9,cx,cy,r)
+    for it in range(3):
+        _,x0,y0,r0=m;k=paso if it==0 else max(1,paso//(3*it))
+        m=max((float(np.minimum(v(x0+i*k,y0+j*k,r0+l*k-4)-v(x0+i*k,y0+j*k,r0+l*k+4),40).mean()),x0+i*k,y0+j*k,r0+l*k) for i in range(-5,6) for j in range(-5,6) for l in range(-6,7))
+    return m[1:]
+def saca(f,cx,cy,r,rid,sobre=False):
+    im=Image.open(f).convert('RGB');g=np.asarray(im.convert('L').filter(ImageFilter.GaussianBlur(1.5))).astype(float)
+    cx,cy,r=ajusta(g,cx,cy,r);R=int(r*1.16);a0,b0=int(cx-R),int(cy-R);c=im.crop((a0,b0,a0+2*R,b0+2*R))
+    N=c.width;M=Image.new('L',(N*2,N*2),0);q=(r-2)*2;ImageDraw.Draw(M).ellipse((N-q,N-q,N+q,N+q),fill=255);M=M.resize((N,N),Image.LANCZOS)
+    if sobre: # hojas que asoman fuera del plato
+        h=np.asarray(c.convert('HSV')).astype(int);S=Image.fromarray(((h[...,1]>70)*255).astype('uint8')).filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(1));M=Image.fromarray(np.maximum(np.asarray(M),np.asarray(S)))
+    d=700;t=int(N*d/(2*r));c=c.resize((t,t),Image.LANCZOS);M=M.resize((t,t),Image.LANCZOS)
+    L=Image.new('RGB',(1080,810),BG);px,py=540-t//2,405-t//2
+    for dx,dy,b,o in((14,20,26,.26),(4,6,7,.16)):
+        s=Image.new('L',L.size,0);s.paste(M,(px+dx,py+dy));s=s.filter(ImageFilter.GaussianBlur(b)).point(lambda v:int(v*o));L.paste((70,64,54),(0,0),s)
+    L.paste(c,(px,py),M);L.save(SAL+rid+'.webp',quality=80,method=6);L.resize((480,360),Image.LANCZOS).save(SAL+rid+'-480.webp',quality=78,method=6);print(rid,round(cx),round(cy),round(r))
+if __name__=='__main__':
+    k=2336/750
+    for f,x,y,r,i,*s in json.load(open(sys.argv[1])):saca(f,x*k,y*k,r*k,i,bool(s))
