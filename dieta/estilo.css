@@ -42,7 +42,7 @@ ul,ol{list-style:none;padding:0}
 /* Hoy: la mesa */
 .mesa{background:var(--mesa);color:var(--sobre);margin:calc(-20px - env(safe-area-inset-top,0px)) calc(50% - 50vw) 0;padding:calc(22px + env(safe-area-inset-top,0px)) calc(50vw - 50%) 26px;overflow:hidden;position:relative}
 .mesa .cuando{font-size:19px;color:var(--sobre2);font-weight:500}
-.mesa .grande{width:min(82vw,360px);margin:14px -74px -34px auto;filter:drop-shadow(0 14px 18px rgb(12 4 24/.45))}
+.mesa .grande{width:min(82vw,360px);margin:14px -74px 14px auto;filter:drop-shadow(0 14px 18px rgb(12 4 24/.45))}
 .mesa h1{font-size:clamp(32px,9.4vw,42px);font-weight:800;line-height:1.02;max-width:11ch;position:relative}
 .mesa .min{margin:10px 0 18px;color:var(--sobre2)}
 .mesa .b.sec{background:#55397A;color:#fff}
