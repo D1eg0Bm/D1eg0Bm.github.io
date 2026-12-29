@@ -1,15 +1,9 @@
 // Solo platos cuya foto corresponde de verdad a la receta. El resto enseña sus ingredientes.
 // Fotos de platos de Wikimedia Commons: [título, autor, licencia, página, enlace a la licencia]
+// Creadas con IA a partir de cada receta
+const IA = 'contramuslo-horno ensalada-pollo pavo-boniato coliflor-pollo risotto crema-pavo bolonesa ternera-plancha guiso-ternera hamburguesa pollo-arroz tostas-sardinillas pollo-curry wok-pollo fajitas';
 export const FOTOS = {
-  'pollo-curry': ["Chicken Curry, Idstein", "Gerda Arendt", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Chicken_Curry,_Idstein.jpg", "https://creativecommons.org/licenses/by-sa/4.0"],
-  'fajitas': ["Project 366 -26- 260124 Wrap It Up", "Pete", "CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Project_366_-26-_260124_Wrap_It_Up.jpg", "https://creativecommons.org/licenses/by/2.0"],
-  'contramuslo-horno': ["Chicken leg quarter 20260412 145303", "Vauia Rex", "CC0", "https://commons.wikimedia.org/wiki/File:Chicken_leg_quarter_20260412_145303.jpg", "http://creativecommons.org/publicdomain/zero/1.0/deed.en"],
-  'ensalada-pollo': ["Chicken salad on striped tablecloth", "Kotivalo", "CC0", "https://commons.wikimedia.org/wiki/File:Chicken_salad_on_striped_tablecloth.jpg", "http://creativecommons.org/publicdomain/zero/1.0/deed.en"],
-  'risotto': ["-2020-01-16 Lemon Chicken Risotto with Parmesan, Trimingham (2)", "Kolforn", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:-2020-01-16_Lemon_Chicken_Risotto_with_Parmesan,_Trimingham_(2).JPG", "https://creativecommons.org/licenses/by-sa/4.0"],
-  'bolonesa': ["Healthy Spaghetti bolognese - 49859910097", "FitTasteTic", "CC BY-SA 2.0", "https://commons.wikimedia.org/wiki/File:Healthy_Spaghetti_bolognese_-_49859910097.jpg", "https://creativecommons.org/licenses/by-sa/2.0"],
-  'ternera-plancha': ["Ameriška govedina v Kranju", "MZaplotnik", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Ameri%C5%A1ka_govedina_v_Kranju.jpg", "https://creativecommons.org/licenses/by-sa/4.0"],
-  'guiso-ternera': ["Beef stew 2", "3steph14", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Beef_stew_2.jpg", "https://creativecommons.org/licenses/by-sa/4.0"],
-  'hamburguesa': ["Grilld burger and sweet potato fries", "Orderinchaos", "CC BY 4.0", "https://commons.wikimedia.org/wiki/File:Grilld_burger_and_sweet_potato_fries.jpg", "https://creativecommons.org/licenses/by/4.0"],
+  ...Object.fromEntries(IA.split(' ').map(k => [k, null])),
   'berenjena-rellena': ["-2015-12-13 Lamb-stuffed aubergines with Moorish spices and Manchego cheese, Trimingham, Norfolk (3)", "Kolforn", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:-2015-12-13_Lamb-stuffed_aubergines_with_Moorish_spices_and_Manchego_cheese,_Trimingham,_Norfolk_(3).JPG", "https://creativecommons.org/licenses/by-sa/4.0"],
   'chili': ["Chili con carne (5034005470)", "cyclonebill from Copenhagen, Denmark", "CC BY-SA 2.0", "https://commons.wikimedia.org/wiki/File:Chili_con_carne_(5034005470).jpg", "https://creativecommons.org/licenses/by-sa/2.0"],
   'merluza-verde': ["Merluza en salsa a la vasca", "Juan Emilio Prades Bel", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Merluza_en_salsa_a_la_vasca.jpg", "https://creativecommons.org/licenses/by-sa/4.0"],

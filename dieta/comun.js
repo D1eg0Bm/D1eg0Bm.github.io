@@ -17,7 +17,7 @@ export const foto = (p, k, tam = '') => `<span class="foto ${tam}">${bocado(k)}$
 const BASICOS = ['aove', 'ajo', 'limon', 'caldo', 'soja', 'cebolla', 'tomatetri', 'parmesano', 'leche'];
 export function fotoPlato(r, claves, fi, sizes = '84px', cambiado = false) {
   const chica = sizes === '84px';
-  if (FOTOS[r] && !cambiado) return `<span class="fp"><img src="fotos/${r}-480.webp" srcset="fotos/${r}-480.webp 480w, fotos/${r}.webp 1080w" sizes="${sizes}" alt="" ${chica ? 'loading="lazy" ' : ''}decoding="async"></span>`;
+  if (r in FOTOS && !cambiado) return `<span class="fp"><img src="fotos/${r}-480.webp" srcset="fotos/${r}-480.webp 480w, fotos/${r}.webp 1080w" sizes="${sizes}" alt="" ${chica ? 'loading="lazy" ' : ''}decoding="async"></span>`;
   const ks = [...claves.filter(k => !BASICOS.includes(k)), ...claves.filter(k => BASICOS.includes(k))].slice(0, chica ? 1 : 3);
   return `<span class="fp ing n${ks.length}">${ks.map(k => fi(k, chica ? '' : 'media')).join('')}</span>`;
 }

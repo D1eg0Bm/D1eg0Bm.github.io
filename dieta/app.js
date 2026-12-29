@@ -53,7 +53,8 @@ const GRANDE = '(min-width: 620px) 620px, 100vw';
 const PROP = (r, subs) => M.ingredientes(r, subs).map(i => i.k);
 const dibuja = (h, sizes) => { const r = POR_ID[h.r], k = PROP(r, h.subs); return fotoPlato(h.r, k, fi, sizes, k.some((x, i) => x !== r.ing[i]?.k)); };
 const dibujaR = (r, sizes) => fotoPlato(r.id, r.ing.map(i => i.k), fi, sizes);
-const conFoto = h => FOTOS[h.r] ? dibuja(h, GRANDE) : '';
+const MINI = '200px';
+const conFoto = h => h.r in FOTOS ? dibuja(h, GRANDE) : '';
 // Foto del producto que se compra para un alimento
 const fi = (k, tam) => foto(cat.productos[semana(vista())?.compra.elegidos[k] || cat.porAlimento[k][0]], k, tam);
 const juega = (dia, m) => `data-dia="${dia}" data-m="${m}"`;
@@ -80,7 +81,7 @@ function vHoy() {
   const fechaHoy = M.fecha(hoy()).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
   if (!s) {
     const prox = semana(sig);
-    return `<header class="mesa"><p class="cuando">${fechaHoy}</p><div class="plano"><h1>${prox ? 'Tu menú empieza el lunes' : 'Esta semana está sin planificar'}</h1><p class="min">${prox ? 'Ya puedes ver la semana y la lista de la compra.' : 'Dinos qué días comes en casa y sale el menú con la compra.'}</p>${prox ? '<button type="button" class="b" data-pest="semana">Ver la semana</button>' : `<button type="button" class="b" data-a="planificar" data-l="${lunesHoy()}">Planificar la semana</button>`}</div></header>`;
+    return `<header><h1>Hoy</h1><p class="suave cuando">${fechaHoy}</p></header><article class="mesa"><div class="txt"><h2>${prox ? 'Tu menú empieza el lunes' : 'Esta semana está sin planificar'}</h2><p class="suave">${prox ? 'Ya puedes ver la semana y la lista de la compra.' : 'Dinos qué días comes en casa y sale el menú con la compra.'}</p>${prox ? '<button type="button" class="b" data-pest="semana">Ver la semana</button>' : `<button type="button" class="b" data-a="planificar" data-l="${lunesHoy()}">Planificar la semana</button>`}</div></article>`;
   }
   const d = s.dias[i], hora = new Date().getHours();
   const orden = hora < 11 ? 'DCMN' : hora < 17 ? 'CMN' : hora < 20 ? 'MN' : 'N';
@@ -88,15 +89,18 @@ function vHoy() {
   const t = M.tareas(e, s, i), avs = [];
   if (i === 6 && falta) avs.push(planificarNota(sig, 'Es domingo: toca preparar la semana que viene.'));
   const pend = M.lista(e, cat, s);
-  if (pend.length && i < 6) avs.push(`<button type="button" class="fila" data-pest="lista"><span class="redondo">${ico('lista')}</span><span><b>${s.compra.veces ? `Faltan ${pend.length} productos` : 'La compra está pendiente'}</b><small>${s.compra.veces ? 'Son para platos que has cambiado' : `${pend.length} productos, unos ${eur(pend.reduce((a, x) => a + x.coste, 0))}`}</small></span></button>`);
+  if (pend.length && i < 6) avs.push(`<button type="button" class="fila suelta" data-pest="lista"><span class="redondo">${ico('lista')}</span><span><b>${s.compra.veces ? `Faltan ${pend.length} productos` : 'La compra está pendiente'}</b><small>${s.compra.veces ? 'Son para platos que has cambiado' : `${pend.length} productos, unos ${eur(pend.reduce((a, x) => a + x.coste, 0))}`}</small></span></button>`);
   const li = [];
   for (const x of t.cong) li.push(`Al llegar de la compra, congela ${M.conNombre(x.k, x.g)}.`);
   for (const x of t.saca) li.push(`Pasa a la nevera ${M.conNombre(x.k, x.g)} para ${x.m === 'C' ? 'la comida' : x.m === 'N' ? 'la cena' : 'el desayuno'} de mañana.`);
-  if (li.length) avs.push(`<section><h2>Para tenerlo a punto</h2><ul>${li.map(x => `<li class="tarea" style="padding:10px 0">${ico('frio')}<span>${esc(x)}</span></li>`).join('')}</ul></section>`);
+  if (li.length) avs.push(`<section><h2>Para tenerlo a punto</h2><ul class="filas">${li.map(x => `<li class="tarea">${ico('frio')}<span>${esc(x)}</span></li>`).join('')}</ul></section>`);
   const mom = m ? M.NOMBRE_MOMENTO[m] : '';
-  return `<header class="mesa">${h ? `<p class="cuando">${fechaHoy}</p><h1>${esc(M.nombrePlato(h))}</h1><p class="min">${mom}, ${POR_ID[h.r].min} minutos</p>${dibuja(h, GRANDE)}<div class="botones"><button type="button" class="b" data-a="cocinar" ${juega(i, m)}>${'CN'.includes(m) ? 'Cocinar' : 'Preparar'}</button><button type="button" class="b sec" data-a="noapetece" ${juega(i, m)}>No me apetece</button></div>` : `<p class="cuando">${fechaHoy}</p><div class="plano"><h1>Hoy ya está todo hecho</h1><p class="min">${i < 6 ? `Mañana: ${esc(['C', 'N'].map(x => s.dias[i + 1][x]).filter(x => x.r && !x.fuera).map(x => minus(M.nombrePlato(x))).join(' y ') || 'comes fuera')}.` : 'Mañana empieza una semana nueva.'}</p></div>`}</header>
-  ${avs.join('')}
-  <section><h2>El día entero</h2><ul class="filas">${M.MOMENTOS.map(x => d[x].r || d[x].fuera ? `<li>${filaPlato(d[x], i, x, M.NOMBRE_MOMENTO[x])}</li>` : '').join('')}</ul></section>`;
+  const resto = M.MOMENTOS.filter(x => x !== m && (d[x].r || d[x].fuera));
+  const mini = x => { const q = d[x]; return `<li><button type="button" class="mini ${q.hecho ? 'hecho' : ''}" data-a="${q.fuera ? 'vuelvo' : 'plato'}" ${juega(i, x)}>${q.fuera ? `<span class="hueco">${ico('fuera')}</span>` : dibuja(q, MINI)}<small>${M.NOMBRE_MOMENTO[x]}${q.hecho ? ', hecho' : ''}</small><b>${q.fuera ? 'Fuera de casa' : esc(M.nombrePlato(q))}</b></button></li>`; };
+  return `<header><h1>Hoy</h1><p class="suave cuando">${fechaHoy}</p></header>
+  ${h ? `<article class="mesa"><button type="button" class="ver" data-a="plato" ${juega(i, m)} aria-label="Ver ${esc(M.nombrePlato(h))}">${dibuja(h, GRANDE)}</button><div class="txt"><p class="suave">${mom}, ${POR_ID[h.r].min} minutos</p><h2>${esc(M.nombrePlato(h))}</h2><div class="botones"><button type="button" class="b" data-a="cocinar" ${juega(i, m)}>${'CN'.includes(m) ? 'Cocinar' : 'Preparar'}</button><button type="button" class="b sec" data-a="noapetece" ${juega(i, m)}>No me apetece</button></div></div></article>` : `<article class="mesa"><div class="txt"><h2>Ya está todo hecho</h2><p class="suave">${i < 6 ? `Mañana: ${esc(['C', 'N'].map(x => s.dias[i + 1][x]).filter(x => x.r && !x.fuera).map(x => minus(M.nombrePlato(x))).join(' y ') || 'comes fuera')}.` : 'Mañana empieza una semana nueva.'}</p></div></article>`}
+  ${resto.length ? `<section><h2>El resto del día</h2><ul class="carril" tabindex="0" aria-label="El resto del día">${resto.map(mini).join('')}</ul></section>` : ''}
+  ${avs.join('')}`;
 }
 
 const casilla = (h, dia, m, pasado) => {
@@ -129,7 +133,7 @@ function vLista() {
   const bs = basicos(s);
   return `${cab}${sel}<div class="cuenta"><span id="cuantos">${ya} de ${items.length} cogidos</span><div class="progreso" role="progressbar" aria-label="Productos cogidos" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${ya}"><i style="transform:scaleX(${ya / items.length})"></i></div></div>
   <div class="botones"><button type="button" class="b" data-a="enviar" data-l="${l}">${ico('enviar')}Enviar la lista</button><button type="button" class="b sec" data-a="hecha" data-l="${l}">Compra hecha</button></div>
-  ${PASILLOS.map((p, n) => { const xs = items.filter(x => ALIMENTOS[x.k].pasillo === n); return xs.length ? `<section class="pasillo"><h2>${p}</h2>${xs.map(x => { const P = cat.productos[x.id]; return `<div class="item ${s.compra.marcados[x.k] ? 'ya' : ''}"><label class="tic"><input type="checkbox" data-c="marca" data-k="${x.k}" data-l="${l}" ${s.compra.marcados[x.k] ? 'checked' : ''} ${x.id ? '' : 'disabled'}><span>${ico('ok')}</span><span class="oculto">${esc(ALIMENTOS[x.k].nombre)} cogido</span></label><button type="button" class="fila" data-a="producto" data-k="${x.k}" data-l="${l}">${foto(P, x.k)}<span><b>${esc(P ? P.n : ALIMENTOS[x.k].nombre)}</b><small>${P ? formato(x.k, P, x.n) : 'No queda ninguna opción. Toca para cambiarlo en el menú'}</small></span><span class="pre" style="flex:none">${P ? eur(x.coste) : ''}</span></button></div>`; }).join('')}</section>` : ''; }).join('')}
+  ${PASILLOS.map((p, n) => { const xs = items.filter(x => ALIMENTOS[x.k].pasillo === n); return xs.length ? `<section class="pasillo"><h2>${p}</h2><div class="filas">${xs.map(x => { const P = cat.productos[x.id]; return `<div class="item ${s.compra.marcados[x.k] ? 'ya' : ''}"><label class="tic"><input type="checkbox" data-c="marca" data-k="${x.k}" data-l="${l}" ${s.compra.marcados[x.k] ? 'checked' : ''} ${x.id ? '' : 'disabled'}><span>${ico('ok')}</span><span class="oculto">${esc(ALIMENTOS[x.k].nombre)} cogido</span></label><button type="button" class="fila" data-a="producto" data-k="${x.k}" data-l="${l}">${foto(P, x.k)}<span><b>${esc(P ? P.n : ALIMENTOS[x.k].nombre)}</b><small>${P ? formato(x.k, P, x.n) : 'No queda ninguna opción. Toca para cambiarlo en el menú'}</small></span><span class="pre" style="flex:none">${P ? eur(x.coste) : ''}</span></button></div>`; }).join('')}</div></section>` : ''; }).join('')}
   ${bs.length ? `<section><h2>Mira si te queda</h2><p>${esc(bs.join(', '))}, sal y pimienta. No están en la lista porque duran meses.</p></section>` : ''}
   <p class="suave peq">Precios del ${dm(cat.fecha)}. En la tienda pueden haber cambiado, sobre todo lo que va al peso.</p>`;
 }
@@ -164,8 +168,8 @@ function vPerfil() {
   <p>Nota de los productos: 45 puntos por perfil nutricional, 35 por ingredientes y procesado, 10 por micronutrientes y 10 por origen y etiqueta. Los pesos son un criterio propio de esta app, no un estándar científico. Datos de Mercadona y de <a href="https://es.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (licencia ODbL).</p>
   <p>Esta app es personal y no tiene relación con Mercadona.</p>
   <p>Esto no sustituye a un nutricionista. Si tienes una enfermedad, tomas medicación o estás embarazada, consulta antes.</p></div></details></section>
-  <section><h2>Fotos</h2><p>Las de productos son de la tienda online de Mercadona. Solo ponemos foto de un plato cuando corresponde a la receta. En los demás verás sus ingredientes.</p>
-  <details class="plega"><summary>Autores de las fotos de platos</summary><ul class="peq" style="display:grid;gap:8px">${Object.entries(FOTOS).map(([r, [t, a, lic, u, lu]]) => `<li>${esc(POR_ID[r].nombre)}: <a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>, de ${esc(a)} (${lu ? `<a href="${esc(lu)}" target="_blank" rel="noopener">${esc(lic)}</a>` : esc(lic)}). Recortada.</li>`).join('')}</ul></details></section>
+  <section><h2>Fotos</h2><p>Las de productos son de la tienda online de Mercadona. Muchas de las de platos están creadas con IA a partir de la receta, así que el tuyo puede quedar algo distinto. El resto son fotos libres o los propios ingredientes.</p>
+  <details class="plega"><summary>Autores de las fotos de platos</summary><ul class="peq" style="display:grid;gap:8px">${Object.entries(FOTOS).filter(x => x[1]).map(([r, [t, a, lic, u, lu]]) => `<li>${esc(POR_ID[r].nombre)}: <a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>, de ${esc(a)} (${lu ? `<a href="${esc(lu)}" target="_blank" rel="noopener">${esc(lic)}</a>` : esc(lic)}). Recortada.</li>`).join('')}</ul></details></section>
   <section><h2>Tus datos</h2><p>Se guardan solo en este dispositivo. Haz una copia de vez en cuando: si borras los datos del navegador, se pierden.</p><div class="botones" style="margin-top:12px"><button type="button" class="b sec" data-a="copia">Descargar copia</button><button type="button" class="b sec" data-a="importar">Recuperar copia</button><button type="button" class="b tx peligro" data-a="borrar">Borrar todo</button></div><input type="file" id="fich" accept=".json,application/json" hidden></section>`;
 }
 
@@ -282,7 +286,7 @@ function vAlta() {
   barra.hidden = true; document.title = 'Empezar | MyDiet';
   const boton = (t, atras) => `<div class="botones"><button class="b" type="submit">${t}</button>${atras ? '<button class="b tx" type="button" data-a="altaatras">Atrás</button>' : ''}</div>`;
   app.innerHTML = [
-    `<header class="mesa alta">${marca}<h1>Tu menú y tu compra, resueltos</h1><p class="min">Dinos cómo eres y qué te gusta. Cada domingo tendrás la semana lista.</p></header><form id="falta" novalidate style="display:grid;gap:22px">${fDatos(alta)}${boton('Continuar')}</form>`,
+    `<header class="alta">${marca}<h1>Tu menú y tu compra, resueltos</h1><p class="min">Dinos cómo eres y qué te gusta. Cada domingo tendrás la semana lista.</p></header><form id="falta" novalidate style="display:grid;gap:22px">${fDatos(alta)}${boton('Continuar')}</form>`,
     `<header><h1>Tu objetivo</h1><p class="suave">Sirve para ajustar los platos y las cantidades. No tendrás que contar nada.</p></header><form id="falta" style="display:grid;gap:26px">${fObjetivo(alta)}${boton('Continuar', 1)}</form>`,
     `<header><h1>Tus gustos</h1><p class="suave">Marca lo que te encanta y lo que no quieres ver. El resto se queda en «Bien» y lo puedes cambiar cuando quieras.</p></header><form id="falta" class="fg">${fGustos()}${boton('Crear mi primer menú', 1)}</form>`][pasoAlta];
   scrollTo(0, 0);
