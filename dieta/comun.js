@@ -43,6 +43,7 @@ export function aviso(txt, accion, fn, ms = 6000) {
   t.innerHTML = `<span>${esc(txt)}</span>${accion ? `<button type="button">${esc(accion)}</button>` : ''}`;
   colocaAviso(); void t.offsetWidth; t.classList.add('ve');
   const fuera = () => { t.classList.remove('ve'); clearTimeout(tTimer); };
+  t.firstElementChild.onclick = fuera; // tocar el texto lo quita
   if (accion) t.querySelector('button').onclick = () => { fuera(); fn(); };
   tTimer = setTimeout(fuera, ms);
 }
