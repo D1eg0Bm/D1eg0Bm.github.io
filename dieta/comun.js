@@ -1,6 +1,6 @@
 // Piezas compartidas por la app y por la lista que se envía.
 import { ALIMENTOS } from './datos/alimentos.js';
-import { bocado, barras, plato } from './dibujo.js';
+import { bocado, barras } from './dibujo.js';
 import { FOTOS } from './datos/fotos.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const eur = x => x.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
@@ -12,9 +12,15 @@ export function formato(k, p, n) { // «2 envases de 400 g»
   const tam = p.uds > 1 && p.un ? `${p.uds} ${p.un}` : kilos(p.t, p.l) + (p.esc ? ' escurridos' : '');
   return `${n} ${n > 1 ? 'envases' : 'envase'} de ${tam}`;
 }
-export const foto = (p, k, tam = '') => `<span class="foto ${tam}">${bocado(k)}${p?.img ? `<img src="${esc(p.img)}?fit=crop&h=${tam === 'grande' ? 600 : 300}&w=${tam === 'grande' ? 600 : 300}" alt="" loading="lazy" decoding="async">` : ''}</span>`;
-// Foto real de un plato; si no hay o no carga, el dibujo de sus ingredientes
-export const fotoPlato = (r, ing, clave, sizes = '84px') => `<span class="fp">${plato(ing, clave)}${FOTOS[r] ? `<img src="fotos/${r}-480.webp" srcset="fotos/${r}-480.webp 480w, fotos/${r}.webp 1080w" sizes="${sizes}" alt="" ${sizes === '84px' ? 'loading="lazy" ' : ''}decoding="async">` : ''}</span>`;
+export const foto = (p, k, tam = '') => `<span class="foto ${tam}">${bocado(k)}${p?.img ? `<img src="${esc(p.img)}?fit=crop&h=${tam === 'grande' || tam === 'media' ? 600 : 300}&w=${tam === 'grande' || tam === 'media' ? 600 : 300}" alt="" loading="lazy" decoding="async">` : ''}</span>`;
+// Foto de un plato solo si corresponde a la receta. Si no, sus ingredientes principales tal como se compran.
+const BASICOS = ['aove', 'ajo', 'limon', 'caldo', 'soja', 'cebolla', 'tomatetri', 'parmesano', 'leche'];
+export function fotoPlato(r, claves, fi, sizes = '84px', cambiado = false) {
+  const chica = sizes === '84px';
+  if (FOTOS[r] && !cambiado) return `<span class="fp"><img src="fotos/${r}-480.webp" srcset="fotos/${r}-480.webp 480w, fotos/${r}.webp 1080w" sizes="${sizes}" alt="" ${chica ? 'loading="lazy" ' : ''}decoding="async"></span>`;
+  const ks = [...claves.filter(k => !BASICOS.includes(k)), ...claves.filter(k => BASICOS.includes(k))].slice(0, chica ? 1 : 3);
+  return `<span class="fp ing n${ks.length}">${ks.map(k => fi(k, chica ? '' : 'media')).join('')}</span>`;
+}
 // Si la foto no carga (sin conexión, por ejemplo), queda el dibujo
 addEventListener('error', e => { if (e.target instanceof HTMLImageElement) e.target.remove(); }, true);
 export function codigo(p) {

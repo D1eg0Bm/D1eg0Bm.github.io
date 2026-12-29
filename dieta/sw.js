@@ -1,6 +1,6 @@
 /* MyDiet: con conexión usa siempre lo último; sin conexión, la copia guardada. Solo toca sus propias copias. */
-const CACHE = 'puchero-3';
-const FOTOS = 'puchero-fotos-1'; // fotos ya vistas: no cambian, así que se sirven de la copia
+const CACHE = 'puchero-4';
+const FOTOS = 'puchero-fotos-2'; // fotos ya vistas: no cambian, así que se sirven de la copia
 const FILES = ['./', 'index.html', 'lista.html', 'app.js', 'lista.js', 'comun.js', 'dibujo.js', 'motor.js', 'estilo.css', 'manifest.webmanifest', 'datos/alimentos.js', 'datos/recetas.js', 'datos/fotos.js', 'datos/catalogo.json', 'fuentes/gabarito.woff2', 'iconos/icono.svg', 'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('puchero-') && k !== CACHE && k !== FOTOS).map(k => caches.delete(k)))).then(() => self.clients.claim())));
