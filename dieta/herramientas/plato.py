@@ -2,15 +2,16 @@
 import sys,json,numpy as np
 from pathlib import Path
 from PIL import Image,ImageDraw,ImageFilter
+AFINA=.02 # cuánto puede moverse el círculo respecto a lo indicado
 BG=(236,235,231);SAL=str(Path(__file__).resolve().parent.parent/'fotos')+'/'
 def ajusta(g,cx,cy,r):
     # el borde del plato es el círculo con mayor salto de luz (dentro claro, fuera sombra o fondo)
     a=np.linspace(0,2*np.pi,180,endpoint=False);c,s=np.cos(a),np.sin(a);H,W=g.shape
     def v(x,y,q):return g[np.clip((y+q*s).astype(int),0,H-1),np.clip((x+q*c).astype(int),0,W-1)]
-    paso=max(2,int(r*.012));m=(-1e9,cx,cy,r)
-    for it in range(3):
-        _,x0,y0,r0=m;k=paso if it==0 else max(1,paso//(3*it))
-        m=max((float(np.minimum(v(x0+i*k,y0+j*k,r0+l*k-4)-v(x0+i*k,y0+j*k,r0+l*k+4),40).mean()),x0+i*k,y0+j*k,r0+l*k) for i in range(-5,6) for j in range(-5,6) for l in range(-6,7))
+    lim=r*AFINA;m=(-1e9,cx,cy,r);X,Y,Q=cx,cy,r
+    for paso,n in((lim/3,3),(lim/9,3)):
+        _,x0,y0,r0=m
+        m=max((float(np.minimum(v(x,y,q-4)-v(x,y,q+4),40).mean()),x,y,q) for x in x0+paso*np.arange(-n,n+1) for y in y0+paso*np.arange(-n,n+1) for q in r0+paso*np.arange(-n,n+1) if max(abs(x-X),abs(y-Y),abs(q-Q))<=lim+1e-6)
     return m[1:]
 def saca(f,cx,cy,r,rid,sobre=False):
     im=Image.open(f).convert('RGB');g=np.asarray(im.convert('L').filter(ImageFilter.GaussianBlur(1.5))).astype(float)
@@ -24,5 +25,6 @@ def saca(f,cx,cy,r,rid,sobre=False):
         s=Image.new('L',L.size,0);s.paste(M,(px+dx,py+dy));s=s.filter(ImageFilter.GaussianBlur(b)).point(lambda v:int(v*o));L.paste((70,64,54),(0,0),s)
     L.paste(c,(px,py),M);L.save(SAL+rid+'.webp',quality=80,method=6);L.resize((480,360),Image.LANCZOS).save(SAL+rid+'-480.webp',quality=78,method=6);print(rid,round(cx),round(cy),round(r))
 if __name__=='__main__':
-    k=2336/750
-    for f,x,y,r,i,*s in json.load(open(sys.argv[1])):saca(f,x*k,y*k,r*k,i,bool(s))
+    C={}
+    for f,x,y,r,i,*s in json.load(open(sys.argv[1])):
+        k=C.setdefault(f,Image.open(f).width/750);saca(f,x*k,y*k,r*k,i,bool(s))

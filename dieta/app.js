@@ -54,7 +54,7 @@ const PROP = (r, subs) => M.ingredientes(r, subs).map(i => i.k);
 const dibuja = (h, sizes) => { const r = POR_ID[h.r], k = PROP(r, h.subs); return fotoPlato(h.r, k, fi, sizes, k.some((x, i) => x !== r.ing[i]?.k)); };
 const dibujaR = (r, sizes) => fotoPlato(r.id, r.ing.map(i => i.k), fi, sizes);
 const MINI = '200px';
-const conFoto = h => h.r in FOTOS ? dibuja(h, GRANDE) : '';
+const conFoto = h => FOTOS.has(h.r) ? dibuja(h, GRANDE) : '';
 // Foto del producto que se compra para un alimento
 const fi = (k, tam) => foto(cat.productos[semana(vista())?.compra.elegidos[k] || cat.porAlimento[k][0]], k, tam);
 const juega = (dia, m) => `data-dia="${dia}" data-m="${m}"`;
@@ -168,8 +168,7 @@ function vPerfil() {
   <p>Nota de los productos: 45 puntos por perfil nutricional, 35 por ingredientes y procesado, 10 por micronutrientes y 10 por origen y etiqueta. Los pesos son un criterio propio de esta app, no un estándar científico. Datos de Mercadona y de <a href="https://es.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (licencia ODbL).</p>
   <p>Esta app es personal y no tiene relación con Mercadona.</p>
   <p>Esto no sustituye a un nutricionista. Si tienes una enfermedad, tomas medicación o estás embarazada, consulta antes.</p></div></details></section>
-  <section><h2>Fotos</h2><p>Las de productos son de la tienda online de Mercadona. Muchas de las de platos están creadas con IA a partir de la receta, así que el tuyo puede quedar algo distinto. El resto son fotos libres o los propios ingredientes.</p>
-  <details class="plega"><summary>Autores de las fotos de platos</summary><ul class="peq" style="display:grid;gap:8px">${Object.entries(FOTOS).filter(x => x[1]).map(([r, [t, a, lic, u, lu]]) => `<li>${esc(POR_ID[r].nombre)}: <a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>, de ${esc(a)} (${lu ? `<a href="${esc(lu)}" target="_blank" rel="noopener">${esc(lic)}</a>` : esc(lic)}). Recortada.</li>`).join('')}</ul></details></section>
+  <section><h2>Fotos</h2><p>Las de productos son de la tienda online de Mercadona. Las de platos están creadas con IA a partir de la receta, así que el tuyo puede quedar algo distinto. Si cambias un ingrediente, verás los ingredientes en su lugar.</p></section>
   <section><h2>Tus datos</h2><p>Se guardan solo en este dispositivo. Haz una copia de vez en cuando: si borras los datos del navegador, se pierden.</p><div class="botones" style="margin-top:12px"><button type="button" class="b sec" data-a="copia">Descargar copia</button><button type="button" class="b sec" data-a="importar">Recuperar copia</button><button type="button" class="b tx peligro" data-a="borrar">Borrar todo</button></div><input type="file" id="fich" accept=".json,application/json" hidden></section>`;
 }
 
