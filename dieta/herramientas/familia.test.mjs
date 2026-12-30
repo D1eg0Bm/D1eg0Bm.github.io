@@ -115,3 +115,11 @@ test('planificar para cuatro es rápido', () => {
   const t0 = performance.now(); M.planificar(casa(), cat, L); const t = performance.now() - t0;
   console.log('    planificar para 4:', Math.round(t), 'ms'); assert.ok(t < 4000);
 });
+
+test('cada cosa añadida a la lista recuerda quién la ha añadido', () => {
+  const e = M.vacio(), [id, id2] = cat.porAlimento.pollo; M.anadirExtra(e, cat, { t: 'Agua', de: ['diego'] }); M.anadirExtra(e, cat, { t: 'Pan', de: ['lucia'] }); M.anadirExtra(e, cat, { t: 'agua', de: ['lucia'] }); M.anadirExtra(e, cat, { t: 'Sal' });
+  assert.deepEqual(e.extra.map(x => x.de), [['diego', 'lucia'], ['lucia'], undefined]);
+  assert.deepEqual(M.leerExtra(cat, JSON.parse(JSON.stringify(e.extra))), e.extra); // no se pierde al guardar ni al llegar de la familia
+  assert.equal(M.leerExtra(cat, [{ t: 'x', de: ['<b>', 3, 'diego', 'diego'] }])[0].de.join(), 'diego');
+  M.anadirExtra(e, cat, { id, de: ['lucia'] }); M.cambiarExtra(e, cat, 3, id2); assert.deepEqual(e.extra[3].de, ['lucia']); // al cambiarlo por otro, sigue siendo de quien lo pidió
+});

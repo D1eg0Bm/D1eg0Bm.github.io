@@ -378,18 +378,20 @@ export function comprado(e, cat, sem, items, dia) { // items: [{k, id, n}]
   for (const { h, dia: d } of activos(sem)) for (const k in h.ing) if (ALIMENTOS[k].cong && ALIMENTOS[k].pasillo !== 7 && sumaDias(sem.lunes, d) > sumaDias(dia, ALIMENTOS[k].vida)) caduca[k] = (caduca[k] || 0) + h.ing[k];
   for (const k in caduca) congelar(e, k, caduca[k]);
 }
-// ——— Lo que se añade a mano a la lista: { t: texto, id: producto o '', n, ya }
+// ——— Lo que se añade a mano a la lista: { t: texto, id: producto o '', n, ya, de: quién lo ha añadido (ids de persona) }
 export const alimentoDe = (cat, id) => Object.keys(cat.porAlimento).find(k => cat.porAlimento[k].includes(id));
 export function leerExtra(cat, xs, max = 60) {
   return (Array.isArray(xs) ? xs : []).slice(0, max).map(x => {
     const id = typeof x?.id === 'string' && Object.hasOwn(cat.productos, x.id) ? x.id : '';
-    return { t: id ? cat.productos[id].n : String(x?.t ?? '').replace(/\s+/g, ' ').trim().slice(0, 60), id, n: Number.isInteger(x?.n) ? limita(x.n, 1, 20) : 1, ya: x?.ya ? 1 : 0 };
+    const de = [...new Set(Array.isArray(x?.de) ? x.de : [])].filter(p => typeof p === 'string' && /^[a-z0-9]{2,12}$/.test(p)).slice(0, 12);
+    return { t: id ? cat.productos[id].n : String(x?.t ?? '').replace(/\s+/g, ' ').trim().slice(0, 60), id, n: Number.isInteger(x?.n) ? limita(x.n, 1, 20) : 1, ya: x?.ya ? 1 : 0, ...(de.length ? { de } : {}) };
   }).filter(x => x.t);
 }
 export const mismoExtra = (a, b) => a.id || b.id ? a.id === b.id : a.t.toLowerCase() === b.t.toLowerCase();
+const sumaDe = (a, b) => { const de = [...new Set([...(a.de || []), ...(b.de || [])])]; if (de.length) a.de = de; };
 export function anadirExtra(e, cat, x) { // si ya estaba, uno más
   const [y] = leerExtra(cat, [x]); if (!y) return null;
-  const ya = e.extra.find(z => mismoExtra(z, y)); if (ya) { ya.n = Math.min(20, ya.n + y.n); ya.ya = 0; return ya; }
+  const ya = e.extra.find(z => mismoExtra(z, y)); if (ya) { ya.n = Math.min(20, ya.n + y.n); ya.ya = 0; sumaDe(ya, y); return ya; }
   if (e.extra.length >= 60) return null;
   e.extra.push(y); return y;
 }
@@ -434,16 +436,16 @@ export function cambiarTodo(e, cat, sem, k, k2) {
     if (x.h.ing[k]) sustituir(e, cat, sem, x.dia, x.m, k, k2, x.p);
   }
 }
-export function intercambiar(e, cat, sem, k, id) {
+export function intercambiar(e, cat, sem, k, id, quien) {
   const c = sem.compra, k2 = cat.porAlimento[k].includes(id) ? k : alimentoDe(cat, id), elige = q => { c.elegidos[q] = id; c.nohay[q] = (c.nohay[q] || []).filter(x => x !== id); delete c.marcados[q]; if (!c.veces) ajustar(e, cat, sem); };
   if (k2 === k || (!k2 && parecidos(cat, cat.porAlimento[k]).includes(id))) { elige(k); return 'producto'; }
   if (k2 && equivalentes(e.personas, k).includes(k2)) { cambiarTodo(e, cat, sem, k, k2); delete c.omitidos?.[k2]; elige(k2); return 'platos'; }
-  if (!anadirExtra(e, cat, { id })) return null;
+  if (!anadirExtra(e, cat, { id, de: [quien] })) return null;
   (c.omitidos ??= {})[k] = 1; delete c.marcados[k]; return 'aparte';
 }
 export function cambiarExtra(e, cat, i, id) {
-  const [x] = e.extra.splice(i, 1), y = { t: cat.productos[id].n, id, n: x.n, ya: 0 }, ya = e.extra.find(z => mismoExtra(z, y));
-  if (ya) { ya.n = Math.min(20, ya.n + y.n); ya.ya = 0; } else e.extra.splice(i, 0, y);
+  const [x] = e.extra.splice(i, 1), y = { t: cat.productos[id].n, id, n: x.n, ya: 0, ...(x.de ? { de: x.de } : {}) }, ya = e.extra.find(z => mismoExtra(z, y));
+  if (ya) { ya.n = Math.min(20, ya.n + y.n); ya.ya = 0; sumaDe(ya, y); } else e.extra.splice(i, 0, y);
 }
 export function congelar(e, k, g) {
   if (!ALIMENTOS[k].cong) return 0;

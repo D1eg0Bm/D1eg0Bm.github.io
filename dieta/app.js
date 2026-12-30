@@ -189,9 +189,15 @@ function vSemana() {
 
 function basicos(s) { return [...new Set(M.activos(s).flatMap(x => (POR_ID[x.h.r].basicos || '').split(', ').filter(Boolean)))].sort(); }
 const prodExtra = x => ({ P: cat.productos[x.id], k: x.id && M.alimentoDe(cat, x.id) });
-const extras = () => e.extra.length ? `<section class="pasillo"><h2>Añadido por ti</h2><div class="filas">${e.extra.map((x, i) => { const { P, k } = prodExtra(x); return `<div class="item ${x.ya ? 'ya' : ''}"><label class="tic"><input type="checkbox" data-c="marcax" data-i="${i}" ${x.ya ? 'checked' : ''}><span>${ico('ok')}</span><span class="oculto">${esc(x.t)} cogido</span></label><button type="button" class="fila" data-a="extra" data-i="${i}">${fotoExtra(P, k)}<span><b>${esc(x.t)}</b><small>${cuantoExtra(x, P, k)}</small></span><span class="pre" style="flex:none">${P ? eur(P.p * x.n) : ''}</span></button></div>`; }).join('')}</div></section>` : '';
+// Lo añadido a mano, separado por quién lo ha añadido: primero lo tuyo. Lo de antes de la familia no tiene autor
+const autores = x => { const ids = (x.de || []).filter(persona), mio = !familia() || ids.includes(yo().id); return [...(mio ? ['ti'] : []), ...(familia() ? ids.filter(id => id !== yo().id).map(id => nombre(persona(id))).sort((a, b) => a.localeCompare(b)) : [])]; };
+function extras() {
+  const g = new Map(); e.extra.forEach((x, i) => { const a = autores(x), t = a.length ? `Añadido por ${junta(a)}` : 'Añadido a mano'; if (!g.has(t)) g.set(t, { o: !a.length ? 2 : a[0] === 'ti' ? 0 : 1, xs: [] }); g.get(t).xs.push([x, i]); });
+  return [...g].sort((a, b) => a[1].o - b[1].o || a[0].length - b[0].length || a[0].localeCompare(b[0])).map(([t, { xs }]) => grupoExtra(t, xs)).join('');
+}
+const grupoExtra = (titulo, xs) => `<section class="pasillo"><h2>${esc(titulo)}</h2><div class="filas">${xs.map(([x, i]) => { const { P, k } = prodExtra(x); return `<div class="item ${x.ya ? 'ya' : ''}"><label class="tic"><input type="checkbox" data-c="marcax" data-i="${i}" ${x.ya ? 'checked' : ''}><span>${ico('ok')}</span><span class="oculto">${esc(x.t)} cogido</span></label><button type="button" class="fila" data-a="extra" data-i="${i}">${fotoExtra(P, k)}<span><b>${esc(x.t)}</b><small>${cuantoExtra(x, P, k)}</small></span><span class="pre" style="flex:none">${P ? eur(P.p * x.n) : ''}</span></button></div>`; }).join('')}</div></section>`;
 const pTienda = creaTienda({ panel, abre, datos: () => ({ cat, extra: e.extra }) });
-const pMas = () => pTienda({ titulo: 'Añadir a la lista', campo: '¿Qué más hace falta?', pista: 'Papel higiénico, yogures…', libre: true, re: pMas, elige: x => { let y; cambia(() => { y = M.anadirExtra(e, cat, x); }, () => y ? `${y.t}${y.n > 1 ? `: ${y.n} en la lista` : ', en la lista'}` : 'La lista está llena'); } });
+const pMas = () => pTienda({ titulo: 'Añadir a la lista', campo: '¿Qué más hace falta?', pista: 'Papel higiénico, yogures…', libre: true, re: pMas, elige: x => { let y; cambia(() => { y = M.anadirExtra(e, cat, { ...x, de: [yo().id] }); }, () => y ? `${y.t}${y.n > 1 ? `: ${y.n} en la lista` : ', en la lista'}` : 'La lista está llena'); } });
 // Cambiar un artículo de la lista por otro: del menú (k, l) o añadido a mano (i)
 function pCambiar({ k, l, i }) {
   const x = k ? M.lista(e, cat, semana(l)).find(y => y.k === k) : e.extra[i]; if (!x) return cierra();
@@ -200,7 +206,7 @@ function pCambiar({ k, l, i }) {
   $('#aviso span')?.click();
   pTienda({ titulo: 'Cambiar por otro', campo: `En lugar de ${esc(de)}`, pista: 'Busca en todo Mercadona', primero: otros, fuera: x.id, re: () => cierra(), elige: ({ id }) => {
     const n = cat.productos[id].n; cierra();
-    cambia(() => k ? M.intercambiar(e, cat, semana(l), k, id) : (M.cambiarExtra(e, cat, i, id), 'producto'), r => r === 'platos' ? `${n} en su lugar, también en tus platos` : r === 'aparte' ? `${n} en su lugar. Los platos con ${minus(ALIMENTOS[k].nombre)} no cambian` : r ? `${n} en su lugar` : 'La lista está llena');
+    cambia(() => k ? M.intercambiar(e, cat, semana(l), k, id, yo().id) : (M.cambiarExtra(e, cat, i, id), 'producto'), r => r === 'platos' ? `${n} en su lugar, también en tus platos` : r === 'aparte' ? `${n} en su lugar. Los platos con ${minus(ALIMENTOS[k].nombre)} no cambian` : r ? `${n} en su lugar` : 'La lista está llena');
   } });
 }
 function pExtra(i) {
