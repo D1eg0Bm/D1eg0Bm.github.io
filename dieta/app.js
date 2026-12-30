@@ -3,7 +3,7 @@ import { ALIMENTOS, PASILLOS } from './datos/alimentos.js';
 import { POR_ID, ESTILOS } from './datos/recetas.js';
 import { FOTOS } from './datos/fotos.js';
 import { marca, esc, eur, minus, formato, foto, fotoPlato, codigo, ico, aviso, recolocaAviso, compartir } from './comun.js';
-import { creaProbar, sinMarcar, marcados, procedencia } from './probar.js';
+import { creaProbar, sinMarcar, marcados } from './probar.js';
 
 const $ = (s, d = document) => d.querySelector(s), app = $('#app'), barra = $('#barra'), panel = $('#panel'), cocina = $('#cocina');
 // «puchero» es el nombre antiguo: se mantiene para no perder los datos guardados
@@ -205,7 +205,7 @@ function pPlato(dia, m, estilo, todas = false) {
   const comprada = s.compra.veces > 0;
   const fila = a => `<li><button type="button" class="fila" data-a="elige" data-r="${a.r.id}" ${juega(dia, m)}>${dibujaR(a.r)}<span><b>${esc(a.r.nombre)}</b><small>${a.r.min} min${a.r.prep ? ', con plato preparado' : ''}${comprada ? a.faltan.length ? `. Falta ${esc(a.faltan.slice(0, 2).map(k => minus(ALIMENTOS[k].nombre)).join(' y '))}${a.faltan.length > 2 ? ` y ${a.faltan.length - 2} más` : ''}` : '. Tienes todo' : ''}</small></span></button></li>`;
   abre(M.nombrePlato(h), `
-    <div class="dplato">${conFoto(h)}<div><p>${M.NOMBRE_MOMENTO[m]} del ${minus(M.DIAS[dia])}</p><p class="suave">${r.min} minutos. ${r.estilo.split(' ').map(x => ESTILOS[x]).join(', ').toLowerCase().replace(/^./, c => c.toUpperCase())}</p>${r.u ? `<p class="suave">${esc(procedencia(r))}</p>` : ''}${h.hecho ? '<p class="suave">Ya hecho</p>' : `<button type="button" class="b tx" data-a="fuera" ${juega(dia, m)}>Ese día como fuera</button>`}</div></div>
+    <div class="dplato">${conFoto(h)}<div><p>${M.NOMBRE_MOMENTO[m]} del ${minus(M.DIAS[dia])}</p><p class="suave">${r.min} minutos. ${r.estilo.split(' ').map(x => ESTILOS[x]).join(', ').toLowerCase().replace(/^./, c => c.toUpperCase())}</p>${h.hecho ? '<p class="suave">Ya hecho</p>' : `<button type="button" class="b tx" data-a="fuera" ${juega(dia, m)}>Ese día como fuera</button>`}</div></div>
     ${h.hecho || esRepetido(m) ? '' : `<fieldset class="op"><legend>¿Cómo la quieres?</legend>${[['', 'Me da igual'], ...Object.entries(ESTILOS)].map(([k, n]) => `<label><input type="radio" name="est" data-c="estilo" value="${k}" ${juega(dia, m)} ${h.est === k ? 'checked' : ''}>${n}</label>`).join('')}</fieldset>`}
     <section><h3>Ingredientes</h3><ul class="filas">${Object.entries(h.ing).map(([k, g]) => { const eq = !h.hecho && k !== h.postre && M.equivalentes(e, k, Object.keys(h.ing)).length; const cuerpo = `${fi(k, 'chica')}<span><b>${esc(ALIMENTOS[k].nombre)}</b><small>${M.cantidad(k, g)}${k === h.postre ? ', de postre' : ''}</small></span>`; return `<li>${eq ? `<button type="button" class="fila" data-a="cambiaing" data-k="${k}" ${juega(dia, m)} aria-label="Cambiar ${esc(ALIMENTOS[k].nombre)}">${cuerpo}${ico('cambia')}</button>` : `<div class="fila">${cuerpo}</div>`}</li>`; }).join('')}</ul></section>
     ${alts.length ? `<section><h3>Cambiar por otro plato</h3><ul class="filas">${ver.map(fila).join('')}</ul>${alts.length > ver.length ? `<button type="button" class="b tx" data-a="vertodas" ${juega(dia, m)}>Ver ${alts.length - ver.length} más</button>` : ''}</section>` : h.est && !h.hecho ? '<p class="suave">No hay más platos de este estilo con tus gustos.</p>' : ''}
@@ -383,7 +383,7 @@ const A = {
   datos: () => abre('Tus datos', `<form id="fdatos" novalidate style="display:grid;gap:22px">${fDatos(e.perfil)}</form>`, '<button type="submit" form="fdatos" class="b">Guardar</button>'),
   objetivo: () => abre('Tu objetivo', `<form id="fobj" style="display:grid;gap:26px">${fObjetivo(e.perfil)}</form>`, '<button type="submit" form="fobj" class="b">Guardar</button>'),
   probar: () => { cierra(); probar.abre(); ir('probar'); $('h1', app).focus({ preventScroll: true }); },
-  gustos: () => abre('Mis gustos', `<p class="suave">Cuentan a partir del próximo menú. Para aplicarlos ya, replanifica la semana.</p>${fGustos()}`),
+  gustos: () => abre('Mis gustos', `<p class="suave">Cuentan a partir del próximo menú. Para aplicarlos ya, replanifica la semana.</p>${fGustos()}`, '<button type="button" class="b" data-a="probar">Seguir con los platos</button>'),
   copia: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(e)], { type: 'application/json' })); a.download = `mydiet-${hoy()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
   importar: () => $('#fich').click(),
   borrar: () => { abre('Borrar todo', '<p>Se borran tu perfil, tus gustos, los menús y la despensa de este dispositivo. No se puede recuperar sin una copia.</p>', '<button type="button" class="b sec" data-a="cerrar">Cancelar</button><button type="button" class="b" data-x="si" style="background:var(--mal);color:var(--fondo)">Borrar todo</button>'); $('[data-x=si]', panel).onclick = () => { localStorage.removeItem(CLAVE); location.reload(); }; },

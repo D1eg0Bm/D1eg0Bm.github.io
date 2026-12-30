@@ -6,18 +6,19 @@ import { esc, minus, ico, aviso, fotoPlato } from './comun.js';
 
 const FILTROS = [['', 'Todos'], ...Object.entries(ORIGENES), ['B', 'Los de siempre']];
 const de = r => r.o || 'B';
-export const procedencia = r => !r.o ? '' : r.o === 'T' ? (r.u === 'Toda España' ? 'Tradicional de toda España' : `Tradicional: ${r.u}`) : r.o === 'W' ? `Del mundo: ${r.u}` : r.u;
+// No se pregunta por platos que llevan algo que no quieres comer
+const sirve = (e, r) => r.ing.every(i => e.gustos[i.k] !== 0);
 // Los nuevos primero, alternando de dónde vienen para que no salgan todos seguidos del mismo tipo
 const ORDEN = (() => {
   const g = {}; for (const r of RECETAS) (g[de(r)] ??= []).push(r);
   const nuevos = RECETAS.filter(r => r.o), pos = r => (g[r.o].indexOf(r) + .5) / g[r.o].length;
   return [...nuevos.sort((a, b) => pos(a) - pos(b)), ...(g.B || [])];
 })();
-export const sinMarcar = (e, soloNuevos) => RECETAS.filter(r => (!soloNuevos || r.o) && !M.marcaDe(e, r.id)).length;
-export const marcados = (e, soloNuevos) => RECETAS.filter(r => (!soloNuevos || r.o) && M.marcaDe(e, r.id)).length;
+export const sinMarcar = (e, soloNuevos) => RECETAS.filter(r => sirve(e, r) && (!soloNuevos || r.o) && !M.marcaDe(e, r.id)).length;
+export const marcados = (e, soloNuevos) => RECETAS.filter(r => sirve(e, r) && (!soloNuevos || r.o) && M.marcaDe(e, r.id)).length;
 
 export function textoMarcas(e) {
-  const con = v => ORDEN.filter(r => M.marcaDe(e, r.id) === v).map(r => r.nombre), al = v => Object.keys(e.gustos).filter(k => e.gustos[k] === v).map(k => ALIMENTOS[k].nombre);
+  const con = v => ORDEN.filter(r => sirve(e, r) && M.marcaDe(e, r.id) === v).map(r => r.nombre), al = v => Object.keys(e.gustos).filter(k => e.gustos[k] === v).map(k => ALIMENTOS[k].nombre);
   const l = (t, xs) => xs.length ? `${t} (${xs.length}):\n${xs.map(x => `- ${x}`).join('\n')}` : '';
   return ['Mis marcas de MyDiet', l('Me gusta', con(1)), l('No me gusta', con(-1)), `Sin marcar: ${con(0).length}`, l('Alimentos que me encantan', al(3)), l('Alimentos que no quiero', al(0))].filter(Boolean).join('\n\n');
 }
@@ -26,18 +27,18 @@ export function creaProbar({ app, estado, guarda, fi, volver }) {
   const $ = s => app.querySelector(s);
   let filtro = '', modo = 'uno', cola = [], hechos = [];
   const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const visibles = () => ORDEN.filter(r => !filtro || de(r) === filtro);
+  const visibles = () => ORDEN.filter(r => sirve(estado(), r) && (!filtro || de(r) === filtro));
   const rellena = () => { cola = visibles().filter(r => !M.marcaDe(estado(), r.id)).map(r => r.id); };
   const lista = r => { const n = r.ing.map(i => minus(ALIMENTOS[i.k].nombre)); return n.length > 7 ? `${n.slice(0, 6).join(', ')} y ${n.length - 6} más` : n.join(', '); };
   const cuando = r => ({ CN: 'Comida o cena', C: 'Comida', N: 'Cena', D: 'Desayuno', M: 'Merienda' })[r.m];
 
   const tarjeta = (r, clase) => `<article class="carta ${clase}" ${clase === 'sig' ? 'aria-hidden="true"' : ''}>${fotoPlato(r.id, r.ing.map(i => i.k), fi, '(min-width: 620px) 580px, 100vw')}
-    <div class="txt"><p class="suave">${cuando(r)}, ${r.min} min</p><h2>${esc(r.nombre)}</h2>${r.o ? `<p class="idea">${esc(procedencia(r))}</p>` : ''}<p class="suave lleva">${esc(lista(r))}</p></div>
+    <div class="txt"><p class="suave">${cuando(r)}, ${r.min} min</p><h2>${esc(r.nombre)}</h2><p class="suave lleva">${esc(lista(r))}</p></div>
     <span class="sello si" aria-hidden="true">Me gusta</span><span class="sello no" aria-hidden="true">No me gusta</span></article>`;
 
   function cuenta() {
     const v = visibles(), n = v.filter(r => M.marcaDe(estado(), r.id)).length, t = $('#pcuenta'); if (!t) return;
-    t.textContent = `${n} de ${v.length} marcados`; const b = $('.progreso'); b.setAttribute('aria-valuenow', n); b.setAttribute('aria-valuemax', v.length); b.firstElementChild.style.transform = `scaleX(${n / v.length})`;
+    t.textContent = `${n} de ${v.length} marcados`; const b = $('.progreso'); b.setAttribute('aria-valuenow', n); b.setAttribute('aria-valuemax', v.length); b.firstElementChild.style.transform = `scaleX(${n / (v.length || 1)})`;
     $('[data-p=copiar]').hidden = !marcados(estado());
   }
   function mazo() {
@@ -103,7 +104,7 @@ export function creaProbar({ app, estado, guarda, fi, volver }) {
     try { await navigator.clipboard.writeText(t); aviso('Copiado. Pégalo en el chat con Claude'); }
     catch { prompt('Copia este texto:', t); }
   }
-  const fila = r => { const v = M.marcaDe(estado(), r.id); return `<li class="marcaf"><span class="fila">${fotoPlato(r.id, r.ing.map(i => i.k), fi)}<span><b>${esc(r.nombre)}</b><small>${esc(procedencia(r) || cuando(r))}</small></span></span><span class="dos" role="group" aria-label="${esc(r.nombre)}">${[[-1, 'cerrar', 'No me gusta'], [1, 'corazon', 'Me gusta']].map(([n, i, t]) => `<button type="button" class="redondo ${n > 0 ? 'si' : 'no'}" data-p="fila" data-id="${r.id}" data-v="${n}" aria-pressed="${v === n}" aria-label="${t}">${ico(i)}</button>`).join('')}</span></li>`; };
+  const fila = r => { const v = M.marcaDe(estado(), r.id); return `<li class="marcaf"><span class="fila">${fotoPlato(r.id, r.ing.map(i => i.k), fi)}<span><b>${esc(r.nombre)}</b><small>${cuando(r)}, ${r.min} min</small></span></span><span class="dos" role="group" aria-label="${esc(r.nombre)}">${[[-1, 'cerrar', 'No me gusta'], [1, 'corazon', 'Me gusta']].map(([n, i, t]) => `<button type="button" class="redondo ${n > 0 ? 'si' : 'no'}" data-p="fila" data-id="${r.id}" data-v="${n}" aria-pressed="${v === n}" aria-label="${t}">${ico(i)}</button>`).join('')}</span></li>`; };
 
   function vista() {
     const uno = modo === 'uno';
