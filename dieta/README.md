@@ -10,6 +10,6 @@ Menú semanal y lista de la compra del Mercadona. Es una web sin servidor: los d
 - `lista.html`: la lista que se envía. Los productos viajan en el propio enlace.
 - Pruebas: `node --test dieta/herramientas/*.test.mjs`.
 
-Fotos de platos: las de los 58 platos originales están creadas con IA a partir de los ingredientes de cada receta y recortadas con `herramientas/plato.py`. Si se sustituye un ingrediente, se ven los ingredientes, igual que en los platos nuevos mientras no tengan foto. Fotos de productos: tienda online de Mercadona.
+Fotos de platos: las de los 207 platos están creadas con IA a partir de los ingredientes de cada receta y recortadas con `herramientas/plato.py`. Si se sustituye un ingrediente, se ven los ingredientes. Fotos de productos: tienda online de Mercadona.
 
 Datos de producto: Mercadona (vía no oficial) y Open Food Facts (ODbL). Tipografía Gabarito (OFL).
