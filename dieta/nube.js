@@ -20,6 +20,14 @@ const esObj = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 export const canon = x => JSON.stringify(x, (k, v) => esObj(v) ? Object.fromEntries(Object.keys(v).sort().map(c => [c, v[c]])) : v);
 const igual = (a, b) => a === b || canon(a) === canon(b);
 const espera = ms => new Promise(ok => setTimeout(ok, ms));
+// Sin respuesta en un rato, error: así un botón no se queda en «Entrando…» para siempre
+const tope = (p, ms = 20000) => Promise.race([p, espera(ms).then(() => { throw Object.assign(new Error('Sin respuesta'), { code: 'sin-respuesta' }); })]);
+// El código, aunque lleven espacios o se pegue el mensaje entero de «Enviar el código»
+export const leeCodigo = txt => {
+  const c = String(txt || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (/^[A-Z2-9]{6}$/.test(c)) return c;
+  return String(txt || '').split(/[^\p{L}\d]+/u).filter(x => /^[A-HJ-NP-Z2-9]{6}$/.test(x)).pop() || '';
+};
 
 // El estado de la app repartido en documentos, y al revés
 export function docsDe(e) {
@@ -61,11 +69,12 @@ export function creaNube(api) {
 
   function conecta() {
     return conectando ||= (async () => {
-      fb = await import('./vendor/firebase.js');
+      fb = await import('./vendor/firebase.js').catch(() => import('./vendor/firebase.js?otra')); // Safari no reintenta un módulo que falló
       const app = fb.initializeApp(opciones);
       const auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence] });
       if (emulador) fb.connectAuthEmulator(auth, emulador.auth, { disableWarnings: true });
-      db = fb.initializeFirestore(app, { localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }) });
+      // Sondeo largo: en Safari y en algunas redes la conexión continua se queda parada
+      db = fb.initializeFirestore(app, { experimentalForceLongPolling: true, localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }) });
       if (emulador) { const [h, p] = emulador.firestore.split(':'); fb.connectFirestoreEmulator(db, h, +p); }
       await auth.authStateReady();
       uid = auth.currentUser?.uid || (await fb.signInAnonymously(auth)).user.uid;
@@ -88,7 +97,7 @@ export function creaNube(api) {
     }
     for (const p in base) if (!nuevo[p]) { b.delete(ref(p)); n++; }
     base = nuevo; guardaLocal(BASE, base);
-    if (n) b.commit().catch(falla);
+    if (n) return b.commit().catch(falla);
   }
   function falla(err) {
     console.error(err);
@@ -129,21 +138,22 @@ export function creaNube(api) {
     escucha();
   }
   async function crear() {
-    await conecta();
+    await tope(conecta());
     const fr = fb.doc(fb.collection(db, 'familias'));
-    await fb.setDoc(fr, { miembros: [uid], quien: { [uid]: api.yo().id }, creada: fb.serverTimestamp() });
+    await tope(fb.setDoc(fr, { miembros: [uid], quien: { [uid]: api.yo().id }, creada: fb.serverTimestamp() }));
     let codigo = '';
-    for (let i = 0; !codigo; i++) { const c = nuevoCodigo(); try { await fb.setDoc(fb.doc(db, 'invitaciones', c), { fid: fr.id }); codigo = c; } catch (err) { if (i >= 4) throw err; } }
-    await fb.updateDoc(fr, { codigo });
+    for (let i = 0; !codigo; i++) { const c = nuevoCodigo(); try { await tope(fb.setDoc(fb.doc(db, 'invitaciones', c), { fid: fr.id })); codigo = c; } catch (err) { if (i >= 4) throw err; } }
+    await tope(fb.updateDoc(fr, { codigo }));
     fam = { fid: fr.id, codigo }; guardaLocal(LOCAL, fam); base = {}; fiable = true;
-    sube(api.estado()); escucha();
+    const subido = sube(api.estado()); escucha();
+    await Promise.race([subido, espera(20000)]); // el código se enseña cuando la familia ya tiene sus datos
   }
   async function unirse(codigo) {
-    await conecta();
-    const inv = await fb.getDoc(fb.doc(db, 'invitaciones', codigo));
+    await tope(conecta());
+    const inv = await tope(fb.getDoc(fb.doc(db, 'invitaciones', codigo)));
     if (!inv.exists()) return 'no';
     const fid = inv.data().fid;
-    await fb.updateDoc(fb.doc(db, 'familias', fid), { miembros: fb.arrayUnion(uid), entra: codigo });
+    await tope(fb.updateDoc(fb.doc(db, 'familias', fid), { miembros: fb.arrayUnion(uid), entra: codigo }));
     const e = api.estado(); previo = e.personas.length ? JSON.parse(JSON.stringify(api.yo())) : null;
     fam = { fid, codigo }; guardaLocal(LOCAL, fam); base = {}; fiable = false;
     await Promise.race([new Promise(ok => { esperando = ok; escucha(); }), espera(20000)]);
@@ -159,6 +169,7 @@ export function creaNube(api) {
     try { if (db) await Promise.race([fb.updateDoc(famRef(), new fb.FieldPath('miembros'), fb.arrayRemove(uid), new fb.FieldPath('quien', uid), fb.deleteField()), espera(4000)]); } catch {}
     quitar.forEach(f => f()); quitar = [];
     try { if (db) { await fb.terminate(db); await fb.clearIndexedDbPersistence(db); } } catch {}
+    db = null; conectando = null; meta = null; // la conexión está cerrada: al volver a entrar se abre otra
     fam = null; guardaLocal(LOCAL, null); guardaLocal(BASE, null); base = {};
   }
 
@@ -173,11 +184,11 @@ export function creaNube(api) {
   }
   function pUnirse() {
     const hay = api.estado().personas.length > 0;
-    abre('Entrar con un código', `<form id="funirse" novalidate style="display:grid;gap:16px"><div class="campo"><label for="fcod">Código de tu familia</label><input id="fcod" name="c" class="cod" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" enterkeyhint="go"></div><p class="error" id="ferr" role="alert"></p>${hay ? '<p class="nota-b">Lo que hay en este móvil se cambia por lo de tu familia. Podrás llevarte tus datos y tus gustos.</p>' : ''}</form>`, '<button type="submit" form="funirse" class="b">Entrar</button>');
+    abre('Entrar con un código', `<form id="funirse" novalidate style="display:grid;gap:16px"><div class="campo"><label for="fcod">Código de tu familia</label><input id="fcod" name="c" class="cod" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="400" enterkeyhint="go"></div><p class="error" id="ferr" role="alert"></p>${hay ? '<p class="nota-b">Lo que hay en este móvil se cambia por lo de tu familia. Podrás llevarte tus datos y tus gustos.</p>' : ''}</form>`, '<button type="submit" form="funirse" class="b">Entrar</button>');
   }
   function pQuienEres() {
-    const ya = ligadas(), libres = api.estado().personas.filter(p => !ya.has(p.id));
-    abre('¿Quién eres?', `<p class="suave">Así cada uno ve su ración y sus desayunos.</p><ul class="filas" style="margin-top:12px">${libres.map(p => `<li><button type="button" class="fila" data-n="soy" data-q="${p.id}">${api.cara(p)}<span><b>${esc(p.nombre || 'Sin nombre')}</b></span>${ico('sigue')}</button></li>`).join('')}
+    const ya = ligadas(), gente = [...api.estado().personas].sort((a, b) => ya.has(a.id) - ya.has(b.id)); // quien ya entró (en Safari, u otro móvil) puede volver a elegirse
+    abre('¿Quién eres?', `<p class="suave">Así cada uno ve su ración y sus desayunos.</p><ul class="filas" style="margin-top:12px">${gente.map(p => `<li><button type="button" class="fila" data-n="soy" data-q="${p.id}">${api.cara(p)}<span><b>${esc(p.nombre || 'Sin nombre')}</b>${ya.has(p.id) ? '<small>Ya ha entrado desde otro sitio</small>' : ''}</span>${ico('sigue')}</button></li>`).join('')}
       ${previo ? `<li><button type="button" class="fila" data-n="traer"><span class="redondo">${ico('mas')}</span><span><b>Soy nuevo en la familia</b><small>Con mis datos y mis gustos de este móvil</small></span>${ico('sigue')}</button></li>` : ''}
       <li><button type="button" class="fila" data-n="nuevo"><span class="redondo">${ico('mas')}</span><span><b>${previo ? 'Empezar de cero' : 'Soy nuevo en la familia'}</b><small>Pondrás tus datos y tus gustos</small></span>${ico('sigue')}</button></li></ul>`);
     panelEleccion = true;
@@ -190,13 +201,13 @@ export function creaNube(api) {
     try { await navigator.clipboard.writeText(texto); aviso('Copiado. Pégalo en un mensaje'); } catch { prompt('Copia este texto:', texto); }
   }
   const ocupa = async (b, txt, fn) => { const t0 = b.textContent; b.disabled = true; b.textContent = txt; try { return await fn(); } finally { b.disabled = false; b.textContent = t0; } };
-  const sinRed = () => aviso('No hay conexión. Prueba otra vez cuando tengas internet.');
+  const sinRed = err => aviso(navigator.onLine ? `No se ha podido crear el código. Prueba otra vez. (${err?.code || err?.name || 'error'})` : 'No hay conexión. Prueba otra vez cuando tengas internet.');
 
   const acciones = {
     panel, unirme: pUnirse, invitar,
     crear: async (d, b) => {
       if (!api.yo().nombre) return abre('Tu nombre', `<form id="fnomfam" novalidate style="display:grid;gap:16px"><p class="suave">Así sabrá tu familia de quién es cada ración.</p><div class="campo"><label for="fnf">Tu nombre</label><input id="fnf" name="n" autocomplete="given-name" autocapitalize="words" maxlength="24"></div><p class="error" id="ferr" role="alert"></p></form>`, '<button type="submit" form="fnomfam" class="b">Seguir</button>');
-      try { await ocupa(b, 'Creando…', crear); panel(); api.pinta(); } catch (err) { console.error(err); sinRed(); }
+      try { await ocupa(b, 'Creando…', crear); panel(); api.pinta(); } catch (err) { console.error(err); sinRed(err); }
     },
     salir: () => {
       abre('Sacar este móvil', '<p>Este móvil deja de compartir con la familia y sigue con lo que tiene ahora. Los demás siguen igual.</p>', '<button type="button" class="b sec" data-n="panel">Cancelar</button><button type="button" class="b" data-n="salirsi" style="background:var(--mal);color:var(--fondo)">Sacarlo</button>');
@@ -215,17 +226,17 @@ export function creaNube(api) {
     if (f.id === 'fnomfam') {
       const n = String(new FormData(f).get('n') || '').replace(/\s+/g, ' ').trim().slice(0, 24); if (!n) return err('Escribe tu nombre.');
       api.ponNombre(n); const b = document.querySelector('#panel [type=submit]');
-      try { await ocupa(b, 'Creando…', crear); panel(); api.pinta(); } catch (e) { console.error(e); sinRed(); }
+      try { await ocupa(b, 'Creando…', crear); panel(); api.pinta(); } catch (e) { console.error(e); sinRed(e); }
     }
     if (f.id === 'fnomtraer') {
       const n = String(new FormData(f).get('n') || '').replace(/\s+/g, ' ').trim().slice(0, 24); if (!n) return err('Escribe tu nombre.');
       previo.nombre = n; acciones.traer();
     }
     if (f.id === 'funirse') {
-      const c = String(new FormData(f).get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (!/^[A-Z2-9]{6}$/.test(c)) return err('El código tiene 6 letras y números, por ejemplo K7RM2Q.');
+      const c = leeCodigo(new FormData(f).get('c'));
+      if (!c) return err('El código tiene 6 letras y números, por ejemplo K7RM2Q.');
       const b = document.querySelector('#panel [type=submit]'); let r;
-      try { r = await ocupa(b, 'Entrando…', () => unirse(c)); } catch (e) { console.error(e); return err(navigator.onLine ? 'No se ha podido entrar. Prueba otra vez.' : 'No hay conexión. Prueba otra vez cuando tengas internet.'); }
+      try { r = await ocupa(b, 'Entrando…', () => unirse(c)); } catch (e) { console.error(e); return err(navigator.onLine ? `No se ha podido entrar. Prueba otra vez. (${e?.code || e?.name || 'error'})` : 'No hay conexión. Prueba otra vez cuando tengas internet.'); }
       if (r === 'no') return err('Ese código no existe. Revisa que esté bien escrito.');
       if (r === 'vacia') return err('Esa familia aún no tiene datos. Prueba otra vez en un momento.');
       pQuienEres();

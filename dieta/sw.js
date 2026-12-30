@@ -1,7 +1,7 @@
 /* MyDiet: con conexión usa siempre lo último; sin conexión, la copia guardada. Solo toca sus propias copias. */
-const CACHE = 'puchero-16';
+const CACHE = 'puchero-17';
 const FOTOS = 'puchero-fotos-4'; // fotos ya vistas: no cambian, así que se sirven de la copia
-const FILES = ['./', 'index.html', 'lista.html', 'arranque.js', 'app.js', 'probar.js', 'tienda.js', 'lista.js', 'comun.js', 'dibujo.js', 'motor.js', 'nube.js', 'nube-config.js', 'estilo.css', 'manifest.webmanifest', 'datos/alimentos.js', 'datos/recetas.js', 'datos/ampliacion.js', 'datos/fotos.js', 'datos/catalogo.json', 'datos/tienda.json', 'fuentes/gabarito.woff2', 'iconos/icono.svg', 'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png'];
+const FILES = ['./', 'index.html', 'lista.html', 'arranque.js', 'app.js', 'probar.js', 'tienda.js', 'lista.js', 'comun.js', 'dibujo.js', 'motor.js', 'nube.js', 'nube-config.js', 'vendor/firebase.js', 'estilo.css', 'manifest.webmanifest', 'datos/alimentos.js', 'datos/recetas.js', 'datos/ampliacion.js', 'datos/fotos.js', 'datos/catalogo.json', 'datos/tienda.json', 'fuentes/gabarito.woff2', 'iconos/icono.svg', 'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('puchero-') && k !== CACHE && k !== FOTOS).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
@@ -18,10 +18,11 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const guardada = () => cache.match(req, { ignoreSearch: true });
+    const red = fetch(req.url, { cache: 'no-cache' });
     try {
-      const res = await Promise.race([fetch(req.url, { cache: 'no-cache' }), new Promise((_, no) => setTimeout(() => no(new Error('lento')), 4000))]);
+      const res = await Promise.race([red, new Promise((_, no) => setTimeout(() => no(new Error('lento')), 4000))]);
       if (res.ok) cache.put(req, res.clone());
       return res;
-    } catch { return (await guardada()) || Response.error(); }
+    } catch { return (await guardada()) || red.catch(() => Response.error()); } // sin copia, se espera a la red aunque vaya lenta
   })());
 });
