@@ -60,8 +60,8 @@ export function aviso(txt, accion, fn, ms = 6000) {
   tTimer = setTimeout(fuera, ms);
 }
 export const recolocaAviso = () => { if (t.classList.contains('ve')) colocaAviso(); };
-export async function compartir(titulo, texto, url) {
-  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: titulo, text: texto, url }); return 'enviado'; } catch (e) { if (e.name === 'AbortError') return ''; } }
+export async function compartir(titulo, url) {
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: titulo, url }); return 'enviado'; } catch (e) { if (e.name === 'AbortError') return ''; } }
   try { await navigator.clipboard.writeText(url); return 'copiado'; } catch { prompt('Copia este enlace:', url); return ''; }
 }
 export const aliNombre = k => ALIMENTOS[k].nombre;

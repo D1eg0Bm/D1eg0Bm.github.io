@@ -1,5 +1,5 @@
 // La lista que se envía. Solo conoce los productos: ni perfil, ni objetivos, ni menú.
-import { leerItems, descodifica, codifica, envases } from './motor.js';
+import { leerEnlace, enlace, envases } from './motor.js';
 import { ALIMENTOS, PASILLOS } from './datos/alimentos.js';
 import { marca, esc, formato, foto, codigo, ico, aviso, compartir, minus } from './comun.js';
 const app = document.getElementById('app'), panel = document.getElementById('panel');
@@ -33,13 +33,13 @@ app.addEventListener('click', async ev => {
     const i = L.items.filter(x => est.ya[x.k]).map(x => ({ x, t: toca(x) })).filter(q => q.t).map(({ x, t }) => [x.k, t.id, t.n]);
     if (!i.length) return aviso('Marca antes lo que hayas cogido.');
     const no = L.items.filter(x => !toca(x)).map(x => x.k);
-    const r = await compartir('Compra hecha', 'Ya está la compra. Abre este enlace para guardarla en la app', new URL(`index.html#compra=${codifica({ v: 1, f: L.f, i, no })}`, location.href).href);
+    const r = await compartir('Compra hecha', new URL(`index.html#compra=${enlace(L.f, i, no)}`, location.href).href);
     if (r === 'copiado') aviso('Enlace copiado. Pégalo en un mensaje para avisar');
   }
 });
 app.addEventListener('change', ev => { const k = ev.target.dataset.k; if (!k) return; if (ev.target.checked) est.ya[k] = 1; else delete est.ya[k]; guarda(); const y = scrollY; pinta(); scrollTo(0, y); app.querySelector(`input[data-k=${k}]`)?.focus({ preventScroll: true }); });
 async function abre() {
-  const h = location.hash.slice(1); L = leerItems(cat, descodifica(h));
+  const h = location.hash.slice(1); L = leerEnlace(cat, h);
   if (!L?.items.length) { app.innerHTML = '<div class="vacio"><h1>Falta la lista</h1><p>Abre el enlace completo que te han enviado. Si está cortado, pide que te lo manden otra vez.</p></div>'; return; }
   let s = 2166136261; for (const c of h) s = Math.imul(s ^ c.charCodeAt(0), 16777619); clave = 'puchero.lista.' + (s >>> 0).toString(36);
   est = { ya: {}, no: {} };

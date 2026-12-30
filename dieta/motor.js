@@ -419,6 +419,17 @@ export const nombrePlato = h => { // si se ha cambiado un ingrediente principal,
 };
 
 // ——— Enlaces: el contenido viaja en la parte # de la dirección, que el navegador no envía a ningún servidor
+// Enlace corto, solo con letras y números para que ninguna app de mensajes lo corte: 1, día, y por producto su número y cuántos (A=1, B=2…). Tras un guion, lo que no había.
+const dia36 = f => Math.round(Date.parse(f + 'T00:00:00Z') / 864e5).toString(36).padStart(4, '0');
+export const enlace = (f, items, no = []) => '1' + dia36(f) + items.map(([, id, n]) => { const [a, b] = id.split('.'), c = (b ? '0' + b : '') + (+a).toString(36); let s = ''; for (; n > 26; n -= 26) s += c + 'Z'; return s + c + String.fromCharCode(64 + n); }).join('') + no.map(k => '-' + k).join('');
+export function leerEnlace(cat, s) {
+  if (!/^1[0-9a-z]{4}/.test(s)) return leerItems(cat, descodifica(s)); // enlaces antiguos
+  const d = new Date(parseInt(s.slice(1, 5), 36) * 864e5), [cosas, ...no] = s.slice(5).split('-'), de = {}, n = new Map();
+  if (isNaN(d)) return null;
+  for (const [k, ids] of Object.entries(cat.porAlimento)) for (const id of ids) de[id] ??= k;
+  for (const [, c, v] of cosas.matchAll(/([0-9a-z]+)([A-Z])/g)) { const id = c[0] === '0' ? parseInt(c.slice(2), 36) + '.' + c[1] : String(parseInt(c, 36)); if (Object.hasOwn(de, id)) n.set(id, (n.get(id) || 0) + v.charCodeAt(0) - 64); }
+  return leerItems(cat, { v: 1, f: d.toISOString().slice(0, 10), i: [...n].map(([id, v]) => [de[id], id, v]), no });
+}
 export const codifica = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export function descodifica(s) { try { return JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))); } catch { return null; } }
 export function leerItems(cat, o) { // valida lo que llega de fuera

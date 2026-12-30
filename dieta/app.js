@@ -360,7 +360,7 @@ const A = {
   cogido: d => { cierra(); cambia(() => { semana(d.l).compra.marcados[d.k] = 1; }); },
   enviar: async d => {
     const s = semana(d.l), i = M.lista(e, cat, s).filter(x => x.id).map(x => [x.k, x.id, x.n]);
-    const r = await compartir('Lista de la compra', 'La lista de la compra de esta semana', new URL(`lista.html#${M.codifica({ v: 1, f: d.l, i })}`, location.href).href);
+    const r = await compartir('Lista de la compra', new URL(`lista.html#${M.enlace(d.l, i)}`, location.href).href);
     if (r === 'copiado') aviso('Enlace copiado. Pégalo en un mensaje');
   },
   hecha: d => {
@@ -436,7 +436,7 @@ document.addEventListener('submit', ev => {
   if (f.id === 'fanade') { const d = new FormData(f), k = d.get('k'), P = cat.productos[cat.porAlimento[k][0]]; cierra(); cambia(() => { M.guardar(e, k, Math.max(ALIMENTOS[k].ud || 0, P.pz && ALIMENTOS[k].ud ? ALIMENTOS[k].ud * 3 * d.get('n') : P.g * d.get('n')), hoy()); for (const [l, s] of Object.entries(e.semanas)) if (l >= lunesHoy() && !s.compra.veces) M.ajustar(e, cat, s); }, `${ALIMENTOS[k].nombre} en la despensa`); }
 });
 
-function delEnlace() { const h = location.hash; if (!h.startsWith('#compra=')) return; history.replaceState(null, '', location.pathname); const o = M.leerItems(cat, M.descodifica(h.slice(8))); if (o && e.perfil) recibida(o); else aviso('No se ha podido leer ese enlace de la compra.'); }
+function delEnlace() { const h = location.hash; if (!h.startsWith('#compra=')) return; history.replaceState(null, '', location.pathname); const o = M.leerEnlace(cat, h.slice(8)); if (o && e.perfil) recibida(o); else aviso('No se ha podido leer ese enlace de la compra.'); }
 addEventListener('hashchange', delEnlace);
 try {
   cat = await (await fetch('datos/catalogo.json')).json();
