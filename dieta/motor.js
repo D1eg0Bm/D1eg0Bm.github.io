@@ -287,8 +287,8 @@ export function comprado(e, cat, sem, items, dia) { // items: [{k, id, n}]
 }
 // ——— Lo que se añade a mano a la lista: { t: texto, id: producto o '', n, ya }
 export const alimentoDe = (cat, id) => Object.keys(cat.porAlimento).find(k => cat.porAlimento[k].includes(id));
-export function leerExtra(cat, xs) {
-  return (Array.isArray(xs) ? xs : []).slice(0, 60).map(x => {
+export function leerExtra(cat, xs, max = 60) {
+  return (Array.isArray(xs) ? xs : []).slice(0, max).map(x => {
     const id = typeof x?.id === 'string' && Object.hasOwn(cat.productos, x.id) ? x.id : '';
     return { t: id ? cat.productos[id].n : String(x?.t ?? '').replace(/\s+/g, ' ').trim().slice(0, 60), id, n: Number.isInteger(x?.n) ? limita(x.n, 1, 20) : 1, ya: x?.ya ? 1 : 0 };
   }).filter(x => x.t);
@@ -508,6 +508,6 @@ export function leerItems(cat, o) { // valida lo que llega de fuera
   if (!o || typeof o !== 'object' || o.v !== 1 || !/^\d{4}-\d\d-\d\d$/.test(o.f) || !Array.isArray(o.i)) return null;
   const i = o.i.filter(x => Array.isArray(x) && Object.hasOwn(ALIMENTOS, x[0]) && typeof x[1] === 'string' && Object.hasOwn(cat.productos, x[1]) && Number.isInteger(x[2]) && x[2] > 0 && x[2] < 50).map(([k, id, n]) => ({ k, id, n }));
   const no = Array.isArray(o.no) ? o.no.filter(k => typeof k === 'string' && Object.hasOwn(ALIMENTOS, k)) : [];
-  return { f: o.f, items: i, no, extra: leerExtra(cat, o.x) };
+  return { f: o.f, items: i, no, extra: leerExtra(cat, o.x, 120) };
 }
 export const vacio = () => ({ v: 1, perfil: null, gustos: {}, notas: {}, semanas: {}, stock: [], extra: [], ultima: null });
