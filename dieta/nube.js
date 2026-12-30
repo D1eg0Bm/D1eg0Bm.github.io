@@ -34,7 +34,7 @@ export function docsDe(e) {
   const d = {};
   for (const p of e.personas) d['personas/' + p.id] = p;
   for (const [l, s] of Object.entries(e.semanas)) { const { dias, ...resto } = s; d['semanas/' + l] = { ...resto, ...Object.fromEntries(dias.map((x, i) => ['d' + i, x])) }; }
-  d['casa/despensa'] = { stock: e.stock };
+  d['casa/despensa'] = { stock: e.stock, ...(e.otros?.length ? { otros: e.otros } : {}) };
   d['casa/compras'] = { extra: e.extra };
   d['casa/ajustes'] = { ultima: e.ultima, orden: e.personas.map(p => p.id) };
   return JSON.parse(JSON.stringify(d));
@@ -44,7 +44,7 @@ export function estadoDe(r) {
   const personas = Object.entries(r).filter(([k]) => k.startsWith('personas/')).map(([, v]) => v).sort((a, b) => pos(a.id) - pos(b.id));
   const semanas = {};
   for (const [k, v] of Object.entries(r)) if (k.startsWith('semanas/')) { const { d0, d1, d2, d3, d4, d5, d6, ...resto } = v; semanas[k.slice(8)] = { ...resto, dias: [d0, d1, d2, d3, d4, d5, d6] }; }
-  return { v: 2, personas, semanas, stock: r['casa/despensa']?.stock || [], extra: r['casa/compras']?.extra || [], ultima: r['casa/ajustes']?.ultima ?? null };
+  return { v: 2, personas, semanas, stock: r['casa/despensa']?.stock || [], otros: r['casa/despensa']?.otros || [], extra: r['casa/compras']?.extra || [], ultima: r['casa/ajustes']?.ultima ?? null };
 }
 // Lo que cambia de un documento a otro, campo a campo: así dos personas pueden tocar platos distintos a la vez
 export function cambios(a, b, pre = [], out = []) {

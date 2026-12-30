@@ -123,3 +123,12 @@ test('cada cosa añadida a la lista recuerda quién la ha añadido', () => {
   assert.equal(M.leerExtra(cat, [{ t: 'x', de: ['<b>', 3, 'diego', 'diego'] }])[0].de.join(), 'diego');
   M.anadirExtra(e, cat, { id, de: ['lucia'] }); M.cambiarExtra(e, cat, 3, id2); assert.deepEqual(e.extra[3].de, ['lucia']); // al cambiarlo por otro, sigue siendo de quien lo pidió
 });
+
+test('en la despensa, cada producto se corresponde con el alimento del menú que toca', () => {
+  const T = M.unir(JSON.parse(JSON.stringify(cat)), JSON.parse(readFileSync(new URL('../datos/tienda.json', import.meta.url)))), id = n => T.orden.find(i => T.productos[i].n.startsWith(n) && !M.alimentoDe(T, i));
+  const como = x => M.comoAlimento(T, x), leche = como({ id: id('Leche semidesnatada') });
+  assert.deepEqual(leche[0], { k: 'leche', si: true }); assert.deepEqual(como({ id: T.porAlimento.pollo[0] }), [{ k: 'pollo', si: true }]);
+  assert.deepEqual(como({ id: id('Galletas María') }), []); assert.deepEqual(como({ t: 'Papel higiénico' }), []); assert.deepEqual(como({ t: 'arroz' })[0], { k: 'arroz', si: true });
+  assert.ok(como({ id: id('Garbanzo Hacendado') }).some(x => x.k === 'garbanzo' && !x.si)); // parecido, pero no igual: se pregunta
+  assert.ok(!como({ t: 'arroz con leche' })[0].si);
+});

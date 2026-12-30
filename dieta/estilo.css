@@ -234,6 +234,7 @@ dialog{border:0;padding:0;color:inherit;background:var(--fondo);width:100%;max-w
 .plega summary small{display:block;font-weight:400;color:var(--suave);text-decoration:none;font-size:15px}
 .plega summary:has(small){flex-direction:column;align-items:flex-start;justify-content:center;padding:6px 0}
 details.plega+details.plega{border-top:1px solid var(--linea)}
+form:has(.como input[value=""]:checked) .cuanto{display:none}
 form:has(.modo input:not([value=""]):checked) .exacto{display:none}
 .leyenda{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:4px;color:var(--suave);font-size:15px}.leyenda b{color:var(--tinta)}
 .servir{margin-top:22px}.servir h2{font-size:22px}.servir .suave{color:inherit;opacity:.88}.servir .cu li{align-items:center}

@@ -360,7 +360,7 @@ export function lista(e, cat, sem) {
 }
 
 // ——— Despensa
-export function guardar(e, k, g, dia) { const a = ALIMENTOS[k]; e.stock.push({ k, g, cad: sumaDias(dia, a.vida), cong: a.pasillo === 7 }); }
+export function guardar(e, k, g, dia, id) { const a = ALIMENTOS[k]; e.stock.push({ k, g, cad: sumaDias(dia, a.vida), cong: a.pasillo === 7, ...(id ? { id } : {}) }); }
 export function consumir(e, k, g) {
   const lotes = e.stock.filter(l => l.k === k).sort((a, b) => a.cad.localeCompare(b.cad));
   for (const l of lotes) { const q = Math.min(l.g, g); l.g -= q; g -= q; if (g <= 0) break; }
@@ -426,6 +426,14 @@ export function buscarProductos(cat, q) {
     let o = 0; for (const p of ps) { if (x.n.includes(' ' + p)) continue; if (!x.mas.includes(' ' + p)) return []; o += 100; }
     return [{ id: x.id, k: x.k, i: x.i, o: o + (entera.test(x.n) ? 0 : x.n.startsWith(' ' + ps[0]) ? 55 : 60) + x.r }];
   }).sort((a, b) => a.o - b.o || a.i - b.i);
+}
+// Con qué alimentos del menú se corresponde un producto { id } o un texto { t }, del más parecido al menos. «si»: el nombre coincide del todo
+const palabras = s => llano(s).split(/[^a-z0-9]+/).filter(w => w && !['de', 'del', 'la', 'el', 'con', 'en', 'y', 'o'].includes(w)).map(w => w.length > 3 ? w.replace(/([^aeiou])es$|([aeiou])s$/, '$1$2') : w);
+export function comoAlimento(cat, { id, t }) {
+  const suyo = id && alimentoDe(cat, id); if (suyo) return [{ k: suyo, si: true }];
+  const n = palabras(id ? cat.productos[id].n : t || ''), sitio = id && new Set(parecidos(cat, [id]));
+  return Object.keys(cat.porAlimento).filter(k => !sitio || cat.porAlimento[k].some(i => sitio.has(i))).map(k => { const a = palabras(ALIMENTOS[k].nombre), v = a.filter(w => n.includes(w)).length / a.length; return { k, v, si: v === 1 && a[0] === n[0] && (!!id || a.length === n.length) }; })
+    .filter(x => x.v > 0).sort((a, b) => b.si - a.si || b.v - a.v).slice(0, 4).map(({ k, si }) => ({ k, si }));
 }
 export const parecidos = (cat, ids) => { const s = new Set(ids.map(id => cat.sitio?.[id]).filter(x => x !== undefined)); return (cat.orden || []).filter(id => s.has(cat.sitio[id])); };
 // Cambiar un artículo del menú por cualquier otro de la tienda. Devuelve qué ha pasado:
@@ -628,12 +636,12 @@ export function leerItems(cat, o) { // valida lo que llega de fuera
   const no = Array.isArray(o.no) ? o.no.filter(k => typeof k === 'string' && Object.hasOwn(ALIMENTOS, k)) : [];
   return { f: o.f, items: i, no, extra: leerExtra(cat, o.x, 120) };
 }
-export const vacio = () => ({ v: 2, personas: [], semanas: {}, stock: [], extra: [], ultima: null });
+export const vacio = () => ({ v: 2, personas: [], semanas: {}, stock: [], otros: [], extra: [], ultima: null }); // otros: lo que hay en casa y el menú no usa
 // Datos de antes de la familia (una sola persona): pasan a ser la primera persona de la casa
 export function deUno(o) {
   const p = { id: o.id || idNueva(), nombre: o.nombre || '', perfil: o.perfil, gustos: Object.fromEntries(Object.entries(o.gustos || {}).map(([k, v]) => [k, v === 3 ? 4 : v])), notas: { ...o.notas }, fuera: {} };
   const semanas = {};
   for (const [l, s] of Object.entries(o.semanas || {})) semanas[l] = { ...s, dias: s.dias.map(d => ({ D: { [p.id]: d.D }, C: { ...d.C, no: d.C.fuera ? { [p.id]: 1 } : {}, por: d.C.r ? { [p.id]: d.C.base } : {} }, M: { [p.id]: d.M }, N: { ...d.N, no: d.N.fuera ? { [p.id]: 1 } : {}, por: d.N.r ? { [p.id]: d.N.base } : {} } })) };
   for (const s of Object.values(semanas)) for (const d of s.dias) for (const m of ['D', 'M']) { const h = d[m][p.id]; h.por = h.r ? { [p.id]: h.base } : {}; }
-  return { v: 2, personas: [p], semanas, stock: o.stock || [], extra: o.extra || [], ultima: o.ultima || null };
+  return { v: 2, personas: [p], semanas, stock: o.stock || [], otros: [], extra: o.extra || [], ultima: o.ultima || null };
 }
