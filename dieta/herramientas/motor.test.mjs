@@ -129,3 +129,26 @@ test('no se repite proteína el mismo día y las sustituciones tienen sentido', 
   console.log('  días con la misma proteína dos veces', rep, 'de 35'); assert.ok(rep <= 2);
   assert.deepEqual(M.equivalentes(nuevo(), 'ajo'), []); assert.ok(M.equivalentes(nuevo(), 'merluza').includes('lubina')); assert.deepEqual(M.equivalentes(nuevo(), 'prepLentejas'), []);
 });
+
+test('los platos nuevos esperan a que los marques', () => {
+  const nuevos = s => s.dias.flatMap(d => M.MOMENTOS.map(m => d[m].r)).filter(r => r && POR_ID[r].o);
+  for (const p of PERFILES) assert.deepEqual(nuevos(planifica(nuevo(p))), []);
+  const e = nuevo(); M.marcar(e, 't-pisto', 1); M.marcar(e, 'w-larb', -1); assert.equal(M.marcaDe(e, 't-pisto'), 1); assert.equal(M.marcaDe(e, 'w-larb'), -1); assert.ok(!M.permitida(e, POR_ID['w-larb']));
+  assert.ok([0, 1, 2, 3].some(vuelta => nuevos(M.planificar(e, cat, L, { vuelta })).includes('t-pisto')));
+  for (const r of RECETAS) if (!r.o) M.marcar(e, r.id, -1); // aunque digas que no a todo lo de antes, hay menú
+  assert.equal(M.planificar(e, cat, L).dias.filter(d => d.C.r && d.N.r && d.D.r && d.M.r).length, 7);
+  M.marcar(e, 'w-larb', 0); assert.equal(M.marcaDe(e, 'w-larb'), 0);
+});
+test('con todo el recetario aprobado la semana sigue equilibrada', () => {
+  const vistos = new Set(); let c = 0, u = 0, t = 0;
+  for (const p of PERFILES) for (const vuelta of [0, 1]) {
+    const e = nuevo(p); for (const r of RECETAS) M.marcar(e, r.id, 1);
+    const t0 = performance.now(), s = M.planificar(e, cat, L, { vuelta }); t = Math.max(t, performance.now() - t0);
+    const b = M.balance(s), o = M.objetivos(e.perfil); assert.ok(b.pescado >= 3 && b.azul >= 1 && b.legumbre >= 3 && b.roja <= 3, JSON.stringify(b));
+    s.dias.forEach(d => M.MOMENTOS.forEach(m => vistos.add(d[m].r)));
+    const n = s.dias.flatMap(d => M.MOMENTOS.map(m => M.nutre(d[m].ing))).reduce((a, x) => a.map((y, i) => y + x[i]));
+    assert.ok(Math.abs(n[0] / 7 / o.kcal - 1) < .12 && n[1] / 7 / o.prot > .86, `${(n[0] / 7 / o.kcal).toFixed(2)} ${(n[1] / 7 / o.prot).toFixed(2)}`);
+    for (const x of M.lista(e, cat, s)) if ([1, 2].includes(A[x.k].pasillo)) { c += x.n * cat.productos[x.id].g; u += x.falta; }
+  }
+  console.log('  platos distintos', vistos.size, '· aprovechado', (u / c).toFixed(2), '· peor tiempo', Math.round(t), 'ms'); assert.ok(u / c > .82 && vistos.size > 60);
+});

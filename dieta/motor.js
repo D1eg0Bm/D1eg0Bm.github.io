@@ -94,6 +94,8 @@ const perecedero = k => ALIMENTOS[k].vida <= 14;
 // ——— Preferencias
 const gusto = (e, k) => e.gustos[k] ?? 2;
 export function permitida(e, r, subs = {}) { return ingredientes(r, subs).every(i => gusto(e, i.k) > 0) && (e.notas[r.id] ?? 0) > -3; }
+// Los platos nuevos no entran solos en el menú hasta que dices que te gustan
+export const porProbar = (e, r) => !!r.o && !((e.notas[r.id] ?? 0) > 0);
 function preferencia(e, r) {
   let t = 0, n = 0;
   for (const i of r.ing) { const w = i.r ? 2 : i.g >= 50 ? 1 : .3; t += w * [-9, -1.6, 0, 1.6][gusto(e, i.k)]; n += w; }
@@ -171,14 +173,15 @@ export function planificar(e, cat, lunes, opc = {}) {
   for (let i = 0; i < 7; i++) { sem.dias.push(Object.fromEntries(MOMENTOS.map(m => { const h = hueco(null, opc.estilo?.[i + m] || ''); h.fuera = i < inicio || !!opc.fuera?.[i + m]; return [m, h]; }))); }
   const libres = [];
   sem.dias.forEach((d, dia) => ['C', 'N'].forEach(m => { if (!d[m].fuera) libres.push({ dia, m, est: d[m].est }); }));
-  const validas = m => RECETAS.filter(r => r.m.includes(m) && permitida(e, r));
+  const validas = m => { const ps = RECETAS.filter(r => r.m.includes(m) && permitida(e, r)), ya = ps.filter(r => !porProbar(e, r)); return ya.length >= ('CN'.includes(m) ? 10 : 2) ? ya : ps; };
   const pool = { C: validas('C'), N: validas('N') };
   if (!pool.C.length || !pool.N.length) throw new Error('sin-platos');
+  const N = Math.round(1500 * limita(pool.C.length / 45, 1, 2.2)); // más platos, más intentos
   let mejor = null, mejorC = Infinity;
   for (let intento = 0; intento < 3 && libres.length; intento++) {
     const asig = libres.map(l => ({ ...l, r: pool[l.m][rnd() * pool[l.m].length | 0] }));
     let c = coste(e, cat, asig, ctx);
-    for (let n = 0, N = 1500; n < N; n++) {
+    for (let n = 0; n < N; n++) {
       const i = rnd() * asig.length | 0, T = 6 * (1 - n / N) ** 2 + .01;
       if (rnd() < .25) { // intercambia dos días
         const j = rnd() * asig.length | 0;
@@ -310,7 +313,7 @@ export function alternativas(e, cat, sem, dia, m, est = '') {
     .map(r => {
       const faltan = comprada ? faltanPara(e, sem, raciones(r, meta, {}, h.postre), h) : [];
       const c = 'CN'.includes(m) ? coste(e, cat, [...otros, { r, dia, m, est }], ctx) : -preferencia(e, r);
-      return { r, faltan, c: c + faltan.length * 6 };
+      return { r, faltan, c: c + faltan.length * 6 + (porProbar(e, r) ? 3 : 0) };
     }).sort((a, b) => a.c - b.c);
 }
 export function cambiar(e, cat, sem, dia, m, id, est) {
@@ -388,6 +391,9 @@ export function tareas(e, sem, dia) {
   }
   return { cong, saca };
 }
+// Marca directa desde «Descubrir»: 1 me gusta, -1 no, 0 sin marcar. No rebaja un plato que ya te encantaba
+export function marcar(e, id, v) { if (!v) delete e.notas[id]; else e.notas[id] = v < 0 ? -3 : Math.max(1, e.notas[id] ?? 0); }
+export const marcaDe = (e, id) => { const n = e.notas[id] ?? 0; return n > 0 ? 1 : n <= -3 ? -1 : 0; };
 export function puntuar(e, id, v) { e.notas[id] = v < 0 ? -3 : limita((e.notas[id] ?? 0) + v, -3, 3); }
 
 export function balance(sem) {

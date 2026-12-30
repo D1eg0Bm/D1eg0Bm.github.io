@@ -2,6 +2,8 @@
 // Papel p = proteína principal, c = hidrato principal (los dos se ajustan a tus objetivos); sin papel = fijo.
 // En los pasos, {alimento} se sustituye por la cantidad calculada y [[12]] crea un temporizador de 12 minutos.
 // Estilos: R rápida · F fácil · E elaborada · D para disfrutar
+import ampliacion, { ORIGENES } from './ampliacion.js';
+export { ORIGENES };
 const R = (id, nombre, m, estilo, min, ing, pasos, extra = {}) => ({
   id, nombre, m, estilo, min, pasos, ...extra,
   ing: ing.split(' ').map(x => { const [k, g, r] = x.split(':'); return { k, g: +g, r: r || '' }; })
@@ -262,6 +264,7 @@ export const RECETAS = [
   R('m-bocadillo', 'Bocadillo integral de pavo y tomate', 'M', 'R', 5, 'pan:80:c pavococido:60:p tomate:60 aove:5', ['Monta el bocadillo con {pan}, {pavococido}, el tomate y el aceite.']),
   R('m-hummus', 'Hummus con zanahoria y pan', 'M', 'R', 5, 'hummus:60:p zanahoria:120 pan:50:c', ['Corta la zanahoria en bastones y sírvela con {hummus} y {pan}.']),
   R('m-fruta', 'Pera con almendras y chocolate negro', 'M', 'R', 2, 'pera:170:c almendra:25:p chocolate:15', ['Sirve la pera con {almendra} y el chocolate.']),
-  R('m-licuado', 'Batido de leche, plátano y avena', 'M', 'R', 4, 'leche:300:p platano:110 avena:30:c', ['Tritura todo hasta que quede fino.'])
+  R('m-licuado', 'Batido de leche, plátano y avena', 'M', 'R', 4, 'leche:300:p platano:110 avena:30:c', ['Tritura todo hasta que quede fino.']),
+  ...ampliacion(R)
 ];
 export const POR_ID = Object.fromEntries(RECETAS.map(r => [r.id, r]));

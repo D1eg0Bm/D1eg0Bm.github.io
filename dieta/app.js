@@ -3,6 +3,7 @@ import { ALIMENTOS, PASILLOS } from './datos/alimentos.js';
 import { POR_ID, ESTILOS } from './datos/recetas.js';
 import { FOTOS } from './datos/fotos.js';
 import { marca, esc, eur, minus, formato, foto, fotoPlato, codigo, ico, aviso, recolocaAviso, compartir } from './comun.js';
+import { creaProbar, sinMarcar, marcados, procedencia } from './probar.js';
 
 const $ = (s, d = document) => d.querySelector(s), app = $('#app'), barra = $('#barra'), panel = $('#panel'), cocina = $('#cocina');
 // «puchero» es el nombre antiguo: se mantiene para no perder los datos guardados
@@ -62,12 +63,14 @@ const juega = (dia, m) => `data-dia="${dia}" data-m="${m}"`;
 // ——— Pantallas
 const PEST = [['hoy', 'Hoy'], ['semana', 'Semana'], ['lista', 'Lista'], ['despensa', 'Despensa'], ['perfil', 'Perfil']];
 function pinta() {
-  barra.hidden = !e?.perfil;
+  barra.hidden = !e?.perfil || pest === 'probar';
   if (!e?.perfil) return;
   barra.innerHTML = PEST.map(([k, n]) => `<button type="button" data-pest="${k}" ${k === pest ? 'aria-current="page"' : ''}>${ico(k)}${n}</button>`).join('');
+  if (pest === 'probar') { probar.pinta(); document.title = '¿Qué te gusta? | MyDiet'; return; }
   app.innerHTML = { hoy: vHoy, semana: vSemana, lista: vLista, despensa: vDespensa, perfil: vPerfil }[pest]();
   document.title = `${PEST.find(p => p[0] === pest)[1]} | MyDiet`;
 }
+const probar = creaProbar({ app, estado: () => e, guarda, fi: (k, tam) => fi(k, tam), volver: () => { ir('perfil'); $('[data-a=probar]', app).focus({ preventScroll: true }); } });
 function ir(p) { pest = p; pinta(); scrollTo(0, 0); }
 
 const filaPlato = (h, dia, m, pre) => {
@@ -94,6 +97,8 @@ function vHoy() {
   for (const x of t.cong) li.push(`Al llegar de la compra, congela ${M.conNombre(x.k, x.g)}.`);
   for (const x of t.saca) li.push(`Pasa a la nevera ${M.conNombre(x.k, x.g)} para ${x.m === 'C' ? 'la comida' : x.m === 'N' ? 'la cena' : 'el desayuno'} de mañana.`);
   if (li.length) avs.push(`<section><h2>Para tenerlo a punto</h2><ul class="filas">${li.map(x => `<li class="tarea">${ico('frio')}<span>${esc(x)}</span></li>`).join('')}</ul></section>`);
+  const nuevos = sinMarcar(e, true);
+  if (nuevos && marcados(e, true) < 20) avs.push(`<button type="button" class="fila suelta" data-a="probar"><span class="redondo">${ico('corazon')}</span><span><b>${nuevos} platos nuevos por marcar</b><small>Los que te gusten entrarán en tus menús</small></span>${ico('sigue')}</button>`);
   const mom = m ? M.NOMBRE_MOMENTO[m] : '';
   const resto = M.MOMENTOS.filter(x => x !== m && (d[x].r || d[x].fuera));
   const mini = x => { const q = d[x]; return `<li><button type="button" class="mini ${q.hecho ? 'hecho' : ''}" data-a="${q.fuera ? 'vuelvo' : 'plato'}" ${juega(i, x)}>${q.fuera ? `<span class="hueco">${ico('fuera')}</span>` : dibuja(q, MINI)}<small>${M.NOMBRE_MOMENTO[x]}${q.hecho ? ', hecho' : ''}</small><b>${q.fuera ? 'Fuera de casa' : esc(M.nombrePlato(q))}</b></button></li>`; };
@@ -159,7 +164,8 @@ function vPerfil() {
   <section><ul class="filas">
   <li><button type="button" class="fila" data-a="datos"><span><b>${p.peso.toLocaleString('es-ES')} kg, ${p.altura} cm, ${p.edad} años</b><small>${p.pesos.length > 1 && Math.abs(dif) >= .1 ? `${dif > 0 ? 'Has subido' : 'Has bajado'} ${Math.abs(dif).toLocaleString('es-ES', { maximumFractionDigits: 1 })} kg desde el ${dm(p.pesos[0].f)}` : 'Toca para cambiar tus datos'}</small></span>${ico('sigue')}</button></li>
   <li><button type="button" class="fila" data-a="objetivo"><span><b>${OBJ[p.objetivo]}</b><small>${ACT[p.actividad]}, ${n === 0 ? 'sin entrenos' : n === 1 ? '1 entreno' : `${n} entrenos`} a la semana</small></span>${ico('sigue')}</button></li>
-  <li><button type="button" class="fila" data-a="gustos"><span><b>Mis gustos</b><small>${enc} que te encantan y ${no} que no quieres ver</small></span>${ico('sigue')}</button></li></ul></section>
+  <li><button type="button" class="fila" data-a="gustos"><span><b>Mis gustos</b><small>${enc} que te encantan y ${no} que no quieres ver</small></span>${ico('sigue')}</button></li>
+  <li><button type="button" class="fila" data-a="probar"><span><b>¿Qué platos te gustan?</b><small>${marcados(e) ? `${marcados(e)} marcados, ${sinMarcar(e)} por marcar` : `${sinMarcar(e, true)} nuevos por marcar`}</small></span>${ico('sigue')}</button></li></ul></section>
   <section><h2>En qué se basa el menú</h2><p>Las cantidades salen de tu peso, tu objetivo y tus entrenos. Tú solo ves platos.</p>
   <details class="plega"><summary>Ver criterios y fuentes</summary><div>
   <p>Proteína: entre 1,5 y 1,8 g por kilo al día si entrenas, dentro del rango de 1,4 a 2 g que recomienda la <a href="https://pubmed.ncbi.nlm.nih.gov/28642676/" target="_blank" rel="noopener">Sociedad Internacional de Nutrición Deportiva (2017)</a>.</p>
@@ -168,7 +174,7 @@ function vPerfil() {
   <p>Nota de los productos: 45 puntos por perfil nutricional, 35 por ingredientes y procesado, 10 por micronutrientes y 10 por origen y etiqueta. Los pesos son un criterio propio de esta app, no un estándar científico. Datos de Mercadona y de <a href="https://es.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (licencia ODbL).</p>
   <p>Esta app es personal y no tiene relación con Mercadona.</p>
   <p>Esto no sustituye a un nutricionista. Si tienes una enfermedad, tomas medicación o estás embarazada, consulta antes.</p></div></details></section>
-  <section><h2>Fotos</h2><p>Las de productos son de la tienda online de Mercadona. Las de platos están creadas con IA a partir de la receta, así que el tuyo puede quedar algo distinto. Si cambias un ingrediente, verás los ingredientes en su lugar.</p></section>
+  <section><h2>Fotos</h2><p>Las de productos son de la tienda online de Mercadona. Las de platos están creadas con IA a partir de la receta, así que el tuyo puede quedar algo distinto. Si un plato aún no tiene foto o le cambias un ingrediente, verás sus ingredientes.</p></section>
   <section><h2>Tus datos</h2><p>Se guardan solo en este dispositivo. Haz una copia de vez en cuando: si borras los datos del navegador, se pierden.</p><div class="botones" style="margin-top:12px"><button type="button" class="b sec" data-a="copia">Descargar copia</button><button type="button" class="b sec" data-a="importar">Recuperar copia</button><button type="button" class="b tx peligro" data-a="borrar">Borrar todo</button></div><input type="file" id="fich" accept=".json,application/json" hidden></section>`;
 }
 
@@ -199,7 +205,7 @@ function pPlato(dia, m, estilo, todas = false) {
   const comprada = s.compra.veces > 0;
   const fila = a => `<li><button type="button" class="fila" data-a="elige" data-r="${a.r.id}" ${juega(dia, m)}>${dibujaR(a.r)}<span><b>${esc(a.r.nombre)}</b><small>${a.r.min} min${a.r.prep ? ', con plato preparado' : ''}${comprada ? a.faltan.length ? `. Falta ${esc(a.faltan.slice(0, 2).map(k => minus(ALIMENTOS[k].nombre)).join(' y '))}${a.faltan.length > 2 ? ` y ${a.faltan.length - 2} más` : ''}` : '. Tienes todo' : ''}</small></span></button></li>`;
   abre(M.nombrePlato(h), `
-    <div class="dplato">${conFoto(h)}<div><p>${M.NOMBRE_MOMENTO[m]} del ${minus(M.DIAS[dia])}</p><p class="suave">${r.min} minutos. ${r.estilo.split(' ').map(x => ESTILOS[x]).join(', ').toLowerCase().replace(/^./, c => c.toUpperCase())}</p>${h.hecho ? '<p class="suave">Ya hecho</p>' : `<button type="button" class="b tx" data-a="fuera" ${juega(dia, m)}>Ese día como fuera</button>`}</div></div>
+    <div class="dplato">${conFoto(h)}<div><p>${M.NOMBRE_MOMENTO[m]} del ${minus(M.DIAS[dia])}</p><p class="suave">${r.min} minutos. ${r.estilo.split(' ').map(x => ESTILOS[x]).join(', ').toLowerCase().replace(/^./, c => c.toUpperCase())}</p>${r.u ? `<p class="suave">${esc(procedencia(r))}</p>` : ''}${h.hecho ? '<p class="suave">Ya hecho</p>' : `<button type="button" class="b tx" data-a="fuera" ${juega(dia, m)}>Ese día como fuera</button>`}</div></div>
     ${h.hecho || esRepetido(m) ? '' : `<fieldset class="op"><legend>¿Cómo la quieres?</legend>${[['', 'Me da igual'], ...Object.entries(ESTILOS)].map(([k, n]) => `<label><input type="radio" name="est" data-c="estilo" value="${k}" ${juega(dia, m)} ${h.est === k ? 'checked' : ''}>${n}</label>`).join('')}</fieldset>`}
     <section><h3>Ingredientes</h3><ul class="filas">${Object.entries(h.ing).map(([k, g]) => { const eq = !h.hecho && k !== h.postre && M.equivalentes(e, k, Object.keys(h.ing)).length; const cuerpo = `${fi(k, 'chica')}<span><b>${esc(ALIMENTOS[k].nombre)}</b><small>${M.cantidad(k, g)}${k === h.postre ? ', de postre' : ''}</small></span>`; return `<li>${eq ? `<button type="button" class="fila" data-a="cambiaing" data-k="${k}" ${juega(dia, m)} aria-label="Cambiar ${esc(ALIMENTOS[k].nombre)}">${cuerpo}${ico('cambia')}</button>` : `<div class="fila">${cuerpo}</div>`}</li>`; }).join('')}</ul></section>
     ${alts.length ? `<section><h3>Cambiar por otro plato</h3><ul class="filas">${ver.map(fila).join('')}</ul>${alts.length > ver.length ? `<button type="button" class="b tx" data-a="vertodas" ${juega(dia, m)}>Ver ${alts.length - ver.length} más</button>` : ''}</section>` : h.est && !h.hecho ? '<p class="suave">No hay más platos de este estilo con tus gustos.</p>' : ''}
@@ -268,7 +274,7 @@ const fDatos = p => `<fieldset class="op"><legend>Sexo</legend>${[['h', 'Hombre'
 <div class="campos">${[['edad', 'Edad', 'años', 14, 100, 'numeric'], ['altura', 'Altura', 'cm', 120, 230, 'numeric'], ['peso', 'Peso', 'kg', 35, 250, 'decimal']].map(([k, n, u, , , im]) => `<div class="campo"><label for="f${k}">${n}</label><span class="u"><input id="f${k}" name="${k}" inputmode="${im}" autocomplete="off" enterkeyhint="next" value="${p[k] ? String(p[k]).replace('.', ',') : ''}"><i>${u}</i></span></div>`).join('')}</div><p class="error" id="ferr" role="alert"></p>`;
 const fObjetivo = p => `<fieldset class="op alto"><legend>¿Qué buscas?</legend>${Object.entries(OBJ).map(([v, n]) => `<label><input type="radio" name="objetivo" value="${v}" ${p.objetivo === v ? 'checked' : ''}>${n}</label>`).join('')}</fieldset>
 <fieldset class="op alto"><legend>Sin contar los entrenos, tu día a día</legend>${Object.entries(ACT).map(([v, n]) => `<label><input type="radio" name="actividad" value="${v}" ${p.actividad === v ? 'checked' : ''}>${n}</label>`).join('')}</fieldset>${dEntrenos(p.entrenos)}`;
-const GRUPOS = [['Carne y pescado', a => a.pasillo === 1 || a.pasillo === 2 || ['blanco', 'conserva'].includes(a.g)], ['Huevos, lácteos y embutido', a => a.pasillo === 3 || a.pasillo === 4], ['Verduras', a => ['verdura', 'hoja', 'tuberculo', 'sofrito', 'ajo', 'limon', 'grasa'].includes(a.g)], ['Fruta y frutos secos', a => a.g === 'fruta' || a.g === 'fruto'], ['Cereales, pan y legumbres', a => ['cereal', 'avena', 'pan', 'legumbre'].includes(a.g)], ['Platos preparados', a => a.g === 'preparado']];
+const GRUPOS = [['Carne y pescado', a => a.pasillo === 1 || a.pasillo === 2 || ['blanco', 'conserva', 'marisco'].includes(a.g)], ['Huevos, lácteos y embutido', a => a.pasillo === 3 || a.pasillo === 4], ['Verduras', a => ['verdura', 'hoja', 'tuberculo', 'sofrito', 'ajo', 'limon', 'grasa'].includes(a.g)], ['Fruta y frutos secos', a => ['fruta', 'fruto', 'datil'].includes(a.g)], ['Cereales, pan y legumbres', a => ['cereal', 'avena', 'pan', 'legumbre', 'sojatex'].includes(a.g)], ['Platos preparados', a => a.g === 'preparado'], ['Salsas, semillas y otros', () => true]];
 const fGustos = () => { const ya = new Set(); return GRUPOS.map(([n, f], i) => `<details class="grupo" ${i ? '' : 'open'}><summary>${n}</summary>${Object.entries(ALIMENTOS).filter(([k, a]) => !ya.has(k) && f(a) && ya.add(k)).map(([k, a]) => `<fieldset class="gusto"><legend class="oculto">${esc(a.nombre)}</legend>${fi(k)}<b aria-hidden="true">${esc(a.nombre)}</b><div class="niv">${['Nunca', 'Poco', 'Bien', 'Mucho'].map((t, v) => `<label class="n${v}"><input type="radio" name="g-${k}" data-c="gusto" data-k="${k}" value="${v}" ${(e.gustos[k] ?? 2) === v ? 'checked' : ''}>${t}</label>`).join('')}</div></fieldset>`).join('')}</details>`).join(''); };
 function leeDatos(f) {
   const d = new FormData(f), n = k => Number(String(d.get(k)).replace(',', '.')), r = { sexo: d.get('sexo'), edad: Math.round(n('edad')), altura: Math.round(n('altura')), peso: Math.round(n('peso') * 10) / 10 };
@@ -376,6 +382,7 @@ const A = {
   },
   datos: () => abre('Tus datos', `<form id="fdatos" novalidate style="display:grid;gap:22px">${fDatos(e.perfil)}</form>`, '<button type="submit" form="fdatos" class="b">Guardar</button>'),
   objetivo: () => abre('Tu objetivo', `<form id="fobj" style="display:grid;gap:26px">${fObjetivo(e.perfil)}</form>`, '<button type="submit" form="fobj" class="b">Guardar</button>'),
+  probar: () => { cierra(); probar.abre(); ir('probar'); $('h1', app).focus({ preventScroll: true }); },
   gustos: () => abre('Mis gustos', `<p class="suave">Cuentan a partir del próximo menú. Para aplicarlos ya, replanifica la semana.</p>${fGustos()}`),
   copia: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(e)], { type: 'application/json' })); a.download = `mydiet-${hoy()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
   importar: () => $('#fich').click(),
