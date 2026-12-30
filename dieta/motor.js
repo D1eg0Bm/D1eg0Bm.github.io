@@ -285,6 +285,32 @@ export function comprado(e, cat, sem, items, dia) { // items: [{k, id, n}]
   for (const { h, dia: d } of activos(sem)) for (const k in h.ing) if (ALIMENTOS[k].cong && ALIMENTOS[k].pasillo !== 7 && sumaDias(sem.lunes, d) > sumaDias(dia, ALIMENTOS[k].vida)) caduca[k] = (caduca[k] || 0) + h.ing[k];
   for (const k in caduca) congelar(e, k, caduca[k]);
 }
+// ——— Lo que se añade a mano a la lista: { t: texto, id: producto o '', n, ya }
+export const alimentoDe = (cat, id) => Object.keys(cat.porAlimento).find(k => cat.porAlimento[k].includes(id));
+export function leerExtra(cat, xs) {
+  return (Array.isArray(xs) ? xs : []).slice(0, 60).map(x => {
+    const id = typeof x?.id === 'string' && Object.hasOwn(cat.productos, x.id) && alimentoDe(cat, x.id) ? x.id : '';
+    return { t: id ? cat.productos[id].n : String(x?.t ?? '').replace(/\s+/g, ' ').trim().slice(0, 60), id, n: Number.isInteger(x?.n) ? limita(x.n, 1, 20) : 1, ya: x?.ya ? 1 : 0 };
+  }).filter(x => x.t);
+}
+export const mismoExtra = (a, b) => a.id || b.id ? a.id === b.id : a.t.toLowerCase() === b.t.toLowerCase();
+export function anadirExtra(e, cat, x) { // si ya estaba, uno más
+  const [y] = leerExtra(cat, [x]); if (!y) return null;
+  const ya = e.extra.find(z => mismoExtra(z, y)); if (ya) { ya.n = Math.min(20, ya.n + y.n); ya.ya = 0; return ya; }
+  if (e.extra.length >= 60) return null;
+  e.extra.push(y); return y;
+}
+export function comprarExtra(e, cat, xs, dia) { // la comida del catálogo pasa a la despensa; lo demás solo sale de la lista
+  for (const x of xs) if (x.id) guardar(e, alimentoDe(cat, x.id), x.n * cat.productos[x.id].g, dia);
+  e.extra = e.extra.filter(y => !xs.some(x => mismoExtra(x, y)));
+}
+export function buscarProductos(cat, q) {
+  const llano = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), ps = llano(q).split(/\s+/).filter(Boolean); if (!ps.length) return [];
+  return Object.entries(cat.porAlimento).flatMap(([k, ids]) => ids.map((id, i) => {
+    const n = llano(cat.productos[id].n), todo = ` ${n} ${llano(ALIMENTOS[k].nombre)}`;
+    return ps.every(p => todo.includes(' ' + p)) ? { id, k, o: (n.startsWith(ps[0]) ? 0 : 10) + i } : null;
+  })).filter(Boolean).sort((a, b) => a.o - b.o);
+}
 export function congelar(e, k, g) {
   if (!ALIMENTOS[k].cong) return 0;
   let hecho = 0;
@@ -419,16 +445,20 @@ export const nombrePlato = h => { // si se ha cambiado un ingrediente principal,
 };
 
 // ——— Enlaces: el contenido viaja en la parte # de la dirección, que el navegador no envía a ningún servidor
-// Enlace corto, solo con letras y números para que ninguna app de mensajes lo corte: 1, día, y por producto su número y cuántos (A=1, B=2…). Tras un guion, lo que no había.
+// Enlace corto, solo con letras y números para que ninguna app de mensajes lo corte: 1, día, y por producto su número y cuántos (A=1, B=2…). Tras un guion, lo que no había (en minúscula) o lo añadido a mano (cuántos y su número tras una Q, o su texto).
 const dia36 = f => Math.round(Date.parse(f + 'T00:00:00Z') / 864e5).toString(36).padStart(4, '0');
-export const enlace = (f, items, no = []) => '1' + dia36(f) + items.map(([, id, n]) => { const [a, b] = id.split('.'), c = (b ? '0' + b : '') + (+a).toString(36); let s = ''; for (; n > 26; n -= 26) s += c + 'Z'; return s + c + String.fromCharCode(64 + n); }).join('') + no.map(k => '-' + k).join('');
+const numero36 = id => { const [a, b] = id.split('.'); return (b ? '0' + b : '') + (+a).toString(36); };
+const de36 = c => c[0] === '0' ? parseInt(c.slice(2), 36) + '.' + c[1] : String(parseInt(c, 36));
+const cifra = t => t.split('').map(c => /[a-z0-9]/.test(c) ? c : c === ' ' ? 'S' : /[A-Z]/.test(c) ? 'U' + c.toLowerCase() : 'X' + c.charCodeAt(0).toString(16).padStart(4, '0')).join('');
+const descifra = s => s.replace(/S|U([a-z])|X([0-9a-f]{4})/g, (m, u, x) => u ? u.toUpperCase() : x ? String.fromCharCode(parseInt(x, 16)) : ' ');
+export const enlace = (f, items, no = [], extra = []) => '1' + dia36(f) + items.map(([, id, n]) => { const c = numero36(id); let s = ''; for (; n > 26; n -= 26) s += c + 'Z'; return s + c + String.fromCharCode(64 + n); }).join('') + no.map(k => '-' + k).join('') + extra.map(x => '-' + String.fromCharCode(64 + x.n) + (x.id ? 'Q' + numero36(x.id) : cifra(x.t))).join('');
 export function leerEnlace(cat, s) {
   if (!/^1[0-9a-z]{4}/.test(s)) return leerItems(cat, descodifica(s)); // enlaces antiguos
   const d = new Date(parseInt(s.slice(1, 5), 36) * 864e5), [cosas, ...no] = s.slice(5).split('-'), de = {}, n = new Map();
   if (isNaN(d)) return null;
   for (const [k, ids] of Object.entries(cat.porAlimento)) for (const id of ids) de[id] ??= k;
-  for (const [, c, v] of cosas.matchAll(/([0-9a-z]+)([A-Z])/g)) { const id = c[0] === '0' ? parseInt(c.slice(2), 36) + '.' + c[1] : String(parseInt(c, 36)); if (Object.hasOwn(de, id)) n.set(id, (n.get(id) || 0) + v.charCodeAt(0) - 64); }
-  return leerItems(cat, { v: 1, f: d.toISOString().slice(0, 10), i: [...n].map(([id, v]) => [de[id], id, v]), no });
+  for (const [, c, v] of cosas.matchAll(/([0-9a-z]+)([A-Z])/g)) { const id = de36(c); if (Object.hasOwn(de, id)) n.set(id, (n.get(id) || 0) + v.charCodeAt(0) - 64); }
+  return leerItems(cat, { v: 1, f: d.toISOString().slice(0, 10), i: [...n].map(([id, v]) => [de[id], id, v]), no, x: no.filter(z => /^[A-T]./.test(z)).map(z => ({ n: z.charCodeAt(0) - 64, ...(z[1] === 'Q' ? { id: de36(z.slice(2)) } : { t: descifra(z.slice(1)) }) })) });
 }
 export const codifica = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export function descodifica(s) { try { return JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))); } catch { return null; } }
@@ -436,6 +466,6 @@ export function leerItems(cat, o) { // valida lo que llega de fuera
   if (!o || typeof o !== 'object' || o.v !== 1 || !/^\d{4}-\d\d-\d\d$/.test(o.f) || !Array.isArray(o.i)) return null;
   const i = o.i.filter(x => Array.isArray(x) && Object.hasOwn(ALIMENTOS, x[0]) && cat.porAlimento[x[0]].includes(x[1]) && Number.isInteger(x[2]) && x[2] > 0 && x[2] < 50).map(([k, id, n]) => ({ k, id, n }));
   const no = Array.isArray(o.no) ? o.no.filter(k => typeof k === 'string' && Object.hasOwn(ALIMENTOS, k)) : [];
-  return { f: o.f, items: i, no };
+  return { f: o.f, items: i, no, extra: leerExtra(cat, o.x) };
 }
-export const vacio = () => ({ v: 1, perfil: null, gustos: {}, notas: {}, semanas: {}, stock: [], ultima: null });
+export const vacio = () => ({ v: 1, perfil: null, gustos: {}, notas: {}, semanas: {}, stock: [], extra: [], ultima: null });

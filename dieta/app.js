@@ -2,7 +2,7 @@ import * as M from './motor.js';
 import { ALIMENTOS, PASILLOS } from './datos/alimentos.js';
 import { POR_ID, ESTILOS } from './datos/recetas.js';
 import { FOTOS } from './datos/fotos.js';
-import { marca, esc, eur, minus, formato, foto, fotoPlato, codigo, ico, aviso, recolocaAviso, compartir } from './comun.js';
+import { marca, esc, eur, minus, formato, foto, fotoPlato, codigo, ico, aviso, recolocaAviso, compartir, cuantoExtra, fotoExtra } from './comun.js';
 import { creaProbar, sinMarcar, marcados } from './probar.js';
 
 const $ = (s, d = document) => d.querySelector(s), app = $('#app'), barra = $('#barra'), panel = $('#panel'), cocina = $('#cocina');
@@ -23,6 +23,7 @@ function limpia(o) {
   for (const k in o.gustos || {}) if (tiene(ALIMENTOS, k)) n.gustos[k] = num(o.gustos[k], 0, 3, 2);
   for (const k in o.notas || {}) if (tiene(POR_ID, k)) n.notas[k] = num(o.notas[k], -3, 3, 0);
   n.stock = (Array.isArray(o.stock) ? o.stock : []).filter(l => tiene(ALIMENTOS, l?.k) && num(l.g, .1, 1e5, 0) && F.test(l.cad)).map(l => ({ k: l.k, g: +l.g, cad: l.cad, cong: !!l.cong }));
+  n.extra = M.leerExtra(cat, o.extra);
   const ing = x => Object.fromEntries(Object.entries(x || {}).filter(([k, g]) => tiene(ALIMENTOS, k) && num(g, .1, 5000, 0)));
   for (const [l, s] of Object.entries(o.semanas || {})) {
     if (!F.test(l) || !Array.isArray(s?.dias) || s.dias.length !== 7) continue;
@@ -127,17 +128,41 @@ function vSemana() {
 }
 
 function basicos(s) { return [...new Set(M.activos(s).flatMap(x => (POR_ID[x.h.r].basicos || '').split(', ').filter(Boolean)))].sort(); }
+const prodExtra = x => ({ P: cat.productos[x.id], k: x.id && M.alimentoDe(cat, x.id) });
+const extras = () => e.extra.length ? `<section class="pasillo"><h2>Añadido por ti</h2><div class="filas">${e.extra.map((x, i) => { const { P, k } = prodExtra(x); return `<div class="item ${x.ya ? 'ya' : ''}"><label class="tic"><input type="checkbox" data-c="marcax" data-i="${i}" ${x.ya ? 'checked' : ''}><span>${ico('ok')}</span><span class="oculto">${esc(x.t)} cogido</span></label><button type="button" class="fila" data-a="extra" data-i="${i}">${fotoExtra(P, k)}<span><b>${esc(x.t)}</b><small>${cuantoExtra(x, P, k)}</small></span><span class="pre" style="flex:none">${P ? eur(P.p * x.n) : ''}</span></button></div>`; }).join('')}</div></section>` : '';
+const DECASA = ['Papel higiénico', 'Papel de cocina', 'Detergente', 'Lavavajillas', 'Bolsas de basura', 'Gel de ducha', 'Champú', 'Pasta de dientes', 'Agua', 'Café'];
+function pMas() {
+  abre('Añadir a la lista', `<form id="fmas"><div class="campo"><label for="mq">¿Qué más hace falta?</label><input id="mq" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Papel higiénico, yogures…"></div></form><div id="mres"></div>`, '<button type="submit" form="fmas" class="b">Añadir</button>', pMas);
+  const q = $('#mq', panel), res = $('#mres', panel), mas = x => { let y; cambia(() => { y = M.anadirExtra(e, cat, x); }, () => y ? `${y.t}${y.n > 1 ? `: ${y.n} en la lista` : ', en la lista'}` : 'La lista está llena'); q.value = ''; pon(); q.focus({ preventScroll: true }); };
+  const pon = () => {
+    const v = q.value.trim(), xs = M.buscarProductos(cat, v).slice(0, 12), casa = DECASA.filter(t => !e.extra.some(x => M.mismoExtra(x, { t, id: '' })));
+    res.innerHTML = v ? `${xs.length ? `<h3>Productos de Mercadona</h3><ul class="filas">${xs.map(({ id, k }) => { const P = cat.productos[id]; return `<li><button type="button" class="fila" data-id="${id}">${foto(P, k)}<span><b>${esc(P.n)}</b><small>${formato(k, P, 1)}, ${eur(P.p)}</small></span>${ico('mas')}</button></li>`; }).join('')}</ul>` : '<p class="suave">Se añadirá tal como lo escribas.</p>'}` : casa.length ? `<h3>Para casa</h3><div class="op">${casa.map(t => `<button type="button" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
+  };
+  q.oninput = pon; res.onclick = ev => { const b = ev.target.closest('button'); if (b) mas(b.dataset.id ? { id: b.dataset.id } : { t: b.dataset.t }); };
+  $('#fmas', panel).onsubmit = ev => { ev.preventDefault(); ev.stopPropagation(); if (q.value.trim()) mas({ t: q.value }); else { q.focus(); aviso('Escribe qué hace falta.'); } };
+  pon(); q.focus({ preventScroll: true });
+}
+function pExtra(i) {
+  const x = e.extra[i]; if (!x) return cierra(); const { P, k } = prodExtra(x);
+  $('#aviso span')?.click(); // el aviso taparía los botones de cantidad
+  abre(x.t, `${P ? foto(P, k, 'grande') : ''}<div class="cuantos"><button type="button" class="redondo" data-x="menos" aria-label="Uno menos" ${x.n < 2 ? 'disabled' : ''}>${ico('menos')}</button><p aria-live="polite"><b>${cuantoExtra(x, P, k)}</b></p><button type="button" class="redondo" data-x="mas" aria-label="Uno más" ${x.n > 19 ? 'disabled' : ''}>${ico('mas')}</button></div>${P ? codigo(P) : ''}`, '<button type="button" class="b sec" data-x="quita">Quitar</button><button type="button" class="b" data-x="coge">Lo tengo</button>', () => pExtra(i));
+  const pon = (n, f) => { $(`[data-x=${n}]`, panel).onclick = f; }, suma = (n, d) => pon(n, () => { x.n += d; guarda(); pinta(); pExtra(i); const b = $(`[data-x=${n}]`, panel); (b.disabled ? $(`[data-x=${n === 'mas' ? 'menos' : 'mas'}]`, panel) : b).focus({ preventScroll: true }); });
+  suma('menos', -1); suma('mas', 1);
+  pon('quita', () => { cierra(); cambia(() => { e.extra.splice(i, 1); }, `${x.t}, fuera de la lista`); });
+  pon('coge', () => { cierra(); cambia(() => { x.ya = 1; }); });
+}
 function vLista() {
   const l = vista(), s = semana(l), prox = l > hoy();
-  if (!s) return `<header class="cab"><h1>Lista</h1></header><div class="vacio"><span class="redondo gr">${ico('lista')}</span><p>La lista sale del menú. Planifica la semana y aparecerá aquí.</p><button type="button" class="b" data-a="planificar" data-l="${lunesHoy()}">Planificar la semana</button></div>`;
-  const items = M.lista(e, cat, s), tot = items.reduce((a, x) => a + x.coste, 0), ya = items.filter(x => s.compra.marcados[x.k]).length;
-  const cab = `<header><h1>Lista</h1><p class="suave">${prox ? `Para el ${dm(l)}` : 'Para esta semana'}${items.length ? `, unos ${eur(tot)}` : ''}</p></header>`;
+  const mas = `<button type="button" class="b sec" data-a="mas">${ico('mas')}Añadir</button>`, botones = `<div class="botones"><button type="button" class="b" data-a="enviar" data-l="${l}">${ico('enviar')}Enviar la lista</button><button type="button" class="b sec" data-a="hecha" data-l="${l}">Compra hecha</button></div>`;
+  if (!s) return `<header class="cab"><h1>Lista</h1>${mas}</header>${e.extra.length ? botones + extras() : ''}<div class="vacio"><span class="redondo gr">${ico('lista')}</span><p>La lista sale del menú. Planifica la semana y aparecerá aquí.</p><button type="button" class="b" data-a="planificar" data-l="${lunesHoy()}">Planificar la semana</button></div>`;
+  const items = M.lista(e, cat, s), tot = items.reduce((a, x) => a + x.coste, 0) + e.extra.reduce((a, x) => a + (cat.productos[x.id]?.p || 0) * x.n, 0), ya = items.filter(x => s.compra.marcados[x.k]).length + e.extra.filter(x => x.ya).length, total = items.length + e.extra.length;
+  const cab = `<header class="cab"><div><h1>Lista</h1><p class="suave">${prox ? `Para el ${dm(l)}` : 'Para esta semana'}${tot ? `, unos ${eur(tot)}` : ''}</p></div>${mas}</header>`;
   const sig = M.sumaDias(lunesHoy(), 7);
   const sel = semana() && semana(sig) ? `<div class="op">${[[lunesHoy(), 'Esta semana'], [sig, 'La próxima']].map(([k, n]) => `<button type="button" data-a="versem" data-l="${k}" aria-pressed="${k === l}">${n}</button>`).join('')}</div>` : '';
-  if (!items.length) return `${cab}${sel}<div class="vacio"><span class="redondo gr">${ico('ok')}</span><h2>No falta nada</h2><p>Tienes en casa todo lo que pide el menú. Si cambias un plato y falta algo, aparecerá aquí.</p></div>`;
+  if (!total) return `${cab}${sel}<div class="vacio"><span class="redondo gr">${ico('ok')}</span><h2>No falta nada</h2><p>Tienes en casa todo lo que pide el menú. Si cambias un plato y falta algo, aparecerá aquí.</p></div>`;
   const bs = basicos(s);
-  return `${cab}${sel}<div class="cuenta"><span id="cuantos">${ya} de ${items.length} cogidos</span><div class="progreso" role="progressbar" aria-label="Productos cogidos" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${ya}"><i style="transform:scaleX(${ya / items.length})"></i></div></div>
-  <div class="botones"><button type="button" class="b" data-a="enviar" data-l="${l}">${ico('enviar')}Enviar la lista</button><button type="button" class="b sec" data-a="hecha" data-l="${l}">Compra hecha</button></div>
+  return `${cab}${sel}<div class="cuenta"><span id="cuantos">${ya} de ${total} cogidos</span><div class="progreso" role="progressbar" aria-label="Productos cogidos" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${ya}"><i style="transform:scaleX(${ya / total})"></i></div></div>
+  ${botones}${extras()}
   ${PASILLOS.map((p, n) => { const xs = items.filter(x => ALIMENTOS[x.k].pasillo === n); return xs.length ? `<section class="pasillo"><h2>${p}</h2><div class="filas">${xs.map(x => { const P = cat.productos[x.id]; return `<div class="item ${s.compra.marcados[x.k] ? 'ya' : ''}"><label class="tic"><input type="checkbox" data-c="marca" data-k="${x.k}" data-l="${l}" ${s.compra.marcados[x.k] ? 'checked' : ''} ${x.id ? '' : 'disabled'}><span>${ico('ok')}</span><span class="oculto">${esc(ALIMENTOS[x.k].nombre)} cogido</span></label><button type="button" class="fila" data-a="producto" data-k="${x.k}" data-l="${l}">${foto(P, x.k)}<span><b>${esc(P ? P.n : ALIMENTOS[x.k].nombre)}</b><small>${P ? formato(x.k, P, x.n) : 'No queda ninguna opción. Toca para cambiarlo en el menú'}</small></span><span class="pre" style="flex:none">${P ? eur(x.coste) : ''}</span></button></div>`; }).join('')}</div></section>` : ''; }).join('')}
   ${bs.length ? `<section><h2>Mira si te queda</h2><p>${esc(bs.join(', '))}, sal y pimienta. No están en la lista porque duran meses.</p></section>` : ''}
   <p class="suave peq">Precios del ${dm(cat.fecha)}. En la tienda pueden haber cambiado, sobre todo lo que va al peso.</p>`;
@@ -333,10 +358,11 @@ const textoFuera = r => {
 };
 function recibida(o) {
   const s = semana(o.f);
-  if (!s) return aviso('Ese enlace es de una semana que ya no está en la app.');
-  const items = o.items.filter(x => cat.productos[x.id]);
-  abre('Compra hecha', `<p>Han llegado ${items.length} productos marcados como comprados${o.no.length ? ` y ${o.no.length} que no había` : ''}.</p>${o.no.length ? `<p>No había: ${esc(o.no.map(k => minus(ALIMENTOS[k].nombre)).join(', '))}. Seguirán en tu lista para que elijas con qué cambiarlos.</p>` : ''}<ul class="filas">${items.map(x => `<li class="fila">${foto(cat.productos[x.id], x.k)}<span><b>${esc(cat.productos[x.id].n)}</b><small>${formato(x.k, cat.productos[x.id], x.n)}</small></span></li>`).join('')}</ul>`, '<button type="button" class="b" data-a="acepta">Guardar en la despensa</button>');
-  $('[data-a=acepta]', panel).onclick = () => { cierra(); cambia(() => { M.comprado(e, cat, s, items, hoy()); for (const k of o.no) s.compra.nohay[k] = [...cat.porAlimento[k]]; }, 'Compra guardada en la despensa'); };
+  const ex = o.extra;
+  if (!s && !ex.length) return aviso('Ese enlace es de una semana que ya no está en la app.');
+  const items = s ? o.items.filter(x => cat.productos[x.id]) : [], total = items.length + ex.length;
+  abre('Compra hecha', `<p>${total === 1 ? 'Ha llegado 1 producto marcado como comprado' : `Han llegado ${total} productos marcados como comprados`}${o.no.length ? ` y ${o.no.length} que no había` : ''}.</p>${o.no.length ? `<p>No había: ${esc(o.no.map(k => minus(ALIMENTOS[k].nombre)).join(', '))}. Seguirán en tu lista para que elijas con qué cambiarlos.</p>` : ''}<ul class="filas">${items.map(x => `<li class="fila">${foto(cat.productos[x.id], x.k)}<span><b>${esc(cat.productos[x.id].n)}</b><small>${formato(x.k, cat.productos[x.id], x.n)}</small></span></li>`).join('')}${ex.map(x => { const { P, k } = prodExtra(x); return `<li class="fila">${fotoExtra(P, k)}<span><b>${esc(x.t)}</b><small>${cuantoExtra(x, P, k)}</small></span></li>`; }).join('')}</ul>`, '<button type="button" class="b" data-a="acepta">Guardar la compra</button>');
+  $('[data-a=acepta]', panel).onclick = () => { cierra(); cambia(() => { if (items.length) M.comprado(e, cat, s, items, hoy()); M.comprarExtra(e, cat, ex, hoy()); if (s) for (const k of o.no) s.compra.nohay[k] = [...cat.porAlimento[k]]; }, 'Compra guardada en la despensa'); };
 }
 
 // ——— Acciones
@@ -355,20 +381,21 @@ const A = {
   eligeprod: d => { const c = semana(d.l).compra; cambia(() => { c.elegidos[d.k] = d.id; c.nohay[d.k] = (c.nohay[d.k] || []).filter(x => x !== d.id); if (!c.veces) M.ajustar(e, cat, semana(d.l)); }, 'Producto cambiado'); pProducto(d.k, d.l); $('.pcue', panel).scrollTop = 0; },
   nohay: d => { const s = semana(d.l), x = M.lista(e, cat, s).find(i => i.k === d.k); cambia(() => { (s.compra.nohay[d.k] ??= []).push(x.id); delete s.compra.elegidos[d.k]; if (!s.compra.veces) M.ajustar(e, cat, s); }, () => { const y = M.lista(e, cat, s).find(i => i.k === d.k); return y?.id ? 'Aquí tienes la siguiente mejor opción' : 'No queda otra opción de este alimento'; }); pProducto(d.k, d.l); $('.pcue', panel).scrollTop = 0; },
   sihay: d => { cambia(() => { delete semana(d.l).compra.nohay[d.k]; }, 'Vuelve a estar en la lista'); pProducto(d.k, d.l); },
+  mas: pMas, extra: d => pExtra(+d.i),
   omite: d => { cierra(); cambia(() => { (semana(d.l).compra.omitidos ??= {})[d.k] = 1; }, 'Quitado de la lista de esta semana'); },
   cambiatodo: d => { const s = semana(d.l); cierra(); cambia(() => M.activos(s).filter(x => x.h.ing[d.k]).forEach(x => { if (x.h.postre === d.k) { x.h.postre = d.k2; M.racionar(e, s, x.dia, x.m); if (!s.compra.veces) M.ajustar(e, cat, s); } if (x.h.ing[d.k]) M.sustituir(e, cat, s, x.dia, x.m, d.k, d.k2); }), `${ALIMENTOS[d.k2].nombre} en su lugar`); },
   cogido: d => { cierra(); cambia(() => { semana(d.l).compra.marcados[d.k] = 1; }); },
   enviar: async d => {
-    const s = semana(d.l), i = M.lista(e, cat, s).filter(x => x.id).map(x => [x.k, x.id, x.n]);
-    const r = await compartir('Lista de la compra', new URL(`lista.html#${M.enlace(d.l, i)}`, location.href).href);
+    const s = semana(d.l), i = s ? M.lista(e, cat, s).filter(x => x.id).map(x => [x.k, x.id, x.n]) : [];
+    const r = await compartir('Lista de la compra', new URL(`lista.html#${M.enlace(d.l, i, [], e.extra)}`, location.href).href);
     if (r === 'copiado') aviso('Enlace copiado. Pégalo en un mensaje');
   },
   hecha: d => {
-    const s = semana(d.l), it = M.lista(e, cat, s).filter(x => x.id), ya = it.filter(x => s.compra.marcados[x.k]);
-    const fin = xs => { cierra(); cambia(() => M.comprado(e, cat, s, xs, hoy()), () => { const t = M.tareas(e, s, diaHoy()); return e.stock.some(l => l.cong && ALIMENTOS[l.k].pasillo !== 7) ? 'Guardado. Mira en la despensa qué va al congelador' : t && 'Compra guardada en la despensa'; }); };
-    if (ya.length === it.length) return fin(it);
-    abre('¿Qué has comprado?', `<p>${ya.length ? `Has marcado ${ya.length} de ${it.length} productos.` : 'No has marcado ningún producto.'}</p>`, `${ya.length ? '<button type="button" class="b sec" data-x="ya">Solo lo marcado</button>' : ''}<button type="button" class="b" data-x="todo">Todo</button>`);
-    $('[data-x=todo]', panel).onclick = () => fin(it); if (ya.length) $('[data-x=ya]', panel).onclick = () => fin(ya);
+    const s = semana(d.l), it = s ? M.lista(e, cat, s).filter(x => x.id) : [], ya = it.filter(x => s.compra.marcados[x.k]), ex = [...e.extra], exya = ex.filter(x => x.ya), n = it.length + ex.length, nya = ya.length + exya.length;
+    const fin = (xs, zs) => { cierra(); cambia(() => { if (xs.length) M.comprado(e, cat, s, xs, hoy()); M.comprarExtra(e, cat, zs, hoy()); }, () => { if (!xs.length) return 'Compra guardada'; const t = M.tareas(e, s, diaHoy()); return e.stock.some(l => l.cong && ALIMENTOS[l.k].pasillo !== 7) ? 'Guardado. Mira en la despensa qué va al congelador' : t && 'Compra guardada en la despensa'; }); };
+    if (nya === n) return fin(it, ex);
+    abre('¿Qué has comprado?', `<p>${nya ? `Has marcado ${nya} de ${n} productos.` : 'No has marcado ningún producto.'}</p>`, `${nya ? '<button type="button" class="b sec" data-x="ya">Solo lo marcado</button>' : ''}<button type="button" class="b" data-x="todo">Todo</button>`);
+    $('[data-x=todo]', panel).onclick = () => fin(it, ex); if (nya) $('[data-x=ya]', panel).onclick = () => fin(ya, exya);
   },
   lote: d => {
     const l = e.stock[+d.i], a = ALIMENTOS[l.k];
@@ -403,7 +430,7 @@ document.addEventListener('click', ev => {
 document.addEventListener('change', ev => {
   const t = ev.target, d = t.dataset;
   if (d.c === 'gusto') { e.gustos[d.k] = +t.value; if (e.perfil) guarda(); }
-  if (d.c === 'marca') { const c = semana(d.l).compra; if (t.checked) c.marcados[d.k] = 1; else delete c.marcados[d.k]; guarda(); t.closest('.item').classList.toggle('ya', t.checked); const todos = app.querySelectorAll('.tic input'), n = [...todos].filter(x => x.checked).length, pr = $('.progreso', app); pr.setAttribute('aria-valuenow', n); $('#cuantos').textContent = `${n} de ${todos.length} cogidos`; pr.firstElementChild.style.transform = `scaleX(${n / todos.length})`; }
+  if (d.c === 'marca' || d.c === 'marcax') { if (d.c === 'marcax') e.extra[d.i].ya = t.checked ? 1 : 0; else { const c = semana(d.l).compra; if (t.checked) c.marcados[d.k] = 1; else delete c.marcados[d.k]; } guarda(); t.closest('.item').classList.toggle('ya', t.checked); const todos = app.querySelectorAll('.tic input'), n = [...todos].filter(x => x.checked).length, pr = $('.progreso', app); pr?.setAttribute('aria-valuenow', n); if (pr) $('#cuantos').textContent = `${n} de ${todos.length} cogidos`; if (pr) pr.firstElementChild.style.transform = `scaleX(${n / todos.length})`; }
   if (d.c === 'estilo') {
     const s = semDe(), dia = +d.dia, m = d.m, h = s.dias[dia][m], est = t.value;
     cambia(() => { h.est = est; if (est && !POR_ID[h.r].estilo.includes(est)) { const xs = M.alternativas(e, cat, s, dia, m, est), x = xs.find(a => !a.faltan.length) || xs[0]; if (x) { pone(s, dia, m, x.r.id, est); return x; } return null; } return 0; },

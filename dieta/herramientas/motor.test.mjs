@@ -120,6 +120,12 @@ test('los enlaces rechazan datos manipulados', () => {
   assert.match(u, /^[0-9A-Za-z-]+$/); assert.equal(o.f, L); assert.deepEqual(o.no, ['pollo']); assert.deepEqual(o.items.map(x => [x.k, x.id, x.n]), todo);
   assert.ok(M.enlace(L, todo.slice(0, 35).map(x => [x[0], x[1], 2])).length < 200); assert.equal(M.leerEnlace(cat, M.codifica({ v: 1, f: L, i: [['pollo', id, 2]] })).items[0].n, 2);
   assert.equal(M.leerEnlace(cat, ''), null); assert.deepEqual(M.leerEnlace(cat, '1zzzz<b>A-<b>').items, []); assert.deepEqual(M.leerEnlace(cat, '1zzzz<b>A-<b>').no, []);
+  const ex = M.leerExtra(cat, [{ t: '  Papel   higiénico XL (2x1) ñ-🧻', n: 3 }, { id, n: 2 }, { t: '' }, { t: '<b>', n: 99, ya: 1 }, { id: 'nada' }]);
+  assert.deepEqual(ex.map(x => [x.t, x.id, x.n]), [['Papel higiénico XL (2x1) ñ-🧻', '', 3], [cat.productos[id].n, id, 2], ['<b>', '', 20]]);
+  const w = M.enlace(L, [['pollo', id, 2]], ['pavo'], ex), z = M.leerEnlace(cat, w); assert.match(w, /^[0-9A-Za-z-]+$/);
+  assert.deepEqual(z.extra.map(x => [x.t, x.id, x.n]), ex.map(x => [x.t, x.id, x.n])); assert.deepEqual(z.no, ['pavo']); assert.equal(z.items.length, 1);
+  const q = M.vacio(); M.anadirExtra(q, cat, { t: 'Agua' }); M.anadirExtra(q, cat, { t: 'agua ' }); M.anadirExtra(q, cat, { id }); assert.deepEqual(q.extra.map(x => x.n), [2, 1]);
+  M.comprarExtra(q, cat, [q.extra[1]], L); assert.equal(q.stock[0].k, 'pollo'); assert.equal(q.stock[0].g, cat.productos[id].g); assert.equal(q.extra.length, 1);
   assert.equal(M.descodifica('%%%'), null); assert.equal(M.leerItems(cat, { v: 1, f: '<b>', i: [] }), null);
   assert.equal(M.leerItems(cat, { v: 1, f: L, i: [['__proto__', id, 1], ['pollo', 'x', 1], ['pollo', id, 1e9]] }).items.length, 0);
 });
