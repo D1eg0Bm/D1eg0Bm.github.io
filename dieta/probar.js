@@ -20,7 +20,8 @@ export const marcados = (e, soloNuevos) => RECETAS.filter(r => sirve(e, r) && (!
 export function textoMarcas(e) {
   const con = v => ORDEN.filter(r => sirve(e, r) && M.marcaDe(e, r.id) === v).map(r => r.nombre), al = v => Object.keys(e.gustos).filter(k => e.gustos[k] === v).map(k => ALIMENTOS[k].nombre);
   const l = (t, xs) => xs.length ? `${t} (${xs.length}):\n${xs.map(x => `- ${x}`).join('\n')}` : '';
-  return ['Mis marcas de MyDiet', l('Me gusta', con(1)), l('No me gusta', con(-1)), `Sin marcar: ${con(0).length}`, l('Alimentos que me encantan', al(3)), l('Alimentos que no quiero', al(0))].filter(Boolean).join('\n\n');
+  // «Me gusta» y «No me gusta» incluyen «Me encanta» y «No lo como»: así lo leen las herramientas que usan este texto
+  return ['Mis marcas de MyDiet', l('Me gusta', [...con(2), ...con(1)]), l('No me gusta', [...con(-1), ...con(-2)]), `Sin marcar: ${con(0).length}`, l('Platos que me encantan', con(2)), l('Platos que no como', con(-2)), l('Alimentos que me encantan', al(4)), l('Alimentos que me gustan poco', al(1)), l('Alimentos que no como', al(0))].filter(Boolean).join('\n\n');
 }
 
 export function creaProbar({ app, estado, guarda, fi, volver }) {
@@ -104,7 +105,9 @@ export function creaProbar({ app, estado, guarda, fi, volver }) {
     try { await navigator.clipboard.writeText(t); aviso('Copiado. Pégalo en el chat con Claude'); }
     catch { prompt('Copia este texto:', t); }
   }
-  const fila = r => { const v = M.marcaDe(estado(), r.id); return `<li class="marcaf"><span class="fila">${fotoPlato(r.id, r.ing.map(i => i.k), fi)}<span><b>${esc(r.nombre)}</b><small>${cuando(r)}, ${r.min} min</small></span></span><span class="dos" role="group" aria-label="${esc(r.nombre)}">${[[-1, 'cerrar', 'No me gusta'], [1, 'corazon', 'Me gusta']].map(([n, i, t]) => `<button type="button" class="redondo ${n > 0 ? 'si' : 'no'}" data-p="fila" data-id="${r.id}" data-v="${n}" aria-pressed="${v === n}" aria-label="${t}">${ico(i)}</button>`).join('')}</span></li>`; };
+  // En la lista, cada botón tiene dos niveles: un toque «Me gusta», otro «Me encanta»; un toque «No me gusta», otro «No lo como»
+  const dice = { 2: 'Te encanta', 1: 'Te gusta', [-1]: 'No te gusta', [-2]: 'No lo comes' };
+  const fila = r => { const v = M.marcaDe(estado(), r.id); return `<li class="marcaf"><span class="fila">${fotoPlato(r.id, r.ing.map(i => i.k), fi)}<span><b>${esc(r.nombre)}</b><small>${cuando(r)}, ${r.min} min</small><small class="dicho">${dice[v] || ''}</small></span></span><span class="dos" role="group" aria-label="${esc(r.nombre)}">${[[-1, 'cerrar', 'No me gusta', 'No lo como'], [1, 'corazon', 'Me gusta', 'Me encanta']].map(([n, i, t, t2]) => { const on = Math.sign(v) === n, mas = on && Math.abs(v) === 2; return `<button type="button" class="redondo ${n > 0 ? 'si' : 'no'} ${mas ? 'mas' : ''}" data-p="fila" data-id="${r.id}" data-v="${n}" aria-pressed="${on}" aria-label="${on && !mas ? `${t}. Otro toque: ${t2.toLowerCase()}` : mas ? t2 : t}">${ico(i)}</button>`; }).join('')}</span></li>`; };
 
   function vista() {
     const uno = modo === 'uno';
@@ -122,7 +125,7 @@ export function creaProbar({ app, estado, guarda, fi, volver }) {
     if (d.p === 'copiar') copia();
     if (d.p === 'modo') { modo = modo === 'uno' ? 'lista' : 'uno'; hechos = []; rellena(); pinta(); scrollTo(0, 0); $('[data-p=modo]').focus({ preventScroll: true }); }
     if (d.p === 'filtro') { const x = $('.corre').scrollLeft; filtro = d.k; hechos = []; rellena(); pinta(); $('.corre').scrollLeft = x; const n = $(`[data-p=filtro][data-k="${filtro}"]`); n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
-    if (d.p === 'fila') { const e = estado(), v = +d.v, ya = M.marcaDe(e, d.id) === v; M.marcar(e, d.id, ya ? 0 : v); guarda(); b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', !ya && x === b)); cuenta(); }
+    if (d.p === 'fila') { const e = estado(), v = +d.v, ya = M.marcaDe(e, d.id), nuevo = Math.sign(ya) !== v ? v : Math.abs(ya) === 1 ? 2 * v : 0; M.marcar(e, d.id, nuevo); guarda(); const li = b.closest("li"); li.outerHTML = fila(POR_ID[d.id]); $(`[data-p=fila][data-id="${d.id}"][data-v="${v}"]`)?.focus({ preventScroll: true }); cuenta(); }
   });
   return { pinta, abre() { hechos = []; modo = 'uno'; filtro = ''; rellena(); } };
 }

@@ -1,0 +1,33 @@
+rules_version = '2';
+// MyDiet en familia: solo los móviles que han entrado con el código pueden leer y cambiar los datos de su familia.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function familia(fid) { return get(/databases/$(database)/documents/familias/$(fid)); }
+    function dentro(fid) { return request.auth != null && request.auth.uid in familia(fid).data.miembros; }
+
+    // Con el código se sabe qué familia es. No se pueden listar los códigos.
+    match /invitaciones/{codigo} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['fid'])
+        && request.auth.uid in familia(request.resource.data.fid).data.miembros;
+    }
+
+    match /familias/{fid} {
+      allow read: if request.auth != null && request.auth.uid in resource.data.miembros;
+      allow create: if request.auth != null && request.resource.data.miembros == [request.auth.uid];
+      // Los de dentro cambian lo que quieran. Los de fuera solo pueden entrar ellos mismos, con un código de esta familia.
+      allow update: if request.auth != null && (
+        request.auth.uid in resource.data.miembros
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['miembros', 'entra'])
+            && request.resource.data.miembros.toSet() == resource.data.miembros.toSet().union([request.auth.uid].toSet())
+            && request.resource.data.entra is string
+            && exists(/databases/$(database)/documents/invitaciones/$(request.resource.data.entra))
+            && get(/databases/$(database)/documents/invitaciones/$(request.resource.data.entra)).data.fid == fid));
+
+      match /{coleccion}/{doc} {
+        allow read, write: if coleccion in ['personas', 'semanas', 'casa'] && dentro(fid);
+      }
+    }
+  }
+}

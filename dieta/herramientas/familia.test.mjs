@@ -1,0 +1,117 @@
+// node --test dieta/herramientas/familia.test.mjs · una casa con varias personas
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as M from '../motor.js';
+import { POR_ID } from '../datos/recetas.js';
+const cat = JSON.parse(readFileSync(new URL('../datos/catalogo.json', import.meta.url)));
+const L = '2026-12-28';
+const sem0 = [0, 0, 0, 0, 0, 0, 0];
+const gente = () => [
+  { id: 'dieg', nombre: 'Diego', perfil: { sexo: 'h', edad: 24, altura: 178, peso: 75, objetivo: 'ganar', actividad: 'media', entrenos: [1, 0, 1, 0, 1, 0, 0] } },
+  { id: 'herm', nombre: 'Hermana', perfil: { sexo: 'm', edad: 21, altura: 165, peso: 58, objetivo: 'mantener', actividad: 'media', entrenos: sem0 } },
+  { id: 'padr', nombre: 'Padre', perfil: { sexo: 'h', edad: 52, altura: 175, peso: 84, objetivo: 'perder', actividad: 'poca', entrenos: sem0 } },
+  { id: 'madr', nombre: 'Madre', perfil: { sexo: 'm', edad: 53, simple: 'n', entrenos: sem0 } }
+].map(p => ({ gustos: {}, notas: {}, fuera: {}, ...p }));
+const casa = (f = x => x) => { const e = M.vacio(); e.personas = f(gente()); return e; };
+const con = (r, k) => POR_ID[r].ing.some(i => i.k === k && i.g >= 30);
+
+test('mismo plato para todos y una ración para cada uno', () => {
+  const e = casa(), s = M.planificar(e, cat, L);
+  for (const d of s.dias) for (const m of ['C', 'N']) {
+    const h = d[m]; assert.ok(h.r); assert.deepEqual(Object.keys(h.por).sort(), ['dieg', 'herm', 'madr', 'padr']);
+    const suma = {}; for (const x of Object.values(h.por)) for (const k in x) suma[k] = (suma[k] || 0) + x[k];
+    assert.deepEqual(suma, h.base);
+    const rep = M.reparto(e, h, m); assert.ok(Math.abs(rep.reduce((t, x) => t + x.parte, 0) - 1) < 1e-9);
+  }
+  // Cada uno recibe lo suyo en el día
+  for (const p of e.personas) {
+    const o = M.objetivos(p.perfil); let K = 0, P = 0;
+    for (const d of s.dias) for (const m of M.MOMENTOS) { const h = M.compartido(m) ? d[m] : d[m][p.id], n = M.nutre(h.por[p.id]); K += n[0] / 7; P += n[1] / 7; }
+    console.log('   ', p.nombre, Math.round(o.kcal), 'kcal objetivo,', (K / o.kcal).toFixed(2), 'de energía,', (P / o.prot).toFixed(2), 'de proteína');
+    assert.ok(Math.abs(K / o.kcal - 1) < .13 && P / o.prot > .85, p.nombre);
+  }
+  // Desayuno y merienda: cada uno los suyos
+  for (const d of s.dias) assert.deepEqual(Object.keys(d.D).sort(), ['dieg', 'herm', 'madr', 'padr']);
+});
+test('nada que alguien «no come» cuando está en casa; si falta, se aprovecha', () => {
+  let enCasa = 0, fuera = 0, fueraSin = 0;
+  const no = {}; for (let i = 0; i < 5; i++) no[i + 'C'] = { dieg: 1 }; // Diego come fuera a mediodía de lunes a viernes
+  for (const vuelta of [0, 1, 2, 3]) {
+    const e = casa(ps => { ps[0].gustos = { garbanzo: 0, lenteja: 0 }; for (const p of ps.slice(1)) p.gustos = { garbanzo: 4, lenteja: 4 }; return ps; });
+    const s = M.planificar(e, cat, L, { no, vuelta });
+    s.dias.forEach((d, i) => ['C', 'N'].forEach(m => { const h = d[m], leg = con(h.r, 'garbanzo') || con(h.r, 'lenteja'); if (h.no.dieg) fuera += leg; else { enCasa += leg; assert.ok(!POR_ID[h.r].ing.some(x => ['garbanzo', 'lenteja'].includes(x.k)), h.r); } }));
+    const e2 = casa(ps => { for (const p of ps.slice(1)) p.gustos = { garbanzo: 4, lenteja: 4 }; return ps; }), s2 = M.planificar(e2, cat, L, { no, vuelta });
+    s2.dias.forEach(d => { if (d.C.no.dieg) fueraSin += con(d.C.r, 'garbanzo') || con(d.C.r, 'lenteja'); });
+  }
+  console.log('   con garbanzo o lenteja en 4 semanas: cuando Diego come fuera', fuera, 'de 20; cuando está', enCasa);
+  assert.equal(enCasa, 0); assert.ok(fuera >= 6, String(fuera));
+});
+test('lo que a uno «no le gusta» sale solo cuando come fuera; si le gusta, cuando sea', () => {
+  const cuenta = (gYo, fuera) => {
+    const no = {}; for (let i = 0; i < 5; i++) no[i + 'C'] = { [fuera]: 1 }; // uno come fuera a mediodía de lunes a viernes
+    let falta = 0, juntos = 0;
+    for (const vuelta of [0, 1, 2, 3, 4, 5]) {
+      const e = casa(ps => { ps = ps.slice(0, 2); ps[0].gustos = { garbanzo: gYo }; ps[1].gustos = { garbanzo: 4 }; return ps; }), s = M.planificar(e, cat, L, { no, vuelta });
+      s.dias.forEach(d => ['C', 'N'].forEach(m => { const h = d[m], g = POR_ID[h.r].ing.some(i => i.k === 'garbanzo'); if (Object.keys(h.no).length) falta += g; else juntos += g; }));
+    }
+    return [falta, juntos];
+  };
+  const a = cuenta(1, 'herm'), b = cuenta(1, 'dieg'), c = cuenta(3, 'herm');
+  console.log('    con garbanzos en 6 semanas (cuando falta uno, comiendo juntos): a él «poco» y ella fuera', a, '· él fuera', b, '· a él también le gustan', c);
+  assert.deepEqual(a, [0, 0]); assert.ok(b[0] >= 6 && b[1] === 0); assert.ok(c[0] > 0 && c[1] > 0);
+});
+test('«no me gusta» sale como mucho una vez a la semana', () => {
+  for (const vuelta of [0, 1, 2]) {
+    const e = casa(ps => { ps[1].gustos = { pollo: 1 }; for (const p of [ps[0], ps[2], ps[3]]) p.gustos = { pollo: 4 }; return ps; }), s = M.planificar(e, cat, L, { vuelta });
+    const n = s.dias.flatMap(d => [d.C.r, d.N.r]).filter(r => POR_ID[r].ing.some(i => i.k === 'pollo' && i.r)).length;
+    assert.ok(n <= 1, String(n));
+  }
+});
+test('si uno no come en casa, cambian las raciones y el plato sigue', () => {
+  const e = casa(), s = M.planificar(e, cat, L), h = s.dias[2].C, r = h.r, antes = M.nutre(h.base)[0];
+  const x = M.comerFuera(e, cat, s, 2, 'C', L, 'padr');
+  assert.ok(x.parcial); assert.equal(h.r, r); assert.equal(h.no.padr, 1); assert.ok(!h.por.padr); assert.ok(M.nutre(h.base)[0] < antes * .85);
+  M.volverACasa(e, cat, s, 2, 'C', 'padr'); assert.ok(h.por.padr); assert.ok(Math.abs(M.nutre(h.base)[0] - antes) < antes * .02);
+  // Si se van todos, nadie come en casa
+  for (const p of e.personas) M.comerFuera(e, cat, s, 3, 'N', L, p.id);
+  assert.ok(s.dias[3].N.fuera);
+  // Desayuno de uno solo
+  M.comerFuera(e, cat, s, 4, 'D', L, 'herm'); assert.ok(s.dias[4].D.herm.fuera); assert.ok(!s.dias[4].D.dieg.fuera);
+  M.volverACasa(e, cat, s, 3, 'N', 'madr'); assert.ok(!s.dias[3].N.fuera); assert.deepEqual(Object.keys(s.dias[3].N.por), ['madr']);
+});
+test('comprar y cocinar para toda la casa cuadra', () => {
+  const e = casa(), s = M.planificar(e, cat, L); e.semanas[L] = s;
+  M.comprado(e, cat, s, M.lista(e, cat, s).filter(x => x.id), L); assert.equal(M.lista(e, cat, s).length, 0);
+  for (const x of M.todos(s)) { assert.deepEqual(M.faltanPara(e, s, x.h.ing, x.h), [], `${x.dia}${x.m}${x.p}`); M.cocinado(e, s, x.dia, x.m, x.p); }
+});
+test('los datos de una sola persona pasan a la familia sin perder el menú', () => {
+  const viejo = { v: 1, perfil: gente()[0].perfil, gustos: { pollo: 3, atun: 0 }, notas: { 'pollo-arroz': 2 }, stock: [], extra: [], ultima: null, semanas: {} };
+  const e1 = casa(ps => [{ ...ps[0], id: 'x', gustos: { pollo: 4, atun: 0 }, notas: { 'pollo-arroz': 2 } }]), s1 = M.planificar(e1, cat, L);
+  // Una semana guardada con el formato antiguo
+  viejo.semanas[L] = { ...s1, dias: s1.dias.map(d => ({ D: { ...d.D.x }, C: { ...d.C }, M: { ...d.M.x }, N: { ...d.N } })) };
+  for (const d of viejo.semanas[L].dias) for (const m of 'DCMN') { delete d[m].por; delete d[m].no; }
+  const e = M.deUno(viejo), p = e.personas[0], s = e.semanas[L];
+  assert.equal(p.gustos.pollo, 4); assert.equal(p.gustos.atun, 0); assert.equal(p.notas['pollo-arroz'], 2);
+  assert.equal(s.dias[0].D[p.id].r, s1.dias[0].D.x.r); assert.deepEqual(s.dias[0].C.por[p.id], s1.dias[0].C.base);
+  assert.equal(M.lista(e, cat, s).length, M.lista(e1, cat, s1).length);
+});
+test('perfil sencillo sin peso', () => {
+  const m = M.objetivos({ sexo: 'm', edad: 53, simple: 'n', entrenos: sem0 }), g = M.objetivos({ sexo: 'm', edad: 53, simple: 'g', entrenos: sem0 });
+  console.log('    mujer de 53, ración normal:', Math.round(m.kcal), 'kcal,', Math.round(m.prot), 'g de proteína');
+  assert.ok(m.kcal > 1600 && m.kcal < 2200 && g.kcal > m.kcal);
+});
+test('alguien entra o sale de casa a mitad de semana', () => {
+  const e = casa(ps => ps.slice(0, 3)), s = M.planificar(e, cat, L); e.semanas[L] = s;
+  const veto = POR_ID[s.dias[4].N.r].ing.find(i => i.r === 'p').k; // algo que hay en la cena del viernes
+  const madre = { ...gente()[3], fuera: { '3C': 1 }, gustos: { [veto]: 0 } }; e.personas.push(madre); M.sumarPersona(e, cat, s, madre, 2);
+  for (const d of s.dias.slice(2)) for (const m of ['C', 'N']) if (!d[m].no.madr && d[m].r) assert.ok(!POR_ID[d[m].r].ing.some(i => i.k === veto), `${d[m].r} lleva ${veto}`);
+  assert.ok(s.dias[2].D.madr.r && !s.dias[1].D.madr.r); assert.ok(s.dias[2].C.por.madr && !s.dias[1].C.por.madr && s.dias[3].C.no.madr);
+  for (const x of M.activos(s)) { const t = {}; for (const v of Object.values(x.h.por)) for (const k in v) t[k] = (t[k] || 0) + v[k]; if (x.m === 'C' || x.m === 'N') assert.deepEqual(t, x.h.base); }
+  e.personas = e.personas.filter(p => p.id !== 'herm'); M.quitarPersona(e, cat, s, 'herm', 4);
+  assert.ok(!s.dias[5].D.herm && !s.dias[5].N.por.herm && s.dias[2].N.por.herm);
+});
+test('planificar para cuatro es rápido', () => {
+  const t0 = performance.now(); M.planificar(casa(), cat, L); const t = performance.now() - t0;
+  console.log('    planificar para 4:', Math.round(t), 'ms'); assert.ok(t < 4000);
+});

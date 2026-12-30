@@ -1,0 +1,242 @@
+// Familia en tiempo real: cada uno desde su móvil, y lo que cambia uno lo ven todos al momento.
+// Usa Firebase (Firestore y acceso anónimo, sin cuentas ni contraseñas). Se entra con un código de familia.
+// Sin configuración (nube-config.js en null), no hace nada y la app funciona sola en cada móvil.
+//
+// En Firestore:
+//   familias/{fid}                  miembros (uid de cada móvil), quien (uid → persona), codigo
+//   familias/{fid}/personas/{id}    perfil, gustos, notas y horario de cada uno
+//   familias/{fid}/semanas/{lunes}  la semana, con los días en d0…d6 para poder cambiar un solo plato
+//   familias/{fid}/casa/{despensa|compras|ajustes}
+//   invitaciones/{codigo}           fid: con el código se entra en la familia
+import CONFIG from './nube-config.js';
+
+const LOCAL = 'mydiet.familia', BASE = 'mydiet.base';
+const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const BORRA = Symbol('borra');
+const lee = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const guardaLocal = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const esObj = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+// Firestore no guarda el orden de los campos: se compara con las claves ordenadas
+export const canon = x => JSON.stringify(x, (k, v) => esObj(v) ? Object.fromEntries(Object.keys(v).sort().map(c => [c, v[c]])) : v);
+const igual = (a, b) => a === b || canon(a) === canon(b);
+const espera = ms => new Promise(ok => setTimeout(ok, ms));
+
+// El estado de la app repartido en documentos, y al revés
+export function docsDe(e) {
+  const d = {};
+  for (const p of e.personas) d['personas/' + p.id] = p;
+  for (const [l, s] of Object.entries(e.semanas)) { const { dias, ...resto } = s; d['semanas/' + l] = { ...resto, ...Object.fromEntries(dias.map((x, i) => ['d' + i, x])) }; }
+  d['casa/despensa'] = { stock: e.stock };
+  d['casa/compras'] = { extra: e.extra };
+  d['casa/ajustes'] = { ultima: e.ultima, orden: e.personas.map(p => p.id) };
+  return JSON.parse(JSON.stringify(d));
+}
+export function estadoDe(r) {
+  const orden = r['casa/ajustes']?.orden || [], pos = id => { const i = orden.indexOf(id); return i < 0 ? 999 : i; };
+  const personas = Object.entries(r).filter(([k]) => k.startsWith('personas/')).map(([, v]) => v).sort((a, b) => pos(a.id) - pos(b.id));
+  const semanas = {};
+  for (const [k, v] of Object.entries(r)) if (k.startsWith('semanas/')) { const { d0, d1, d2, d3, d4, d5, d6, ...resto } = v; semanas[k.slice(8)] = { ...resto, dias: [d0, d1, d2, d3, d4, d5, d6] }; }
+  return { v: 2, personas, semanas, stock: r['casa/despensa']?.stock || [], extra: r['casa/compras']?.extra || [], ultima: r['casa/ajustes']?.ultima ?? null };
+}
+// Lo que cambia de un documento a otro, campo a campo: así dos personas pueden tocar platos distintos a la vez
+export function cambios(a, b, pre = [], out = []) {
+  for (const k of Object.keys(b)) {
+    const x = a?.[k], y = b[k];
+    if (igual(x, y)) continue;
+    if (esObj(x) && esObj(y)) cambios(x, y, [...pre, k], out); else out.push([[...pre, k], y]);
+  }
+  for (const k of Object.keys(a || {})) if (!(k in b)) out.push([[...pre, k], BORRA]);
+  return out;
+}
+const nuevoCodigo = () => { const a = new Uint8Array(6); crypto.getRandomValues(a); return [...a].map(x => ABC[x & 31]).join(''); };
+
+// api: lo que la app presta a la nube (estado, pintar, paneles, quién soy…)
+export function creaNube(api) {
+  if (!CONFIG) return null;
+  const { emulador, ...opciones } = CONFIG;
+  let fb = null, db = null, uid = null, conectando = null;
+  let fam = lee(LOCAL), base = lee(BASE) || {}, fiable = !!lee(BASE), remoto = {}, meta = null, quitar = [], porSubir = false;
+  let listo = false, pendiente = false, esperando = null, previo = null, t = 0;
+  const vistos = new Set(), servidos = new Set();
+
+  function conecta() {
+    return conectando ||= (async () => {
+      fb = await import('./vendor/firebase.js');
+      const app = fb.initializeApp(opciones);
+      const auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence] });
+      if (emulador) fb.connectAuthEmulator(auth, emulador.auth, { disableWarnings: true });
+      db = fb.initializeFirestore(app, { localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }) });
+      if (emulador) { const [h, p] = emulador.firestore.split(':'); fb.connectFirestoreEmulator(db, h, +p); }
+      await auth.authStateReady();
+      uid = auth.currentUser?.uid || (await fb.signInAnonymously(auth)).user.uid;
+    })().catch(err => { conectando = null; throw err; });
+  }
+  const famRef = () => fb.doc(db, 'familias', fam.fid);
+  const ref = p => fb.doc(db, 'familias', fam.fid, ...p.split('/'));
+
+  // Envía solo lo que ha cambiado desde lo último que se sabe de la familia
+  function sube(e) {
+    if (!fam) return;
+    if (!db) { porSubir = true; return; }
+    if (!fiable) return; // aún no se sabe qué hay en la familia: manda lo que llegue de allí
+    const nuevo = docsDe(e), b = fb.writeBatch(db); let n = 0;
+    for (const [p, d] of Object.entries(nuevo)) {
+      if (!base[p]) { b.set(ref(p), d); n++; continue; }
+      const c = cambios(base[p], d); if (!c.length) continue;
+      const [[k0, v0], ...resto] = c.map(([k, v]) => [new fb.FieldPath(...k), v === BORRA ? fb.deleteField() : v]);
+      b.update(ref(p), k0, v0, ...resto.flat()); n++;
+    }
+    for (const p in base) if (!nuevo[p]) { b.delete(ref(p)); n++; }
+    base = nuevo; guardaLocal(BASE, base);
+    if (n) b.commit().catch(falla);
+  }
+  function falla(err) {
+    console.error(err);
+    if (err?.code === 'permission-denied' && fam) return fuera();
+    api.aviso('No se ha podido guardar en la familia. Vuelve a intentarlo.');
+  }
+  // Ya no se puede leer la familia (han sacado a este móvil): se sigue con lo que hay aquí
+  function fuera() {
+    quitar.forEach(f => f()); quitar = []; fam = null; guardaLocal(LOCAL, null); guardaLocal(BASE, null); base = {};
+    api.aviso('Este móvil ya no está en la familia. Sigues con lo que había aquí.', '', null, 9000); api.pinta();
+  }
+
+  function escucha() {
+    quitar.forEach(f => f()); quitar = []; listo = false; vistos.clear(); servidos.clear(); remoto = {};
+    const fr = famRef();
+    const marca = (k, s) => { vistos.add(k); if (!s.metadata.fromCache) servidos.add(k); if (vistos.size === 4) { listo = true; programa(); } };
+    quitar.push(fb.onSnapshot(fr, s => { meta = s.data() || null; marca('familia', s); }, falla));
+    for (const c of ['personas', 'semanas', 'casa']) quitar.push(fb.onSnapshot(fb.collection(fr, c), s => {
+      for (const ch of s.docChanges()) { const p = c + '/' + ch.doc.id; if (ch.type === 'removed') delete remoto[p]; else remoto[p] = ch.doc.data(); }
+      marca(c, s);
+    }, falla));
+  }
+  const programa = () => { clearTimeout(t); t = setTimeout(aplica, 40); };
+  // Lo que llega de la familia entra en la app; si hay un panel abierto, espera a que se cierre
+  function aplica() {
+    if (!listo) return;
+    if (esperando) { if (servidos.size === 4) { const f = esperando; esperando = null; f(); } return; }
+    if (api.ocupado()) { pendiente = true; return; }
+    pendiente = false;
+    const r = estadoDe(remoto); if (!r.personas.length) return;
+    if (api.pon(r)) { base = docsDe(api.estado()); fiable = true; guardaLocal(BASE, base); }
+  }
+
+  async function inicia() {
+    if (!fam) return;
+    try { await conecta(); } catch { return; } // sin conexión: se sigue con lo de este móvil
+    if (porSubir) { porSubir = false; sube(api.estado()); }
+    escucha();
+  }
+  async function crear() {
+    await conecta();
+    const fr = fb.doc(fb.collection(db, 'familias'));
+    await fb.setDoc(fr, { miembros: [uid], quien: { [uid]: api.yo().id }, creada: fb.serverTimestamp() });
+    let codigo = '';
+    for (let i = 0; !codigo; i++) { const c = nuevoCodigo(); try { await fb.setDoc(fb.doc(db, 'invitaciones', c), { fid: fr.id }); codigo = c; } catch (err) { if (i >= 4) throw err; } }
+    await fb.updateDoc(fr, { codigo });
+    fam = { fid: fr.id, codigo }; guardaLocal(LOCAL, fam); base = {}; fiable = true;
+    sube(api.estado()); escucha();
+  }
+  async function unirse(codigo) {
+    await conecta();
+    const inv = await fb.getDoc(fb.doc(db, 'invitaciones', codigo));
+    if (!inv.exists()) return 'no';
+    const fid = inv.data().fid;
+    await fb.updateDoc(fb.doc(db, 'familias', fid), { miembros: fb.arrayUnion(uid), entra: codigo });
+    const e = api.estado(); previo = e.personas.length ? JSON.parse(JSON.stringify(api.yo())) : null;
+    fam = { fid, codigo }; guardaLocal(LOCAL, fam); base = {}; fiable = false;
+    await Promise.race([new Promise(ok => { esperando = ok; escucha(); }), espera(20000)]);
+    esperando = null;
+    const r = estadoDe(remoto);
+    if (!r.personas.length || !api.pon(r, true)) return 'vacia';
+    base = docsDe(api.estado()); fiable = true; guardaLocal(BASE, base);
+    return 'ok';
+  }
+  function soy(pid) { if (db && fam && uid) fb.updateDoc(famRef(), new fb.FieldPath('quien', uid), pid).catch(falla); }
+  async function salir() {
+    if (!fam) return;
+    try { if (db) await Promise.race([fb.updateDoc(famRef(), new fb.FieldPath('miembros'), fb.arrayRemove(uid), new fb.FieldPath('quien', uid), fb.deleteField()), espera(4000)]); } catch {}
+    quitar.forEach(f => f()); quitar = [];
+    try { if (db) { await fb.terminate(db); await fb.clearIndexedDbPersistence(db); } } catch {}
+    fam = null; guardaLocal(LOCAL, null); guardaLocal(BASE, null); base = {};
+  }
+
+  // ——— Pantallas
+  const { abre, cierra, aviso, esc, ico } = api;
+  const fila = () => `<button type="button" class="fila suelta familia" data-n="panel"><span class="redondo">${ico('enviar')}</span><span><b>${fam ? 'Conectado con tu familia' : 'Usar MyDiet en familia'}</b><small>${fam ? navigator.onLine ? 'Lo que cambia uno lo ven todos al momento' : 'Sin conexión. Se enviará al volver' : 'Cada uno desde su móvil, y lo que cambia uno lo ven todos al momento'}</small></span>${ico('sigue')}</button>`;
+  const entrada = () => `<section class="entrada"><h2>¿En casa ya usáis MyDiet?</h2><p class="suave">Entra con el código que te pase alguien de tu familia.</p><button type="button" class="b sec" data-n="unirme">Tengo un código</button></section>`;
+  const comoEntrar = c => `Para entrar en nuestra familia de MyDiet: abre https://d1eg0bm.github.io/dieta/ en el móvil, añádela a la pantalla de inicio, ábrela desde ahí y toca «Tengo un código». El código es ${c}.`;
+  function panel() {
+    if (fam) return abre('Tu familia', `<p>Código para entrar</p><p class="codigo" aria-label="${fam.codigo.split('').join(' ')}">${esc(fam.codigo)}</p><p class="suave">Quien quiera entrar tiene que abrir MyDiet en su móvil, añadirla a la pantalla de inicio, abrirla desde ahí y tocar «Tengo un código».</p><div class="botones" style="margin-top:16px"><button type="button" class="b" data-n="invitar">Enviar el código</button></div><div class="botones" style="margin-top:8px"><button type="button" class="b tx peligro" data-n="salir">Sacar este móvil de la familia</button></div>`);
+    abre('Usar MyDiet en familia', `<p>Cada uno tiene su perfil, sus gustos y sus desayunos y meriendas. Comida, cena, lista de la compra y despensa son de todos. Lo que cambia uno lo ven los demás al momento, cada uno en su móvil.</p><p class="suave">Los datos de cada uno no salen en los móviles de los demás.</p>`, `<button type="button" class="b sec" data-n="unirme">Tengo un código</button><button type="button" class="b" data-n="crear">Dar un código</button>`);
+  }
+  function pUnirse() {
+    const hay = api.estado().personas.length > 0;
+    abre('Entrar con un código', `<form id="funirse" novalidate style="display:grid;gap:16px"><div class="campo"><label for="fcod">Código de tu familia</label><input id="fcod" name="c" class="cod" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" enterkeyhint="go"></div><p class="error" id="ferr" role="alert"></p>${hay ? '<p class="nota-b">Lo que hay en este móvil se cambia por lo de tu familia. Podrás llevarte tus datos y tus gustos.</p>' : ''}</form>`, '<button type="submit" form="funirse" class="b">Entrar</button>');
+  }
+  function pQuienEres() {
+    const ya = ligadas(), libres = api.estado().personas.filter(p => !ya.has(p.id));
+    abre('¿Quién eres?', `<p class="suave">Así cada uno ve su ración y sus desayunos.</p><ul class="filas" style="margin-top:12px">${libres.map(p => `<li><button type="button" class="fila" data-n="soy" data-q="${p.id}">${api.cara(p)}<span><b>${esc(p.nombre || 'Sin nombre')}</b></span>${ico('sigue')}</button></li>`).join('')}
+      ${previo ? `<li><button type="button" class="fila" data-n="traer"><span class="redondo">${ico('mas')}</span><span><b>Soy nuevo en la familia</b><small>Con mis datos y mis gustos de este móvil</small></span>${ico('sigue')}</button></li>` : ''}
+      <li><button type="button" class="fila" data-n="nuevo"><span class="redondo">${ico('mas')}</span><span><b>${previo ? 'Empezar de cero' : 'Soy nuevo en la familia'}</b><small>Pondrás tus datos y tus gustos</small></span>${ico('sigue')}</button></li></ul>`);
+    panelEleccion = true;
+  }
+  let panelEleccion = false;
+  const ligadas = () => new Set(Object.entries(meta?.quien || {}).filter(([u]) => u !== uid).map(([, p]) => p));
+  async function invitar() {
+    const texto = comoEntrar(fam.codigo);
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: 'MyDiet en familia', text: texto }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(texto); aviso('Copiado. Pégalo en un mensaje'); } catch { prompt('Copia este texto:', texto); }
+  }
+  const ocupa = async (b, txt, fn) => { const t0 = b.textContent; b.disabled = true; b.textContent = txt; try { return await fn(); } finally { b.disabled = false; b.textContent = t0; } };
+  const sinRed = () => aviso('No hay conexión. Prueba otra vez cuando tengas internet.');
+
+  const acciones = {
+    panel, unirme: pUnirse, invitar,
+    crear: async (d, b) => {
+      if (!api.yo().nombre) return abre('Tu nombre', `<form id="fnomfam" novalidate style="display:grid;gap:16px"><p class="suave">Así sabrá tu familia de quién es cada ración.</p><div class="campo"><label for="fnf">Tu nombre</label><input id="fnf" name="n" autocomplete="given-name" autocapitalize="words" maxlength="24"></div><p class="error" id="ferr" role="alert"></p></form>`, '<button type="submit" form="fnomfam" class="b">Seguir</button>');
+      try { await ocupa(b, 'Creando…', crear); panel(); api.pinta(); } catch (err) { console.error(err); sinRed(); }
+    },
+    salir: () => {
+      abre('Sacar este móvil', '<p>Este móvil deja de compartir con la familia y sigue con lo que tiene ahora. Los demás siguen igual.</p>', '<button type="button" class="b sec" data-n="panel">Cancelar</button><button type="button" class="b" data-n="salirsi" style="background:var(--mal);color:var(--fondo)">Sacarlo</button>');
+    },
+    salirsi: async (d, b) => { await ocupa(b, 'Saliendo…', salir); cierra(); api.pinta(); aviso('Este móvil ya no comparte con la familia'); },
+    soy: d => { api.ponYo(d.q); soy(d.q); panelEleccion = false; cierra(); api.listo(); aviso(`Hola, ${api.estado().personas.find(p => p.id === d.q)?.nombre || ''}`); },
+    traer: () => {
+      if (!previo.nombre) return abre('Tu nombre', `<form id="fnomtraer" novalidate style="display:grid;gap:16px"><p class="suave">Así sabrá tu familia de quién es cada ración.</p><div class="campo"><label for="fnf">Tu nombre</label><input id="fnf" name="n" autocomplete="given-name" autocapitalize="words" maxlength="24"></div><p class="error" id="ferr" role="alert"></p></form>`, '<button type="submit" form="fnomtraer" class="b">Entrar</button>');
+      const p = previo; previo = null; panelEleccion = false; cierra(); api.traer(p);
+    },
+    nuevo: () => { previo = null; panelEleccion = false; cierra(); api.alta(); }
+  };
+  document.addEventListener('click', ev => { const b = ev.target.closest('[data-n]'); if (b && acciones[b.dataset.n]) acciones[b.dataset.n](b.dataset, b); });
+  document.addEventListener('submit', async ev => {
+    const f = ev.target, err = m => { const p = f.querySelector('#ferr'); if (p) p.textContent = m; };
+    if (f.id === 'fnomfam') {
+      const n = String(new FormData(f).get('n') || '').replace(/\s+/g, ' ').trim().slice(0, 24); if (!n) return err('Escribe tu nombre.');
+      api.ponNombre(n); const b = document.querySelector('#panel [type=submit]');
+      try { await ocupa(b, 'Creando…', crear); panel(); api.pinta(); } catch (e) { console.error(e); sinRed(); }
+    }
+    if (f.id === 'fnomtraer') {
+      const n = String(new FormData(f).get('n') || '').replace(/\s+/g, ' ').trim().slice(0, 24); if (!n) return err('Escribe tu nombre.');
+      previo.nombre = n; acciones.traer();
+    }
+    if (f.id === 'funirse') {
+      const c = String(new FormData(f).get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!/^[A-Z2-9]{6}$/.test(c)) return err('El código tiene 6 letras y números, por ejemplo K7RM2Q.');
+      const b = document.querySelector('#panel [type=submit]'); let r;
+      try { r = await ocupa(b, 'Entrando…', () => unirse(c)); } catch (e) { console.error(e); return err(navigator.onLine ? 'No se ha podido entrar. Prueba otra vez.' : 'No hay conexión. Prueba otra vez cuando tengas internet.'); }
+      if (r === 'no') return err('Ese código no existe. Revisa que esté bien escrito.');
+      if (r === 'vacia') return err('Esa familia aún no tiene datos. Prueba otra vez en un momento.');
+      pQuienEres();
+    }
+  });
+  addEventListener('online', () => api.pinta()); addEventListener('offline', () => api.pinta());
+
+  return {
+    activa: () => !!fam, ligadas, fila, entrada, sube, soy, salir, inicia,
+    eligiendo: () => panelEleccion,
+    // «¿Quién eres?» no se puede saltar: sin elegir, este móvil no sabe de quién es cada ración
+    alCerrar() { if (panelEleccion) { panelEleccion = false; return pQuienEres(); } if (pendiente) programa(); }
+  };
+}
