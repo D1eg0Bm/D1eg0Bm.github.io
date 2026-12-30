@@ -2,7 +2,7 @@ import * as M from './motor.js';
 import { ALIMENTOS, PASILLOS } from './datos/alimentos.js';
 import { POR_ID, ESTILOS } from './datos/recetas.js';
 import { FOTOS } from './datos/fotos.js';
-import { marca, esc, eur, minus, formato, foto, fotoPlato, codigo, ico, aviso, recolocaAviso, compartir, cuantoExtra, fotoExtra } from './comun.js';
+import { marca, esc, eur, minus, kilos, formato, foto, fotoPlato, codigo, ico, aviso, recolocaAviso, compartir, cuantoExtra, fotoExtra, abreCatalogo } from './comun.js';
 import { creaProbar, sinMarcar, marcados } from './probar.js';
 
 const $ = (s, d = document) => d.querySelector(s), app = $('#app'), barra = $('#barra'), panel = $('#panel'), cocina = $('#cocina');
@@ -27,7 +27,7 @@ function limpia(o) {
   const ing = x => Object.fromEntries(Object.entries(x || {}).filter(([k, g]) => tiene(ALIMENTOS, k) && num(g, .1, 5000, 0)));
   for (const [l, s] of Object.entries(o.semanas || {})) {
     if (!F.test(l) || !Array.isArray(s?.dias) || s.dias.length !== 7) continue;
-    const c = s.compra || {}, prods = (k, x) => cat.porAlimento[k].includes(x);
+    const c = s.compra || {}, prods = (k, x) => typeof x === 'string' && tiene(cat.productos, x);
     n.semanas[l] = {
       lunes: l, inicio: num(s.inicio, 0, 6, 0), modo: ['barata', 'normal', 'disfrutar'].includes(s.modo) ? s.modo : 'normal', quierePrep: !!s.quierePrep, vuelta: num(s.vuelta, 0, 1e4, 0),
       dias: s.dias.map(d => Object.fromEntries(M.MOMENTOS.map(m => { const h = d?.[m] || {}; return [m, { r: tiene(POR_ID, h.r) ? h.r : null, est: tiene(ESTILOS, h.est) ? h.est : '', fuera: !!h.fuera, hecho: h.hecho ? 1 : 0, visto: h.visto ? 1 : 0, subs: Object.fromEntries(Object.entries(h.subs || {}).filter(([a, b]) => tiene(ALIMENTOS, a) && tiene(ALIMENTOS, b))), postre: tiene(ALIMENTOS, h.postre) ? h.postre : null, base: ing(h.base), ing: ing(h.ing) }]; }))),
@@ -131,21 +131,44 @@ function basicos(s) { return [...new Set(M.activos(s).flatMap(x => (POR_ID[x.h.r
 const prodExtra = x => ({ P: cat.productos[x.id], k: x.id && M.alimentoDe(cat, x.id) });
 const extras = () => e.extra.length ? `<section class="pasillo"><h2>Añadido por ti</h2><div class="filas">${e.extra.map((x, i) => { const { P, k } = prodExtra(x); return `<div class="item ${x.ya ? 'ya' : ''}"><label class="tic"><input type="checkbox" data-c="marcax" data-i="${i}" ${x.ya ? 'checked' : ''}><span>${ico('ok')}</span><span class="oculto">${esc(x.t)} cogido</span></label><button type="button" class="fila" data-a="extra" data-i="${i}">${fotoExtra(P, k)}<span><b>${esc(x.t)}</b><small>${cuantoExtra(x, P, k)}</small></span><span class="pre" style="flex:none">${P ? eur(P.p * x.n) : ''}</span></button></div>`; }).join('')}</div></section>` : '';
 const DECASA = ['Papel higiénico', 'Papel de cocina', 'Detergente', 'Lavavajillas', 'Bolsas de basura', 'Gel de ducha', 'Champú', 'Pasta de dientes', 'Agua', 'Café'];
-function pMas() {
-  abre('Añadir a la lista', `<form id="fmas"><div class="campo"><label for="mq">¿Qué más hace falta?</label><input id="mq" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Papel higiénico, yogures…"></div></form><div id="mres"></div>`, '<button type="submit" form="fmas" class="b">Añadir</button>', pMas);
-  const q = $('#mq', panel), res = $('#mres', panel), mas = x => { let y; cambia(() => { y = M.anadirExtra(e, cat, x); }, () => y ? `${y.t}${y.n > 1 ? `: ${y.n} en la lista` : ', en la lista'}` : 'La lista está llena'); q.value = ''; pon(); q.focus({ preventScroll: true }); };
+// Buscador de toda la comida de Mercadona. Sirve para añadir (con texto libre) y para cambiar un artículo por otro
+function pTienda({ titulo, campo, pista, libre, primero = [], fuera, elige, re }) {
+  abre(titulo, `<form id="fmas"><div class="campo"><label for="mq">${campo}</label><input id="mq" type="search" maxlength="60" autocomplete="off" enterkeyhint="${libre ? 'done' : 'search'}" placeholder="${pista}"></div></form><div id="mres"></div>`, libre ? '<button type="submit" form="fmas" class="b">Añadir</button>' : '', re);
+  const q = $('#mq', panel), res = $('#mres', panel); let grupo = null, sub = 0, tope = 30;
+  const filas = (ids, max = tope) => `<ul class="filas">${ids.slice(0, max).map(id => { const P = cat.productos[id], k = M.alimentoDe(cat, id); return `<li><button type="button" class="fila" data-id="${id}">${foto(P, k)}<span><b>${esc(P.n)}</b><small>${formato(k, P, 1)}${P.t && P.uds > 1 && k !== 'huevo' ? ` (${kilos(P.t, P.l)})` : ''}, ${eur(P.p)}</small></span>${ico(libre ? 'mas' : 'cambia')}</button></li>`; }).join('')}</ul>${ids.length > max ? `<button type="button" class="b sec" data-mas>Ver más</button>` : ''}`;
   const pon = () => {
-    const v = q.value.trim(), xs = M.buscarProductos(cat, v).slice(0, 12), casa = DECASA.filter(t => !e.extra.some(x => M.mismoExtra(x, { t, id: '' })));
-    res.innerHTML = v ? `${xs.length ? `<h3>Productos de Mercadona</h3><ul class="filas">${xs.map(({ id, k }) => { const P = cat.productos[id]; return `<li><button type="button" class="fila" data-id="${id}">${foto(P, k)}<span><b>${esc(P.n)}</b><small>${formato(k, P, 1)}, ${eur(P.p)}</small></span>${ico('mas')}</button></li>`; }).join('')}</ul>` : '<p class="suave">Se añadirá tal como lo escribas.</p>'}` : casa.length ? `<h3>Para casa</h3><div class="op">${casa.map(t => `<button type="button" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : '';
+    const v = q.value.trim(), casa = libre ? DECASA.filter(t => !e.extra.some(x => M.mismoExtra(x, { t, id: '' }))) : [];
+    if (v) { const xs = M.buscarProductos(cat, v).map(x => x.id).filter(id => id !== fuera); res.innerHTML = xs.length ? `<h3>${xs.length === 1 ? '1 producto' : `${xs.length} productos`} de Mercadona</h3>${filas(xs)}` : `<p class="suave">${libre ? 'No está entre la comida de Mercadona. Se añadirá tal como lo escribas.' : 'No hay ningún producto con ese nombre. Prueba con otra palabra.'}</p>`; return; }
+    if (grupo !== null) { const [n, subs] = cat.grupos[grupo], ids = cat.orden.filter(id => { const s = cat.secciones[cat.sitio[id]]; return s[0] === grupo && s[1] === sub && id !== fuera; }); res.innerHTML = `<button type="button" class="b tx" data-g="" style="justify-self:start">${ico('atras')}Todos los pasillos</button><h3>${esc(n)}</h3><div class="op">${subs.map((s, i) => `<button type="button" data-s="${i}" aria-pressed="${i === sub}">${esc(s)}</button>`).join('')}</div>${filas(ids)}`; return; }
+    res.innerHTML = `${casa.length ? `<h3>Para casa</h3><div class="op">${casa.map(t => `<button type="button" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}${primero.length ? `<h3>Parecidos</h3>${filas(primero)}` : ''}<h3>Por pasillos</h3><div class="op">${cat.grupos.map(([n], i) => `<button type="button" data-g="${i}">${esc(n)}</button>`).join('')}</div>`;
   };
-  q.oninput = pon; res.onclick = ev => { const b = ev.target.closest('button'); if (b) mas(b.dataset.id ? { id: b.dataset.id } : { t: b.dataset.t }); };
-  $('#fmas', panel).onsubmit = ev => { ev.preventDefault(); ev.stopPropagation(); if (q.value.trim()) mas({ t: q.value }); else { q.focus(); aviso('Escribe qué hace falta.'); } };
-  pon(); q.focus({ preventScroll: true });
+  const arriba = () => { $('.pcue', panel).scrollTop = 0; };
+  q.oninput = () => { tope = 30; pon(); };
+  res.onclick = ev => {
+    const b = ev.target.closest('button'), d = b?.dataset; if (!b) return;
+    if (d.id || d.t) { elige(d.id ? { id: d.id } : { t: d.t }); if (libre && panel.open) { const y = $('.pcue', panel).scrollTop; if (q.value) { q.value = ''; pon(); q.focus({ preventScroll: true }); arriba(); } else { pon(); $('.pcue', panel).focus({ preventScroll: true }); $('.pcue', panel).scrollTop = y; } } return; }
+    if ('mas' in d) { const n = tope; tope += 60; pon(); res.querySelectorAll('[data-id]')[n]?.focus({ preventScroll: true }); return; }
+    tope = 30; if ('g' in d) { grupo = d.g === '' ? null : +d.g; sub = 0; pon(); arriba(); } else { sub = +d.s; pon(); $(`[data-s="${sub}"]`, res).focus({ preventScroll: true }); }
+  };
+  $('#fmas', panel).onsubmit = ev => { ev.preventDefault(); ev.stopPropagation(); if (!libre) return q.blur(); if (q.value.trim()) { elige({ t: q.value }); q.value = ''; pon(); q.focus({ preventScroll: true }); } else { q.focus(); aviso('Escribe qué hace falta.'); } };
+  pon(); arriba(); if (libre) q.focus({ preventScroll: true });
+}
+const pMas = () => pTienda({ titulo: 'Añadir a la lista', campo: '¿Qué más hace falta?', pista: 'Papel higiénico, yogures…', libre: true, re: pMas, elige: x => { let y; cambia(() => { y = M.anadirExtra(e, cat, x); }, () => y ? `${y.t}${y.n > 1 ? `: ${y.n} en la lista` : ', en la lista'}` : 'La lista está llena'); } });
+// Cambiar un artículo de la lista por otro: del menú (k, l) o añadido a mano (i)
+function pCambiar({ k, l, i }) {
+  const x = k ? M.lista(e, cat, semana(l)).find(y => y.k === k) : e.extra[i]; if (!x) return cierra();
+  const de = k ? cat.productos[x.id]?.n || ALIMENTOS[k].nombre : x.t, base = k ? cat.porAlimento[k] : x.id ? [x.id] : [];
+  const primero = [...new Set([...(k ? base : []), ...M.parecidos(cat, base)])].filter(id => id !== x.id), otros = k || x.id ? primero : M.buscarProductos(cat, x.t).map(y => y.id);
+  $('#aviso span')?.click();
+  pTienda({ titulo: 'Cambiar por otro', campo: `En lugar de ${esc(de)}`, pista: 'Busca en todo Mercadona', primero: otros, fuera: x.id, re: () => cierra(), elige: ({ id }) => {
+    const n = cat.productos[id].n; cierra();
+    cambia(() => k ? M.intercambiar(e, cat, semana(l), k, id) : (M.cambiarExtra(e, cat, i, id), 'producto'), r => r === 'platos' ? `${n} en su lugar, también en tus platos` : r === 'aparte' ? `${n} en su lugar. Los platos con ${minus(ALIMENTOS[k].nombre)} no cambian` : r ? `${n} en su lugar` : 'La lista está llena');
+  } });
 }
 function pExtra(i) {
   const x = e.extra[i]; if (!x) return cierra(); const { P, k } = prodExtra(x);
   $('#aviso span')?.click(); // el aviso taparía los botones de cantidad
-  abre(x.t, `${P ? foto(P, k, 'grande') : ''}<div class="cuantos"><button type="button" class="redondo" data-x="menos" aria-label="Uno menos" ${x.n < 2 ? 'disabled' : ''}>${ico('menos')}</button><p aria-live="polite"><b>${cuantoExtra(x, P, k)}</b></p><button type="button" class="redondo" data-x="mas" aria-label="Uno más" ${x.n > 19 ? 'disabled' : ''}>${ico('mas')}</button></div>${P ? codigo(P) : ''}`, '<button type="button" class="b sec" data-x="quita">Quitar</button><button type="button" class="b" data-x="coge">Lo tengo</button>', () => pExtra(i));
+  abre(x.t, `${P ? foto(P, k, 'grande') : ''}<div class="cuantos"><button type="button" class="redondo" data-x="menos" aria-label="Uno menos" ${x.n < 2 ? 'disabled' : ''}>${ico('menos')}</button><p aria-live="polite"><b>${cuantoExtra(x, P, k)}</b></p><button type="button" class="redondo" data-x="mas" aria-label="Uno más" ${x.n > 19 ? 'disabled' : ''}>${ico('mas')}</button></div><div class="botones centro"><button type="button" class="b sec" data-a="cambiar" data-i="${i}">${ico('cambia')}Cambiar por otro</button></div>${P ? codigo(P) : ''}`, '<button type="button" class="b sec" data-x="quita">Quitar</button><button type="button" class="b" data-x="coge">Lo tengo</button>', () => pExtra(i));
   const pon = (n, f) => { $(`[data-x=${n}]`, panel).onclick = f; }, suma = (n, d) => pon(n, () => { x.n += d; guarda(); pinta(); pExtra(i); const b = $(`[data-x=${n}]`, panel); (b.disabled ? $(`[data-x=${n === 'mas' ? 'menos' : 'mas'}]`, panel) : b).focus({ preventScroll: true }); });
   suma('menos', -1); suma('mas', 1);
   pon('quita', () => { cierra(); cambia(() => { e.extra.splice(i, 1); }, `${x.t}, fuera de la lista`); });
@@ -255,15 +278,15 @@ function pProducto(k, l) {
   const P = cat.productos[x.id], a = ALIMENTOS[k], re = () => pProducto(k, l);
   if (!P) {
     const eq = M.equivalentes(e, k);
-    return abre(a.nombre, `<p>No queda ninguna opción de ${esc(minus(a.nombre))}. ${eq.length ? 'Elige con qué cambiarlo en los platos de la semana.' : 'Puedes cocinar sin ello o cambiar el plato desde la semana.'}</p><ul class="filas">${eq.map(q => `<li><button type="button" class="fila" data-a="cambiatodo" data-k="${k}" data-k2="${q}" data-l="${l}">${fi(q)}<span><b>${esc(ALIMENTOS[q].nombre)}</b></span></button></li>`).join('')}</ul><div class="botones"><button type="button" class="b sec" data-a="omite" data-k="${k}" data-l="${l}">Cocinar sin ello</button><button type="button" class="b sec" data-a="sihay" data-k="${k}" data-l="${l}">Volver a la lista original</button></div>`, '', re);
+    return abre(a.nombre, `<p>No queda ninguna opción de ${esc(minus(a.nombre))}. ${eq.length ? 'Elige con qué cambiarlo en los platos de la semana.' : 'Puedes cocinar sin ello o cambiar el plato desde la semana.'}</p><ul class="filas">${eq.map(q => `<li><button type="button" class="fila" data-a="cambiatodo" data-k="${k}" data-k2="${q}" data-l="${l}">${fi(q)}<span><b>${esc(ALIMENTOS[q].nombre)}</b></span></button></li>`).join('')}</ul><div class="botones"><button type="button" class="b sec" data-a="cambiar" data-k="${k}" data-l="${l}">Buscar otro producto</button><button type="button" class="b sec" data-a="omite" data-k="${k}" data-l="${l}">Cocinar sin ello</button><button type="button" class="b sec" data-a="sihay" data-k="${k}" data-l="${l}">Volver a la lista original</button></div>`, '', re);
   }
   const otros = cat.porAlimento[k].filter(id => id !== x.id), veto = s.compra.nohay[k] || [], usos = M.activos(s).filter(q => q.h.ing[k]);
   const max = [45, 35, 10, 10], nom = ['Perfil nutricional', 'Ingredientes y procesado', 'Micronutrientes', 'Origen y etiqueta'];
-  abre(P.n, `${foto(P, k, 'grande')}<p style="text-align:center"><b style="font-size:20px">${formato(k, P, x.n)}</b><br><span class="suave">${eur(x.coste)}${x.n > 1 ? ` (${eur(P.p)} cada uno)` : ''}</span></p>${codigo(P)}
-  <section><h3>Por qué este</h3><p>${P.nota} puntos sobre 100${x.id === cat.porAlimento[k][0] && otros.length ? `, el mejor de los ${otros.length + 1} que comparamos` : ''}.${P.datos === 'estimados' ? ' La nutrición se estima: es un alimento sin transformar y no varía apenas entre marcas.' : P.datos === 'parciales' ? ' Faltan datos nutricionales fiables, así que la nota pesa más los ingredientes.' : ''}</p>
+  abre(P.n, `${foto(P, k, 'grande')}<p style="text-align:center"><b style="font-size:20px">${formato(k, P, x.n)}</b><br><span class="suave">${eur(x.coste)}${x.n > 1 ? ` (${eur(P.p)} cada uno)` : ''}</span></p><div class="botones centro"><button type="button" class="b sec" data-a="cambiar" data-k="${k}" data-l="${l}">${ico('cambia')}Cambiar por otro</button></div>${codigo(P)}
+  ${P.nota ? `<section><h3>Por qué este</h3><p>${P.nota} puntos sobre 100${x.id === cat.porAlimento[k][0] && otros.length ? `, el mejor de los ${otros.length + 1} que comparamos` : ''}.${P.datos === 'estimados' ? ' La nutrición se estima: es un alimento sin transformar y no varía apenas entre marcas.' : P.datos === 'parciales' ? ' Faltan datos nutricionales fiables, así que la nota pesa más los ingredientes.' : ''}</p>
   <ul class="razones" style="margin:10px 0">${P.mas.map(t => `<li>${ico('ok')}${esc(t)}</li>`).join('')}${P.menos.map(t => `<li class="no">${ico('cerrar')}${esc(t)}</li>`).join('')}</ul>
-  <ul class="puntos">${P.partes.map((v, i) => `<li><span>${nom[i]}</span><span>${v} de ${max[i]}</span><div class="progreso"><i style="transform:scaleX(${v / max[i]})"></i></div></li>`).join('')}</ul></section>
-  <section><h3>Para qué es</h3><p>${esc([...new Set(usos.map(q => `${minus(M.DIAS[q.dia])}: ${minus(M.nombrePlato(q.h))}`))].join('; '))}.${x.sobra > P.g * .15 ? ` Sobrarán unos ${M.cantidad(k, x.sobra)}, que se descuentan de la próxima compra.` : ''}</p></section>
+  <ul class="puntos">${P.partes.map((v, i) => `<li><span>${nom[i]}</span><span>${v} de ${max[i]}</span><div class="progreso"><i style="transform:scaleX(${v / max[i]})"></i></div></li>`).join('')}</ul></section>` : `<section><h3>Lo has elegido tú</h3><p>En lugar de ${esc(cat.productos[cat.porAlimento[k][0]].n)}. De este producto no hay nota de calidad. En los platos sigue saliendo como ${esc(minus(a.nombre))}.</p></section>`}
+  <section><h3>Para qué es</h3><p>${esc([...new Set(usos.map(q => `${minus(M.DIAS[q.dia])}: ${minus(M.nombrePlato(q.h))}`))].join('; '))}.${x.sobra > M.gramos(cat, k, x.id) * .15 ? ` Sobrarán unos ${M.cantidad(k, x.sobra)}, que se descuentan de la próxima compra.` : ''}</p></section>
   ${otros.length ? `<section><h3>Otras opciones</h3><ul class="filas">${otros.map(id => { const q = cat.productos[id], n = M.envases(x.falta, q.g, k); return `<li><button type="button" class="fila" data-a="eligeprod" data-k="${k}" data-id="${id}" data-l="${l}">${foto(q, k)}<span><b>${esc(q.n)}</b><small>${veto.includes(id) ? 'Has dicho que no hay' : `${formato(k, q, n)}, ${eur(n * q.p)}`}</small></span><span class="nt" style="flex:none" aria-label="${q.nota} puntos">${q.nota}</span></button></li>`; }).join('')}</ul></section>` : ''}`,
   `<button type="button" class="b sec" data-a="nohay" data-k="${k}" data-l="${l}">No hay</button><button type="button" class="b" data-a="cogido" data-k="${k}" data-l="${l}">Lo tengo</button>`, re);
 }
@@ -360,7 +383,7 @@ function recibida(o) {
   const s = semana(o.f);
   const ex = o.extra;
   if (!s && !ex.length) return aviso('Ese enlace es de una semana que ya no está en la app.');
-  const items = s ? o.items.filter(x => cat.productos[x.id]) : [], total = items.length + ex.length;
+  const items = s ? o.items : [], total = items.length + ex.length;
   abre('Compra hecha', `<p>${total === 1 ? 'Ha llegado 1 producto marcado como comprado' : `Han llegado ${total} productos marcados como comprados`}${o.no.length ? ` y ${o.no.length} que no había` : ''}.</p>${o.no.length ? `<p>No había: ${esc(o.no.map(k => minus(ALIMENTOS[k].nombre)).join(', '))}. Seguirán en tu lista para que elijas con qué cambiarlos.</p>` : ''}<ul class="filas">${items.map(x => `<li class="fila">${foto(cat.productos[x.id], x.k)}<span><b>${esc(cat.productos[x.id].n)}</b><small>${formato(x.k, cat.productos[x.id], x.n)}</small></span></li>`).join('')}${ex.map(x => { const { P, k } = prodExtra(x); return `<li class="fila">${fotoExtra(P, k)}<span><b>${esc(x.t)}</b><small>${cuantoExtra(x, P, k)}</small></span></li>`; }).join('')}</ul>`, '<button type="button" class="b" data-a="acepta">Guardar la compra</button>');
   $('[data-a=acepta]', panel).onclick = () => { cierra(); cambia(() => { if (items.length) M.comprado(e, cat, s, items, hoy()); M.comprarExtra(e, cat, ex, hoy()); if (s) for (const k of o.no) s.compra.nohay[k] = [...cat.porAlimento[k]]; }, 'Compra guardada en la despensa'); };
 }
@@ -383,7 +406,8 @@ const A = {
   sihay: d => { cambia(() => { delete semana(d.l).compra.nohay[d.k]; }, 'Vuelve a estar en la lista'); pProducto(d.k, d.l); },
   mas: pMas, extra: d => pExtra(+d.i),
   omite: d => { cierra(); cambia(() => { (semana(d.l).compra.omitidos ??= {})[d.k] = 1; }, 'Quitado de la lista de esta semana'); },
-  cambiatodo: d => { const s = semana(d.l); cierra(); cambia(() => M.activos(s).filter(x => x.h.ing[d.k]).forEach(x => { if (x.h.postre === d.k) { x.h.postre = d.k2; M.racionar(e, s, x.dia, x.m); if (!s.compra.veces) M.ajustar(e, cat, s); } if (x.h.ing[d.k]) M.sustituir(e, cat, s, x.dia, x.m, d.k, d.k2); }), `${ALIMENTOS[d.k2].nombre} en su lugar`); },
+  cambiatodo: d => { cierra(); cambia(() => M.cambiarTodo(e, cat, semana(d.l), d.k, d.k2), `${ALIMENTOS[d.k2].nombre} en su lugar`); },
+  cambiar: d => pCambiar({ k: d.k, l: d.l, i: d.i && +d.i }),
   cogido: d => { cierra(); cambia(() => { semana(d.l).compra.marcados[d.k] = 1; }); },
   enviar: async d => {
     const s = semana(d.l), i = s ? M.lista(e, cat, s).filter(x => x.id).map(x => [x.k, x.id, x.n]) : [];
@@ -466,7 +490,7 @@ document.addEventListener('submit', ev => {
 function delEnlace() { const h = location.hash; if (!h.startsWith('#compra=')) return; history.replaceState(null, '', location.pathname); const o = M.leerEnlace(cat, h.slice(8)); if (o && e.perfil) recibida(o); else aviso('No se ha podido leer ese enlace de la compra.'); }
 addEventListener('hashchange', delEnlace);
 try {
-  cat = await (await fetch('datos/catalogo.json')).json();
+  cat = await abreCatalogo();
   e = lee() || M.vacio();
   if (e.perfil) { M.ponerAlDia(e, hoy()); guarda(); pinta(); delEnlace(); } else vAlta();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

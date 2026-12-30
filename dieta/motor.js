@@ -78,9 +78,9 @@ export function raciones(receta, meta, subs, postre) {
 export function productoPara(cat, compra, k, faltan) {
   const vetados = compra.nohay[k] || [];
   const lista = cat.porAlimento[k].filter(id => !vetados.includes(id));
-  if (!lista.length) return null;
   const el = compra.elegidos[k];
-  if (el && lista.includes(el)) return el;
+  if (el && !vetados.includes(el) && Object.hasOwn(cat.productos, el)) return el;
+  if (!lista.length) return null;
   // El mejor manda. Entre los empatados, el envase que menos desperdicia y luego el más barato.
   const mejor = cat.productos[lista[0]];
   const empatados = lista.filter(id => cat.productos[id].nota >= mejor.nota - 1 && cat.productos[id].cg === mejor.cg);
@@ -239,7 +239,7 @@ export function ajustar(e, cat, sem) {
     const falta = nec[k] - (st[k] || 0);
     if (falta <= nec[k] * .02) continue;
     const id = productoPara(cat, sem.compra, k, falta); if (!id) continue;
-    const tam = cat.productos[id].g, n = envases(falta, tam, k);
+    const tam = gramos(cat, k, id), n = envases(falta, tam, k);
     let total = n * tam + (st[k] || 0);
     const menos = (n - 1) * tam + (st[k] || 0);
     if (perecedero(k) && n > 1 && total / nec[k] > 1.12 && menos / nec[k] >= .87) total = menos;
@@ -260,8 +260,8 @@ export function lista(e, cat, sem) {
     if (falta <= Math.max(3, nec[k] * (sem.compra.veces ? .1 : .04))) continue; // ya comprado, unos gramos de menos no son un viaje
     const id = productoPara(cat, sem.compra, k, falta);
     if (!id) { out.push({ k, falta, id: null, n: 0, coste: 0, sobra: 0 }); continue; }
-    const p = cat.productos[id], n = envases(falta, p.g, k);
-    out.push({ k, falta, id, n, coste: n * p.p, sobra: Math.max(0, n * p.g - falta) });
+    const tam = gramos(cat, k, id), n = envases(falta, tam, k);
+    out.push({ k, falta, id, n, coste: n * cat.productos[id].p, sobra: Math.max(0, n * tam - falta) });
   }
   return out.sort((a, b) => ALIMENTOS[a.k].pasillo - ALIMENTOS[b.k].pasillo || ALIMENTOS[a.k].nombre.localeCompare(ALIMENTOS[b.k].nombre, 'es'));
 }
@@ -276,7 +276,7 @@ export function consumir(e, k, g) {
 export function comprado(e, cat, sem, items, dia) { // items: [{k, id, n}]
   for (const { k, id, n } of items) {
     const p = cat.productos[id]; if (!p || !(n > 0)) continue;
-    guardar(e, k, n * p.g, dia);
+    guardar(e, k, n * gramos(cat, k, id), dia);
     delete sem.compra.marcados[k];
   }
   sem.compra.veces++;
@@ -289,7 +289,7 @@ export function comprado(e, cat, sem, items, dia) { // items: [{k, id, n}]
 export const alimentoDe = (cat, id) => Object.keys(cat.porAlimento).find(k => cat.porAlimento[k].includes(id));
 export function leerExtra(cat, xs) {
   return (Array.isArray(xs) ? xs : []).slice(0, 60).map(x => {
-    const id = typeof x?.id === 'string' && Object.hasOwn(cat.productos, x.id) && alimentoDe(cat, x.id) ? x.id : '';
+    const id = typeof x?.id === 'string' && Object.hasOwn(cat.productos, x.id) ? x.id : '';
     return { t: id ? cat.productos[id].n : String(x?.t ?? '').replace(/\s+/g, ' ').trim().slice(0, 60), id, n: Number.isInteger(x?.n) ? limita(x.n, 1, 20) : 1, ya: x?.ya ? 1 : 0 };
   }).filter(x => x.t);
 }
@@ -300,16 +300,57 @@ export function anadirExtra(e, cat, x) { // si ya estaba, uno más
   if (e.extra.length >= 60) return null;
   e.extra.push(y); return y;
 }
-export function comprarExtra(e, cat, xs, dia) { // la comida del catálogo pasa a la despensa; lo demás solo sale de la lista
-  for (const x of xs) if (x.id) guardar(e, alimentoDe(cat, x.id), x.n * cat.productos[x.id].g, dia);
+export function comprarExtra(e, cat, xs, dia) { // la comida que la app sabe cocinar pasa a la despensa; lo demás solo sale de la lista
+  for (const x of xs) { const k = x.id && alimentoDe(cat, x.id); if (k) guardar(e, k, x.n * gramos(cat, k, x.id), dia); }
   e.extra = e.extra.filter(y => !xs.some(x => mismoExtra(x, y)));
 }
+// ——— Toda la comida de la tienda (datos/tienda.json) se suma al catálogo. Solo los productos de porAlimento tienen nota y ficha completa
+const llano = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export function unir(cat, tienda) {
+  cat.grupos = tienda.grupos; cat.secciones = tienda.secciones; cat.sitio = {}; cat.orden = [];
+  for (const [id, sec, n, ean, p, t, uds, un, f, img] of tienda.p) {
+    cat.sitio[id] = sec; cat.orden.push(id);
+    if (n) cat.productos[id] ??= { n, ean, p, g: 0, t, l: f & 1, cg: f >> 1 & 1, pz: f >> 2 & 1, uds, un: tienda.un[un], esc: f >> 3 & 1, img: img && `https://prod-mercadona.imgix.net/images/${img}${img.includes('.') ? '' : '.jpg'}` };
+  }
+  return cat;
+}
+// Gramos que aporta un envase cuando se compra como ese alimento
+export function gramos(cat, k, id) {
+  const p = cat.productos[id], a = ALIMENTOS[k]; if (p.g) return p.g;
+  if (p.t) return Math.round(p.t * (p.cg || p.esc ? 1 : a.util || 1));
+  return a.ud && p.uds ? a.ud * p.uds : cat.productos[cat.porAlimento[k][0]].g;
+}
 export function buscarProductos(cat, q) {
-  const llano = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), ps = llano(q).split(/\s+/).filter(Boolean); if (!ps.length) return [];
-  return Object.entries(cat.porAlimento).flatMap(([k, ids]) => ids.map((id, i) => {
-    const n = llano(cat.productos[id].n), todo = ` ${n} ${llano(ALIMENTOS[k].nombre)}`;
-    return ps.every(p => todo.includes(' ' + p)) ? { id, k, o: (n.startsWith(ps[0]) ? 0 : 10) + i } : null;
-  })).filter(Boolean).sort((a, b) => a.o - b.o);
+  const ps = llano(q).split(/[^a-z0-9%]+/).filter(w => w && !['de', 'del', 'la', 'el', 'con', 'en', 'y'].includes(w)).map(w => w.length > 4 ? w.replace(/([^aeiou])es$|([aeiou])s$/, '$1$2') : w); if (!ps.length) return [];
+  cat.texto ??= (cat.orden || Object.values(cat.porAlimento).flat()).map((id, i) => {
+    const k = alimentoDe(cat, id), s = cat.secciones?.[cat.sitio[id]];
+    return { id, k, i, n: ' ' + llano(cat.productos[id].n), mas: ' ' + llano(`${k ? ALIMENTOS[k].nombre : ''} ${s ? `${s[2]} ${cat.grupos[s[0]][1][s[1]]}` : ''}`), r: k ? cat.porAlimento[k].indexOf(id) : 50 };
+  });
+  const entera = new RegExp(`^ ${ps[0].replace(/[^a-z0-9]/g, '.')}(e?s)?( |$)`); // «pan» antes que «panceta»
+  return cat.texto.flatMap(x => {
+    let o = 0; for (const p of ps) { if (x.n.includes(' ' + p)) continue; if (!x.mas.includes(' ' + p)) return []; o += 100; }
+    return [{ id: x.id, k: x.k, i: x.i, o: o + (entera.test(x.n) ? 0 : x.n.startsWith(' ' + ps[0]) ? 55 : 60) + x.r }];
+  }).sort((a, b) => a.o - b.o || a.i - b.i);
+}
+export const parecidos = (cat, ids) => { const s = new Set(ids.map(id => cat.sitio?.[id]).filter(x => x !== undefined)); return (cat.orden || []).filter(id => s.has(cat.sitio[id])); };
+// Cambiar un artículo del menú por cualquier otro de la tienda. Devuelve qué ha pasado:
+// 'producto' (lo mismo, de otra clase), 'platos' (otro alimento parecido: cambia también en los platos) o 'aparte' (no se parece: ocupa su sitio en la lista y los platos no cambian)
+export function cambiarTodo(e, cat, sem, k, k2) {
+  for (const x of activos(sem).filter(x => x.h.ing[k])) {
+    if (x.h.postre === k) { x.h.postre = k2; racionar(e, sem, x.dia, x.m); if (!sem.compra.veces) ajustar(e, cat, sem); }
+    if (x.h.ing[k]) sustituir(e, cat, sem, x.dia, x.m, k, k2);
+  }
+}
+export function intercambiar(e, cat, sem, k, id) {
+  const c = sem.compra, k2 = cat.porAlimento[k].includes(id) ? k : alimentoDe(cat, id), elige = q => { c.elegidos[q] = id; c.nohay[q] = (c.nohay[q] || []).filter(x => x !== id); delete c.marcados[q]; if (!c.veces) ajustar(e, cat, sem); };
+  if (k2 === k || (!k2 && parecidos(cat, cat.porAlimento[k]).includes(id))) { elige(k); return 'producto'; }
+  if (k2 && equivalentes(e, k).includes(k2)) { cambiarTodo(e, cat, sem, k, k2); delete c.omitidos?.[k2]; elige(k2); return 'platos'; }
+  if (!anadirExtra(e, cat, { id })) return null;
+  (c.omitidos ??= {})[k] = 1; delete c.marcados[k]; return 'aparte';
+}
+export function cambiarExtra(e, cat, i, id) {
+  const [x] = e.extra.splice(i, 1), y = { t: cat.productos[id].n, id, n: x.n, ya: 0 }, ya = e.extra.find(z => mismoExtra(z, y));
+  if (ya) { ya.n = Math.min(20, ya.n + y.n); ya.ya = 0; } else e.extra.splice(i, 0, y);
 }
 export function congelar(e, k, g) {
   if (!ALIMENTOS[k].cong) return 0;
@@ -445,26 +486,27 @@ export const nombrePlato = h => { // si se ha cambiado un ingrediente principal,
 };
 
 // ——— Enlaces: el contenido viaja en la parte # de la dirección, que el navegador no envía a ningún servidor
-// Enlace corto, solo con letras y números para que ninguna app de mensajes lo corte: 1, día, y por producto su número y cuántos (A=1, B=2…). Tras un guion, lo que no había (en minúscula) o lo añadido a mano (cuántos y su número tras una Q, o su texto).
+// Enlace corto, solo con letras y números para que ninguna app de mensajes lo corte: 1, día, y por producto su número y cuántos (A=1, B=2…). Tras un guion, lo que no había (en minúscula) o lo añadido a mano (cuántos y su número tras una Q, o su texto) o lo cambiado por otro producto de la tienda (cuántos, P, su número, Z y el alimento).
 const dia36 = f => Math.round(Date.parse(f + 'T00:00:00Z') / 864e5).toString(36).padStart(4, '0');
 const numero36 = id => { const [a, b] = id.split('.'); return (b ? '0' + b : '') + (+a).toString(36); };
 const de36 = c => c[0] === '0' ? parseInt(c.slice(2), 36) + '.' + c[1] : String(parseInt(c, 36));
 const cifra = t => t.split('').map(c => /[a-z0-9]/.test(c) ? c : c === ' ' ? 'S' : /[A-Z]/.test(c) ? 'U' + c.toLowerCase() : 'X' + c.charCodeAt(0).toString(16).padStart(4, '0')).join('');
 const descifra = s => s.replace(/S|U([a-z])|X([0-9a-f]{4})/g, (m, u, x) => u ? u.toUpperCase() : x ? String.fromCharCode(parseInt(x, 16)) : ' ');
-export const enlace = (f, items, no = [], extra = []) => '1' + dia36(f) + items.map(([, id, n]) => { const c = numero36(id); let s = ''; for (; n > 26; n -= 26) s += c + 'Z'; return s + c + String.fromCharCode(64 + n); }).join('') + no.map(k => '-' + k).join('') + extra.map(x => '-' + String.fromCharCode(64 + x.n) + (x.id ? 'Q' + numero36(x.id) : cifra(x.t))).join('');
+const suyo = ([k, id]) => ALIMENTOS[k].ids.includes(id);
+export const enlace = (f, items, no = [], extra = []) => '1' + dia36(f) + items.filter(suyo).map(([, id, n]) => { const c = numero36(id); let s = ''; for (; n > 26; n -= 26) s += c + 'Z'; return s + c + String.fromCharCode(64 + n); }).join('') + no.map(k => '-' + k).join('') + items.filter(x => !suyo(x)).map(([k, id, n]) => '-' + String.fromCharCode(64 + Math.min(26, n)) + 'P' + numero36(id) + 'Z' + k).join('') + extra.map(x => '-' + String.fromCharCode(64 + x.n) + (x.id ? 'Q' + numero36(x.id) : cifra(x.t))).join('');
 export function leerEnlace(cat, s) {
   if (!/^1[0-9a-z]{4}/.test(s)) return leerItems(cat, descodifica(s)); // enlaces antiguos
   const d = new Date(parseInt(s.slice(1, 5), 36) * 864e5), [cosas, ...no] = s.slice(5).split('-'), de = {}, n = new Map();
   if (isNaN(d)) return null;
   for (const [k, ids] of Object.entries(cat.porAlimento)) for (const id of ids) de[id] ??= k;
   for (const [, c, v] of cosas.matchAll(/([0-9a-z]+)([A-Z])/g)) { const id = de36(c); if (Object.hasOwn(de, id)) n.set(id, (n.get(id) || 0) + v.charCodeAt(0) - 64); }
-  return leerItems(cat, { v: 1, f: d.toISOString().slice(0, 10), i: [...n].map(([id, v]) => [de[id], id, v]), no, x: no.filter(z => /^[A-T]./.test(z)).map(z => ({ n: z.charCodeAt(0) - 64, ...(z[1] === 'Q' ? { id: de36(z.slice(2)) } : { t: descifra(z.slice(1)) }) })) });
+  return leerItems(cat, { v: 1, f: d.toISOString().slice(0, 10), i: [...n].map(([id, v]) => [de[id], id, v]).concat(no.map(z => /^([A-Z])P([0-9a-z]+)Z(\w+)$/.exec(z)).filter(Boolean).map(z => [z[3], de36(z[2]), z[1].charCodeAt(0) - 64])), no, x: no.filter(z => /^[A-T][^P]/.test(z)).map(z => ({ n: z.charCodeAt(0) - 64, ...(z[1] === 'Q' ? { id: de36(z.slice(2)) } : { t: descifra(z.slice(1)) }) })) });
 }
 export const codifica = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export function descodifica(s) { try { return JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))); } catch { return null; } }
 export function leerItems(cat, o) { // valida lo que llega de fuera
   if (!o || typeof o !== 'object' || o.v !== 1 || !/^\d{4}-\d\d-\d\d$/.test(o.f) || !Array.isArray(o.i)) return null;
-  const i = o.i.filter(x => Array.isArray(x) && Object.hasOwn(ALIMENTOS, x[0]) && cat.porAlimento[x[0]].includes(x[1]) && Number.isInteger(x[2]) && x[2] > 0 && x[2] < 50).map(([k, id, n]) => ({ k, id, n }));
+  const i = o.i.filter(x => Array.isArray(x) && Object.hasOwn(ALIMENTOS, x[0]) && typeof x[1] === 'string' && Object.hasOwn(cat.productos, x[1]) && Number.isInteger(x[2]) && x[2] > 0 && x[2] < 50).map(([k, id, n]) => ({ k, id, n }));
   const no = Array.isArray(o.no) ? o.no.filter(k => typeof k === 'string' && Object.hasOwn(ALIMENTOS, k)) : [];
   return { f: o.f, items: i, no, extra: leerExtra(cat, o.x) };
 }

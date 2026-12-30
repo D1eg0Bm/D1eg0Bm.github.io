@@ -213,3 +213,4 @@ dialog{border:0;padding:0;color:inherit;background:var(--fondo);width:100%;max-w
 .nota-x{display:grid;place-items:center;background:var(--tinte)}.nota-x .ico{width:28px;height:28px}
 .cuantos{display:flex;align-items:center;justify-content:center;gap:18px;font-size:20px;text-align:center}.cuantos p{min-width:150px}.cuantos .redondo:disabled{opacity:.35}
 #mres{display:grid;gap:10px;margin-top:20px;min-height:220px;align-content:start}#mres .filas .ico{flex:none}
+.botones.centro{justify-content:center}#mres .b.tx .ico{width:20px;height:20px}#mres h3{margin-top:8px}#mres h3:first-child{margin-top:0}

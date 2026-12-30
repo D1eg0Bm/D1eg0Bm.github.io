@@ -2,17 +2,19 @@
 import { ALIMENTOS } from './datos/alimentos.js';
 import { bocado, barras } from './dibujo.js';
 import { FOTOS } from './datos/fotos.js';
+import { unir } from './motor.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const eur = x => x.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
 export const minus = s => s[0].toLowerCase() + s.slice(1);
-export const kilos = (g, l) => g >= 1000 ? `${(g / 1000).toLocaleString('es-ES', { maximumFractionDigits: 2 })} ${l ? 'l' : 'kg'}` : `${Math.round(g)} ${l ? 'ml' : 'g'}`;
+export const kilos = (g, l) => g >= 1000 ? `${(g / 1000).toLocaleString('es-ES', { maximumFractionDigits: 2 })} ${l ? 'l' : 'kg'}` : `${g < 10 ? String(+g.toFixed(1)).replace('.', ',') : Math.round(g)} ${l ? 'ml' : 'g'}`;
 export function formato(k, p, n) { // «2 envases de 400 g»
   if (p.pz) return `${n} ${n > 1 ? 'piezas' : 'pieza'}`;
   if (k === 'huevo') return `${n > 1 ? n + ' cajas' : '1 caja'} de ${p.uds}`;
+  if (!p.t && !(p.uds > 1)) return `${n} ${n > 1 ? 'unidades' : 'unidad'}`;
   const tam = p.uds > 1 && p.un ? `${p.uds} ${p.un}` : kilos(p.t, p.l) + (p.esc ? ' escurridos' : '');
   return `${n} ${n > 1 ? 'envases' : 'envase'} de ${tam}`;
 }
-export const foto = (p, k, tam = '') => `<span class="foto ${tam}">${bocado(k)}${p?.img ? `<img src="${esc(p.img)}?fit=crop&h=${tam === 'grande' || tam === 'media' ? 600 : 300}&w=${tam === 'grande' || tam === 'media' ? 600 : 300}" alt="" loading="lazy" decoding="async">` : ''}</span>`;
+export const foto = (p, k, tam = '') => `<span class="foto ${tam}">${k ? bocado(k) : ''}${p?.img ? `<img src="${esc(p.img)}?fit=crop&h=${tam === 'grande' || tam === 'media' ? 600 : 300}&w=${tam === 'grande' || tam === 'media' ? 600 : 300}" alt="" loading="lazy" decoding="async">` : ''}</span>`;
 export const cuantoExtra = (x, P, k) => P ? formato(k, P, x.n) : `${x.n} ${x.n > 1 ? 'unidades' : 'unidad'}`;
 export const fotoExtra = (P, k) => P ? foto(P, k) : `<span class="foto nota-x">${ico('lista')}</span>`;
 // Foto de un plato solo si corresponde a la receta. Si no, sus ingredientes principales tal como se compran.
@@ -26,6 +28,7 @@ export function fotoPlato(r, claves, fi, sizes = '84px', cambiado = false) {
 // Si la foto no carga (sin conexión, por ejemplo), queda el dibujo
 addEventListener('error', e => { if (e.target instanceof HTMLImageElement) e.target.remove(); }, true);
 export function codigo(p) {
+  if (!p.ean) return '';
   const interno = /^2/.test(p.ean), b = barras(p.ean);
   return `<div class="codigo">${b}<p class="num">${esc(p.ean)}</p>${interno ? '<p class="nota">Se vende al peso, así que la etiqueta de la tienda puede llevar otro código. Guíate por la foto y el nombre.</p>' : ''}</div>`;
 }
@@ -42,6 +45,7 @@ export const ICO = {
   filas: '<path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>', cartas: '<rect x="5" y="7.5" width="14" height="13" rx="3"/><path d="M8 4h8"/>',
   atras: '<path d="m14.5 5-7 7 7 7"/>', borrar: '<path d="M5 7h14M10 3.5h4M7 7l1 13h8l1-13"/>'
 };
+export const abreCatalogo = async () => { const [c, t] = await Promise.all(['catalogo', 'tienda'].map(async f => (await fetch(`datos/${f}.json`)).json())); return unir(c, t); };
 export const marca = '<p class="marca"><img src="iconos/icono.svg" alt="" width="32" height="32">MyDiet</p>';
 export const ico = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
 let tTimer;

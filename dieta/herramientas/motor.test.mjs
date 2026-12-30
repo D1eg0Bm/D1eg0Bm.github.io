@@ -162,3 +162,24 @@ test('con todo el recetario aprobado la semana sigue equilibrada', () => {
   }
   console.log('  platos distintos', vistos.size, '· aprovechado', (u / c).toFixed(2), '· peor tiempo', Math.round(t), 'ms'); assert.ok(u / c > .82 && vistos.size > 60);
 });
+
+test('toda la tienda: se busca, se cambia y viaja en el enlace', () => {
+  const T = M.unir(JSON.parse(readFileSync(new URL('../datos/catalogo.json', import.meta.url))), JSON.parse(readFileSync(new URL('../datos/tienda.json', import.meta.url))));
+  assert.ok(T.orden.length > 2500); assert.equal(new Set(T.orden).size, T.orden.length);
+  for (const id of T.orden) { const p = T.productos[id]; assert.ok(p.n && p.p > 0 && (p.t > 0 || p.uds > 0) && (p.nota || /^(\d{8}|\d{13}|)$/.test(p.ean)), `${id} ${p.n} ${p.ean}`); assert.ok(T.grupos[T.secciones[T.sitio[id]][0]]); }
+  const uno = q => T.productos[M.buscarProductos(T, q)[0].id].n;
+  assert.match(uno('pan'), /^Pan /); assert.match(uno('agua'), /^Agua /); assert.match(uno('plátanos'), /^Plátano/i); assert.equal(M.buscarProductos(T, 'de la').length, 0);
+  const e = M.vacio(); e.perfil = { sexo: 'h', edad: 28, altura: 178, peso: 75, objetivo: 'ganar', actividad: 'media', entrenos: [1, 0, 1, 0, 1, 0, 0], pesos: [] };
+  const L = '2026-12-28', s = M.planificar(e, T, L, {}); e.semanas[L] = s;
+  const it = M.lista(e, T, s), pide = f => it.find(x => x.id && f(x.k));
+  // Otra clase de lo mismo, que no está en nuestro catálogo
+  const a = it.find(x => x.id && M.parecidos(T, T.porAlimento[x.k]).some(i => !M.alimentoDe(T, i))), nuevo = M.parecidos(T, T.porAlimento[a.k]).find(i => !M.alimentoDe(T, i));
+  assert.equal(M.intercambiar(e, T, s, a.k, nuevo), 'producto'); const y = M.lista(e, T, s).find(x => x.k === a.k); assert.equal(y.id, nuevo); assert.ok(y.n * M.gramos(T, a.k, nuevo) + y.falta * .1 >= y.falta * .9);
+  const v = M.leerEnlace(T, M.enlace(L, [[a.k, nuevo, y.n]])); assert.deepEqual(v.items, [{ k: a.k, id: nuevo, n: y.n }]); assert.equal(v.extra.length, 0);
+  // Un alimento parecido: cambia en los platos
+  const b = pide(k => k !== a.k && M.equivalentes(e, k).length), k2 = M.equivalentes(e, b.k)[0];
+  assert.equal(M.intercambiar(e, T, s, b.k, T.porAlimento[k2][0]), 'platos'); assert.ok(!M.lista(e, T, s).some(x => x.k === b.k));
+  // Algo que no tiene nada que ver: ocupa su sitio y los platos siguen igual
+  const c = pide(k => k !== a.k && k !== b.k && k !== k2 && M.lista(e, T, s).some(x => x.k === k)), agua = M.buscarProductos(T, 'agua mineral')[0].id, platos = JSON.stringify(s.dias);
+  assert.equal(M.intercambiar(e, T, s, c.k, agua), 'aparte'); assert.ok(!M.lista(e, T, s).some(x => x.k === c.k)); assert.equal(e.extra[0].id, agua); assert.equal(JSON.stringify(s.dias), platos);
+});

@@ -1,7 +1,7 @@
 // La lista que se envía. Solo conoce los productos: ni perfil, ni objetivos, ni menú.
-import { leerEnlace, enlace, envases, alimentoDe } from './motor.js';
+import { leerEnlace, enlace, envases, alimentoDe, gramos } from './motor.js';
 import { ALIMENTOS, PASILLOS } from './datos/alimentos.js';
-import { marca, esc, formato, foto, codigo, ico, aviso, compartir, minus, cuantoExtra, fotoExtra } from './comun.js';
+import { marca, esc, formato, foto, codigo, ico, aviso, compartir, minus, cuantoExtra, fotoExtra, abreCatalogo } from './comun.js';
 const app = document.getElementById('app'), panel = document.getElementById('panel');
 let cat, L, est, clave;
 const guarda = () => { try { localStorage.setItem(clave, JSON.stringify(est)); } catch {} };
@@ -9,7 +9,7 @@ const guarda = () => { try { localStorage.setItem(clave, JSON.stringify(est)); }
 function toca(x) {
   const no = est.no[x.k] || []; if (!no.includes(x.id)) return { id: x.id, n: x.n };
   const id = cat.porAlimento[x.k].find(i => !no.includes(i)); if (!id) return null;
-  return { id, n: envases(x.n * cat.productos[x.id].g, cat.productos[id].g, x.k) };
+  return { id, n: envases(x.n * gramos(cat, x.k, x.id), gramos(cat, x.k, id), x.k) };
 }
 function pinta() {
   const n = L.items.length + L.extra.length, ya = L.items.filter(x => est.ya[x.k]).length + L.extra.filter((x, i) => est.ya['x' + i]).length, sin = L.items.filter(x => !toca(x)).length;
@@ -53,9 +53,9 @@ async function abre() {
   if (!L?.items.length && !L?.extra.length) { app.innerHTML = '<div class="vacio"><h1>Falta la lista</h1><p>Abre el enlace completo que te han enviado. Si está cortado, pide que te lo manden otra vez.</p></div>'; return; }
   let s = 2166136261; for (const c of h) s = Math.imul(s ^ c.charCodeAt(0), 16777619); clave = 'puchero.lista.' + (s >>> 0).toString(36);
   est = { ya: {}, no: {} };
-  try { const g = JSON.parse(localStorage.getItem(clave)); L.extra.forEach((x, i) => { if (g?.ya?.['x' + i]) est.ya['x' + i] = 1; }); for (const x of L.items) { if (g?.ya?.[x.k]) est.ya[x.k] = 1; if (Array.isArray(g?.no?.[x.k])) est.no[x.k] = g.no[x.k].filter(i => cat.porAlimento[x.k].includes(i)); } } catch {}
+  try { const g = JSON.parse(localStorage.getItem(clave)); L.extra.forEach((x, i) => { if (g?.ya?.['x' + i]) est.ya['x' + i] = 1; }); for (const x of L.items) { if (g?.ya?.[x.k]) est.ya[x.k] = 1; if (Array.isArray(g?.no?.[x.k])) est.no[x.k] = g.no[x.k].filter(i => typeof i === 'string' && Object.hasOwn(cat.productos, i)); } } catch {}
   pinta();
 }
 addEventListener('hashchange', abre);
-try { cat = await (await fetch('datos/catalogo.json')).json(); await abre(); if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); }
+try { cat = await abreCatalogo(); await abre(); if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); }
 catch (err) { console.error(err); app.innerHTML = '<div class="vacio"><h1>No se ha podido abrir</h1><p>Comprueba la conexión y vuelve a cargar la página.</p></div>'; }
