@@ -6,6 +6,7 @@ import ampliacion, { ORIGENES } from './ampliacion.js';
 import masCasa from './mas-casa.js';
 import masMundo from './mas-mundo.js';
 import masDulce from './mas-dulce.js';
+import masAire from './mas-aire.js';
 export { ORIGENES };
 const R = (id, nombre, m, estilo, min, ing, pasos, extra = {}) => ({
   id, nombre, m, estilo, min, pasos, ...extra,
@@ -271,7 +272,8 @@ export const RECETAS = [
   ...ampliacion(R),
   ...masCasa(R),
   ...masMundo(R),
-  ...masDulce(R)
+  ...masDulce(R),
+  ...masAire(R)
 ];
 // Sabores que se preguntan en los gustos y que en las recetas van en «basicos»
 const SABORES = { picante: /guindilla|picante|cayena/, curry: /curry/, comino: /comino/, curcuma: /cúrcuma/, canela: /canela/, pimenton: /pimentón/, jengibre: /jengibre/, cilantro: /cilantro/, perejil: /perejil/, albahaca: /albahaca/, hierbabuena: /hierbabuena/, eneldo: /eneldo/, oregano: /orégano|tomillo|romero/, mostaza: /mostaza/, vinagre: /vinagre/, vino: /vino (blanco|tinto)/, azafran: /azafrán/, encurtido: /pepinillo|alcaparra/, cafe: /café/ };
