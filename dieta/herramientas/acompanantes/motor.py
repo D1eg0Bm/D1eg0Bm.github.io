@@ -11,8 +11,22 @@ def lee(i):return cv2.imread(D+i+'.webp')
 def poli(p):m=np.zeros((H,W),np.uint8);cv2.fillPoly(m,[np.array([(x*10.8,y*8.1) for x,y in p],np.int32)],1);return m>0   # puntos en % de la foto
 def grandes(m,mn):
     k,l,st,_=cv2.connectedComponentsWithStats(m.astype(np.uint8));return np.isin(l,[i for i in range(1,k) if st[i,4]>=mn])
+def plato2(i):
+    """lo mismo que plato() para las fotos con el plato liso y luz de lado (LISOS): la luz se ajusta con una curva y no con un plano"""
+    im=lee(i).astype(np.float32);h=cv2.cvtColor(lee(i),cv2.COLOR_BGR2HSV);l=im.mean(-1);tx=G(np.abs(l-G(l,3)),4)
+    bl=cv2.erode(((h[...,1]<44)&(h[...,2]>140)&(tx<1.7)&(R<333)).astype(np.uint8),E(9))>0;a,b=(X-540)/340,(Y-405)/340;r=a*a+b*b
+    f=lambda m:np.stack([np.ones_like(a[m]),a[m],b[m],a[m]**2,a[m]*b[m],b[m]**2,a[m]**3,a[m]**2*b[m],a[m]*b[m]**2,b[m]**3,r[m]**2,r[m]**3],-1).astype(float)
+    ys,xs=np.nonzero(bl);s=slice(None,None,max(1,len(ys)//20000));m=np.zeros((H,W),bool);m[ys[s],xs[s]]=True;A=f(m);q=im[m].astype(float);w=np.ones(len(q))
+    for _ in range(25):
+        k=np.linalg.solve(A.T@(A*w[:,None])+np.eye(A.shape[1])*.05,A.T@(q*w[:,None]));e=q-A@k;c=np.abs(e-e.mean(-1,keepdims=True)).max(-1);w=1/(1+(e.mean(-1)/6)**2+(c/3)**2)**2
+    u=np.minimum(1,.94/np.maximum(np.sqrt(r),1e-6));a,b=a*u,b*u;r=a*a+b*b   # en el canto la curva se dispara: se sigue con lo último bueno
+    P=(f(np.ones((H,W),bool))@k).reshape(H,W,3).clip(0,255)+RUIDO;d=im-P;c=d-d.mean(-1,keepdims=True);c=np.abs(np.dstack([G(c[...,j],1) for j in range(3)])).sum(-1)
+    com=((c>24)|(np.abs(d).max(-1)>58)|((tx>4)&(c>9)))&(R<336)|((R>=336)&(R<470)&(h[...,1]>70));com=cv2.morphologyEx(com.astype(np.uint8),cv2.MORPH_CLOSE,E(5))>0
+    return P.astype(np.float32),grandes(com,90)
+LISOS=set("""prep-lentejas prep-tortilla v-cottage-huevos k-ramsay k-nosrat t-conejo t-trucha t-migas w-caprese-burrata w-salmon-remolacha t-bacalao-pilpil t-butifarra h-huevos-rellenos h-judias-gambas h-pollo-limon h-tabla-quesos l2-pomelo-gambas dd-bacon dd-labneh dd-besan h2-perrito l2-melocoton-burrata l2-higos-cabra l2-melon-jamon w2-souvlaki w2-lahmacun w2-wakame w2-cobb v2-pasta-sardinas w2-saltimbocca w2-brie-pera w2-chucrut h-prep-fabada l-hojaldre-calabaza x-hummus-pollo v2-bigmac p-bravas p-empanada p-helado a-costillas a-falafel a-bagel-yogur p-croquetas p-tequenos a-patatas-huevos a-perrito a-sandwich a-padron a-lubina a-pulpo a-calamar a-bacaladillas mm-mousse-aguacate a-muslos a-solomillo a-entrecot""".split())
 @functools.lru_cache(None)
 def plato(i):
+    if i in LISOS:return plato2(i)
     im=lee(i).astype(np.float32);h=cv2.cvtColor(lee(i),cv2.COLOR_BGR2HSV);col=(h[...,1]>60)|(h[...,2]<120)
     bl=(h[...,1]<34)&(h[...,2]>150)&(R<335)&(R>120)&~(cv2.dilate(col.astype(np.uint8),E(27))>0)
     if bl.sum()<4000:bl=(h[...,1]<34)&(h[...,2]>150)&(R<335)&(R>250)
@@ -73,6 +87,7 @@ def separa(i,zona,guarda=(),blancoarroz=False):
     # la sombra oscura que dejaba sobre el plato: también se va, salvo la que es del vecino
     f=lee(i).astype(np.float32);l=f.mean(-1);h=cv2.cvtColor(lee(i),cv2.COLOR_BGR2HSV)[...,1];sh=com&~Z&(h<48)&((P-f).mean(-1)>14)&(G(np.abs(l-G(l,3)),3)<3.2)&(R<340);nf=N&~sh
     dz,dn=(cv2.distanceTransform((~m).astype(np.uint8),cv2.DIST_L2,5) if m.any() else np.full((H,W),999.,np.float32) for m in(Z,nf));sh&=(dz<62)&(dz<dn*1.1);sh=cv2.dilate(sh.astype(np.uint8),E(7))>0;sh&=~nf;Z|=sh;N&=~sh
+    if i in LISOS:Z,N=restos(i,Z,N)
     for p in guarda:q=poli(p);N|=q;Z&=~q
     return Z,N,z
 ESC={'arroz':(.36,.62),'quinoa':(.34,.62),'cuscus':(.36,.62),'maiz':(.34,.5),'patata_f':(.42,.62),'boniato_f':(.42,.62),'tomate':(.38,.6),'lechuga':(.42,.66),'cherry':(.4,.62)}
@@ -107,10 +122,28 @@ def sueltas(m,k,sem=0,junta=False):
         if q[y,x]<=0:break
         o.append(((k+'*') if k in UNI else k,mat(e*rg.uniform(.92,1.06),rg.uniform(0,360) if k in UNI else 0,x,y)));w=np.hypot(X-x,Y-y);d=d*np.clip((w-rr*1.55)/(rr*1.1),0,1)
     return o
+def restos(i,Z,N):
+    """puntitas, sombras y reflejos de color de lo que se quita, que quedaban alrededor: también se van. Lo de al lado no se toca"""
+    im=lee(i).astype(np.float32);P,com=plato(i);d=lambda m:cv2.distanceTransform((~m).astype(np.uint8),cv2.DIST_L2,5) if m.any() else np.full((H,W),999.,np.float32)
+    h=cv2.cvtColor(lee(i),cv2.COLOR_BGR2HSV);l=im.mean(-1);tx=G(np.abs(l-G(l,3)),2);ab=cv2.cvtColor(lee(i),cv2.COLOR_BGR2LAB)[...,1:].astype(np.float32);nu=cv2.erode(Z.astype(np.uint8),E(9))>0
+    if not nu.any():return Z,N
+    so=com&~cv2.dilate(Z.astype(np.uint8),E(7)).astype(bool)&((h[...,1]>92)|(h[...,2]<115)|(tx>3.2));so=cv2.morphologyEx(so.astype(np.uint8),cv2.MORPH_OPEN,E(3))
+    an=lambda v:np.arctan2(v[...,1]-128,v[...,0]-128);q=ab[nu];q=q[np.hypot(q[:,0]-128,q[:,1]-128)>14];e=np.exp(1j*an(q)).mean() if len(q) else 1;g=np.angle(np.exp(1j*an(q))/e) if len(q) else np.zeros(1);lo,hi=np.percentile(g,4)-.22,np.percentile(g,96)+.22
+    dz=d(Z);an2=np.angle(np.exp(1j*an(ab))/e);so[(dz<24)&(an2>lo)&(an2<hi)&(tx<3)&(h[...,1]<135)&(h[...,2]>125)]=0   # sombra teñida pegada a lo de al lado
+    k,l,st,_=cv2.connectedComponentsWithStats(so);so=np.zeros((H,W),bool)
+    for j in range(1,k):
+        m=l==j
+        if st[j,4]<120:continue
+        v=np.median(ab[m],0);cr=np.hypot(*(v-128));gr=cv2.distanceTransform(m.astype(np.uint8),cv2.DIST_L2,5).max()
+        if cr<9 and gr<7 and h[...,2][m].mean()>150:continue   # el escalón del plato
+        if dz[m].min()<16 and lo<np.angle(np.exp(1j*an(v))/e)<hi and (st[j,4]<3500 or np.median(tx[m])<2.4):continue
+        so|=m
+    ds=d(so);N=(N&((ds<4)|(ds<dz)))|(so&~Z);c=im-P;c=np.hypot(G(c[...,2]-c[...,0],1.5),G(c[...,1]-c[...,0],1.5));s=((c>4.5)|((P-im).mean(-1)>9))&(dz<60)&(dz<ds)&(R<322)&~N;s=cv2.dilate(s.astype(np.uint8),E(5))>0
+    return Z|(s&~N&(R<322)),N
 def capa(i,m,cosas,arriba=None,vacia=True):
     """capa transparente (BGRA) que, puesta encima de la foto, cambia el acompañante"""
     Z,N,z=m;im=lee(i).astype(np.float32);P,com=plato(i);com=com&~pelado(i)
-    q=cv2.dilate(Z.astype(np.uint8),E(5))>0;som=(cv2.dilate((Z|z).astype(np.uint8),E(41))>0)&~com&(R<340)&((P-im).max(-1)>3);lej=cv2.distanceTransform((~Z).astype(np.uint8),cv2.DIST_L2,5);som=som*np.clip((62-lej)/40,0,1)   # la sombra que dejaba también se va
+    q=cv2.dilate(Z.astype(np.uint8),E(5))>0;som=(cv2.dilate((Z|z).astype(np.uint8),E(41))>0)&~com&(R<(322 if i in LISOS else 340))&((P-im).max(-1)>3);lej=cv2.distanceTransform((~Z).astype(np.uint8),cv2.DIST_L2,5);som=som*np.clip((62-lej)/40,0,1)   # la sombra que dejaba también se va
     P=funde(i,Z|(z&(R<322))) if vacia else P
     ns=G(N,1.0);A=np.clip(G(q,1.3)+G(som*~(cv2.dilate(N.astype(np.uint8),E(15))>0),4),0,1)*(1-ns*.98)*vacia;L=P.copy();ALF=A.copy();so=np.zeros((H,W),np.float32)
     for k,M in cosas+(arriba or []):
