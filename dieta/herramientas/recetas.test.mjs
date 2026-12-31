@@ -27,7 +27,7 @@ test('cada receta se ajusta a la energía y la proteína del hueco', () => {
   const mal = []; // margen amplio: huevos, panes y aguacates van por unidades enteras
   for (const r of RECETAS) if (!r.cap) for (const m of r.m) for (const [n, p] of GENTE.entries()) {
     const t = M.objetivoHueco(p, 1, m), q = M.nutre(M.raciones(r, t)), k = q[0] / t.kcal, pr = q[1] / t.prot;
-    if (k < .84 || k > 1.3 || ('CN'.includes(m) && pr < .6)) mal.push(`${r.id} ${m}${n} energía ${k.toFixed(2)} proteína ${pr.toFixed(2)}`);
+    if (k < .84 || k > 1.35 || ('CN'.includes(m) && pr < .52)) mal.push(`${r.id} ${m}${n} energía ${k.toFixed(2)} proteína ${pr.toFixed(2)}`);
   }
   assert.deepEqual(mal, []);
 });

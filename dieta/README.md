@@ -6,6 +6,7 @@ En familia, comida y cena son las mismas para todos, con la ración de cada uno.
 - Las cantidades se cuadran por persona y día (`cuadraDia`): energía, proteína y entre un 25 y un 35 % de grasa. Se repite tras cada cambio de plato, y con la compra hecha solo usa lo que hay libre en casa. El redondeo a envases se hace en medio, y lo que no va por envase lo compensa.
 
 - `motor.js`: planificador, raciones, envases, lista y despensa.
+- `nutricion.js`: calorías y macros de cada persona, tendencia del peso y gasto medido. `contador.js`: el diario de lo comido. `pcontador.js`: sus pantallas. `datos/fuera.js`: comida y bebida de bar y restaurante.
 - `datos/recetas.js` y `datos/alimentos.js`: recetario y alimentos.
 - `datos/ampliacion.js`, `datos/mas-casa.js`, `datos/mas-mundo.js`, `datos/mas-dulce.js` y `datos/mas-aire.js` (airfryer): platos virales, de cocineros y libros, tradicionales, rápidos de casa, versiones ligeras, de robot y del mundo. Cantidades y pasos propios; solo se cita de dónde sale la idea. Sin marcar, entran dos o tres por semana si encajan con los gustos de todos (`porEstrenar`); los marcados con «Me gusta» entran como uno más. Lo que salió en las últimas seis semanas cuesta más que se repita (`HACE`).
 - `datos/caprichos.js`: pizzas y roscas de horno, fritos de bolsa sin freír, caseros y dulces. Entran solos de vez en cuando: uno salado por semana (de viernes noche a domingo) y un dulce de merienda para cada persona, sin repetir en varias semanas. `con` dice lo que lleva dentro un plato preparado, para respetar los «no lo como».

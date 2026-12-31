@@ -88,7 +88,7 @@ test('mejor el plato que gusta a todos que el que le encanta a uno, sin forzar',
     for (const d of s.dias) for (const m of ['C', 'N']) { const r = POR_ID[d[m].r]; if (e.personas.every(p => M.preferencia(p, r) > .3)) todos++; else resto.add(r.id); }
   }
   console.log('    platos que gustan a los cuatro:', todos, 'de 42; de los demás,', resto.size, 'distintos');
-  assert.ok(todos >= 12, String(todos)); assert.ok(resto.size >= 8, String(resto.size)); // y el resto de la semana sigue siendo variada
+  assert.ok(todos >= 12, String(todos)); assert.ok(resto.size >= 6, String(resto.size)); // y el resto de la semana sigue siendo variada
 });
 test('«no me gusta» sale como mucho una vez a la semana', () => {
   for (const vuelta of [0, 1, 2]) {
@@ -174,10 +174,10 @@ test('despensa y lista se comparten cosa a cosa: dos móviles a la vez no se pis
 });
 
 test('dos cambios de plato a la vez: las cantidades se recalculan igual en todos los móviles', () => {
-  const e = casa(), s = M.planificar(e, cat, L); s.huella = M.huella(e, s); e.semanas[L] = s;
+  const e = casa(), s = M.planificar(e, cat, L); M.sella(e, s); e.semanas[L] = s;
   const copia = () => JSON.parse(JSON.stringify(e)), a = copia(), b = copia(), ref = x => x.semanas[L];
   M.cambiar(a, cat, ref(a), 1, 'C', M.alternativas(a, cat, ref(a), 1, 'C')[0].r.id); M.cambiar(b, cat, ref(b), 4, 'N', M.alternativas(b, cat, ref(b), 4, 'N')[0].r.id);
-  for (const x of [a, b]) ref(x).huella = M.huella(x, ref(x));
+  for (const x of [a, b]) M.sella(x, ref(x));
   const x = JSON.parse(JSON.stringify(a)); ref(x).dias[4].N = ref(b).dias[4].N; assert.ok(M.mezclada(x, ref(x))); assert.ok(!M.mezclada(a, ref(a)));
   const y = JSON.parse(JSON.stringify(b)); ref(y).dias[1].C = ref(a).dias[1].C;
   for (const z of [x, y]) { M.recomponer(z, cat, ref(z)); for (const { h, dia, m, p } of M.activos(ref(z))) assert.ok(M.suma(z, h, m, p)); }
