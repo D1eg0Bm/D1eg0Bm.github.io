@@ -61,6 +61,15 @@ test('lo que a uno «no le gusta» sale solo cuando come fuera; si le gusta, cua
   console.log('    con garbanzos en 6 semanas (cuando falta uno, comiendo juntos): a él «poco» y ella fuera', a, '· él fuera', b, '· a él también le gustan', c);
   assert.deepEqual(a, [0, 0]); assert.ok(b[0] >= 6 && b[1] === 0); assert.ok(c[0] > 0 && c[1] > 0);
 });
+test('mejor el plato que gusta a todos que el que le encanta a uno, sin forzar', () => {
+  const gustos = [{ pollo: 3, arroz: 3 }, { pollo: 3, arroz: 3, merluza: 4 }, { pollo: 3, arroz: 3, ternera: 4 }, { pollo: 3, arroz: 3 }]; let todos = 0, resto = new Set();
+  for (const vuelta of [0, 1, 2]) {
+    const e = casa(ps => { ps.forEach((p, i) => p.gustos = gustos[i]); return ps; }), s = M.planificar(e, cat, L, { vuelta });
+    for (const d of s.dias) for (const m of ['C', 'N']) { const r = POR_ID[d[m].r]; if (e.personas.every(p => M.preferencia(p, r) > .3)) todos++; else resto.add(r.id); }
+  }
+  console.log('    platos que gustan a los cuatro:', todos, 'de 42; de los demás,', resto.size, 'distintos');
+  assert.ok(todos >= 12, String(todos)); assert.ok(resto.size >= 8, String(resto.size)); // y el resto de la semana sigue siendo variada
+});
 test('«no me gusta» sale como mucho una vez a la semana', () => {
   for (const vuelta of [0, 1, 2]) {
     const e = casa(ps => { ps[1].gustos = { pollo: 1 }; for (const p of [ps[0], ps[2], ps[3]]) p.gustos = { pollo: 4 }; return ps; }), s = M.planificar(e, cat, L, { vuelta });

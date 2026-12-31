@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as M from '../motor.js';
+import { temperatura, deMes } from '../estacion.js';
 import { ALIMENTOS as A } from '../datos/alimentos.js';
 import { RECETAS, POR_ID } from '../datos/recetas.js';
 const cat = JSON.parse(readFileSync(new URL('../datos/catalogo.json', import.meta.url)));
@@ -195,6 +196,15 @@ test('la fruta de temporada solo sale en sus meses', () => {
   assert.equal(de(M.planificar(e, cat, L)).size, 0);
   const julio = de(M.planificar(e, cat, '2027-07-05')); assert.ok(julio.size > 0);
   const s = M.planificar(e, cat, L); assert.ok(M.alternativas(e, cat, s, 0, 'N').every(x => x.r.ing.every(i => !A[i.k].temp)));
+});
+test('la época del año inclina el menú, pero no manda', () => {
+  const de = ls => { const t = [0, 0, 0]; for (const l of ls) for (const d of M.planificar(nuevo(), cat, l).dias) for (const m of ['C', 'N']) t[Math.sign(temperatura(POR_ID[d[m].r])) + 1]++; return t; };
+  const inv = de(['2027-01-11', '2027-02-01', '2027-12-06']), ver = de(['2027-07-05', '2027-07-26', '2027-08-16']);
+  console.log('   de cuchara, normales y frescos: invierno', inv, 'verano', ver);
+  assert.ok(inv[0] > ver[0] && ver[2] > inv[2]); assert.ok(inv[1] >= 12 && ver[1] >= 12);
+  assert.equal(deMes('calabaza', '2027-01-11'), 1); assert.equal(deMes('calabaza', '2027-06-07'), -1); assert.equal(deMes('mandarina', '2027-08-09'), -1); assert.equal(deMes('platano', '2027-08-09'), 0);
+  const julio = M.planificar(nuevo(), cat, '2027-07-12').dias.map(d => d.C.postre); assert.ok(!julio.includes('mandarina') && !julio.includes('naranja'));
+  for (const n of ['h-francesa', 'h-pizza-york']) assert.equal(temperatura(POR_ID[n]), 0, n); // «jamón cocido» no es un cocido
 });
 test('los sabores de los básicos también cuentan', () => {
   const p = yo(nuevo({}, { curry: 0, picante: 1 })), con = k => RECETAS.filter(r => r.sab.includes(k)), fijo = r => !M.cambiosDe(r).picante;
