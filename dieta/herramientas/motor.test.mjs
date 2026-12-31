@@ -145,7 +145,7 @@ test('no se repite proteína el mismo día y las sustituciones tienen sentido', 
 });
 
 test('los platos nuevos esperan a que los marques', () => {
-  const nuevos = s => s.dias.flatMap(d => huecos(d).map(([h]) => h.r)).filter(r => r && POR_ID[r].o);
+  const nuevos = s => s.dias.flatMap(d => huecos(d).map(([h]) => h.r)).filter(r => r && POR_ID[r].o && !POR_ID[r].cap);
   for (const p of PERFILES) assert.deepEqual(nuevos(planifica(nuevo(p))), []);
   const e = nuevo(), q = yo(e); M.marcar(q, 't-pisto', 1); M.marcar(q, 'w-larb', -2); assert.equal(M.marcaDe(q, 't-pisto'), 1); assert.equal(M.marcaDe(q, 'w-larb'), -2); assert.ok(!M.permitida(q, POR_ID['w-larb']));
   M.marcar(q, 'w-larb', -1); assert.equal(M.marcaDe(q, 'w-larb'), -1); assert.ok(M.permitida(q, POR_ID['w-larb'])); M.marcar(q, 't-pisto', 2); assert.equal(M.marcaDe(q, 't-pisto'), 2);
@@ -197,9 +197,9 @@ test('la fruta de temporada solo sale en sus meses', () => {
   const s = M.planificar(e, cat, L); assert.ok(M.alternativas(e, cat, s, 0, 'N').every(x => x.r.ing.every(i => !A[i.k].temp)));
 });
 test('los sabores de los básicos también cuentan', () => {
-  const p = yo(nuevo({}, { curry: 0, picante: 1 })), con = k => RECETAS.filter(r => r.sab.includes(k));
+  const p = yo(nuevo({}, { curry: 0, picante: 1 })), con = k => RECETAS.filter(r => r.sab.includes(k)), fijo = r => !M.cambiosDe(r).picante;
   for (const k in A) if (A[k].sabor) assert.ok(con(k).length, k);
-  assert.ok(con('curry').every(r => !M.permitida(p, r))); assert.ok(con('picante').every(r => M.molesta(p, r)));
+  assert.ok(con('curry').every(r => !M.permitida(p, r))); assert.ok(con('picante').some(fijo) && con('picante').every(r => M.molesta(p, r) === fijo(r)));
   const r = con('cilantro')[0], q = yo(nuevo()), antes = M.preferencia(q, r); q.gustos.cilantro = 4; assert.ok(M.preferencia(q, r) > antes);
 });
 test('cada alimento de los gustos sirve para algo y se encuentra por su nombre', () => {
@@ -210,4 +210,52 @@ test('cada alimento de los gustos sirve para algo y se encuentra por su nombre',
 });
 test('la fruta que te encanta también sale de postre', () => {
   const s = M.planificar(nuevo({}, { uva: 4, mandarina: 0, manzana: 0, naranja: 0 }), cat, L); assert.ok(s.dias.some(d => d.C.postre === 'uva'));
+});
+
+// ——— Acompañantes que se cambian solos
+test('si no gusta un acompañante, el plato se queda con otro', () => {
+  const p = yo(nuevo({}, { brocoli: 0 })), r = POR_ID['pollo-arroz'], s = M.arreglo([p], r, L), h = { r: r.id, subs: s };
+  assert.ok(s.brocoli && s.brocoli !== 'brocoli'); assert.ok(M.permitida(p, r, s)); assert.ok(!/brócoli/i.test(M.nombrePlato(h) + M.pasosPlato(h).join()));
+  assert.ok(M.nombrePlato(h).startsWith('Pollo a la plancha con arroz y '));
+  assert.deepEqual(M.arreglo([yo(nuevo())], r, L), {}); assert.equal(M.nombrePlato({ r: r.id, subs: {} }), r.nombre); assert.equal(M.pasosPlato({ r: r.id, subs: {} }), r.pasos);
+});
+test('lo que define el plato no se cambia', () => {
+  const no = (k, id) => assert.equal(M.arreglo([yo(nuevo({}, { [k]: 0 }))], POR_ID[id], L), null, id + ' sin ' + k);
+  no('pollo', 'pollo-arroz'); no('garbanzo', 'garbanzos-espinacas'); no('calabacin', 'crema-calabacin'); no('patata', 't-ensaladilla'); no('berenjena', 't-escalivada');
+});
+test('con cualquier gusto, lo que no se come no aparece por ningún lado', () => {
+  const mal = [];
+  for (const k in A) { const p = yo(nuevo({}, { [k]: 0 })); for (const r of RECETAS) {
+    if (!r.ing.some(i => i.k === k) && !r.sab.includes(k)) continue;
+    const s = M.arreglo([p], r, L); if (!s) continue; const h = { r: r.id, subs: s }, t = [M.nombrePlato(h), ...M.pasosPlato(h), M.basicosPlato(h)].join(' | ');
+    if (M.ingredientes(r, s).some(i => i.k === k) || t.includes(`{${k}}`) || /undefined|[\u0001-\u0008]/.test(t)) mal.push(r.id + ' ' + k);
+    const van = new Set(M.ingredientes(r, s).map(i => i.k)); for (const [, x] of t.matchAll(/\{(\w+)\}/g)) if (!van.has(x)) mal.push(`${r.id}: el paso cita ${x}`);
+    if (van.size !== r.ing.length) mal.push(r.id + ': repite ingrediente');
+  } }
+  assert.deepEqual(mal, []);
+});
+test('en familia, el cambio vale para todos los que comen', () => {
+  const e = nuevo({}, { brocoli: 0, cebolla: 0, tomate: 1 }), b = { ...M.nuevaPersona('B', perfil()), id: 'b2', gustos: { judia: 0, lechuga: 0, puerro: 1, pimrojo: 0 } }; e.personas.push(b);
+  const s = M.planificar(e, cat, L); let n = 0;
+  s.dias.forEach((d, i) => M.MOMENTOS.forEach(m => (M.compartido(m) ? [[d[m], null]] : Object.entries(d[m]).map(([p, h]) => [h, p])).forEach(([h, p]) => { n += Object.keys(h.subs).length; for (const q of M.comen(e, h, m, p)) assert.ok(M.permitida(q, POR_ID[h.r], h.subs), h.r); assert.ok(Object.values(h.subs).every(k => !h.ing[k] || h.ing[k] > 0)); })));
+  assert.ok(n > 0); const lis = M.lista(e, cat, s).map(x => x.k); assert.ok(!lis.includes('brocoli') && !lis.includes('pimrojo'));
+});
+// ——— Caprichos
+const capr = s => s.dias.flatMap((d, i) => huecos(d).filter(([h]) => h.r && !h.fuera && POR_ID[h.r].cap).map(([h, m]) => ({ i, m, r: h.r })));
+test('un capricho salado y un dulce a la semana, en fin de semana y sin repetir', () => {
+  const e = nuevo(), vistos = []; let l = L;
+  for (let n = 0; n < 4; n++) {
+    const s = M.planificar(e, cat, l), c = capr(s), sal = c.filter(x => M.compartido(x.m)), dul = c.filter(x => x.m === 'M'); e.semanas[l] = s;
+    assert.equal(sal.length, 1); assert.equal(dul.length, 1); assert.ok(c.every(x => x.i > 3)); vistos.push(sal[0].r); l = M.sumaDias(l, 7);
+  }
+  assert.equal(new Set(vistos).size, 4);
+});
+test('los caprichos respetan los gustos, lo de fuera y lo marcado', () => {
+  const cerdo = nuevo({}, { cerdo: 0, bacon: 0, york: 0, jamon: 0 }); for (let v = 0; v < 6; v++) for (const { r } of capr(M.planificar(cerdo, cat, L, { vuelta: v }))) assert.ok(!(POR_ID[r].con || []).some(k => ['cerdo', 'bacon', 'york', 'jamon'].includes(k)), r);
+  const fuera = Object.fromEntries(['4N', '5C', '5N', '6C', '6N'].map(k => [k, 1])); assert.ok(!capr(M.planificar(nuevo(), cat, L, { fuera })).some(x => M.compartido(x.m)));
+  const e = nuevo(); for (const r of RECETAS) if (r.cap) M.marcar(yo(e), r.id, -1); assert.deepEqual(capr(M.planificar(e, cat, L)), []);
+});
+test('al cambiar un plato normal, los caprichos no salen los primeros; al cambiar un capricho, sí', () => {
+  const e = nuevo(), s = M.planificar(e, cat, L), { i, m } = capr(s).find(x => M.compartido(x.m));
+  assert.ok(M.alternativas(e, cat, s, 0, 'N').slice(0, 5).every(a => !a.r.cap)); assert.ok(M.alternativas(e, cat, s, i, m).slice(0, 3).every(a => a.r.cap));
 });

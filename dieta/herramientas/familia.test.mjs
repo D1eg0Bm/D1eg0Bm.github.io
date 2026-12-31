@@ -103,7 +103,7 @@ test('perfil sencillo sin peso', () => {
 });
 test('alguien entra o sale de casa a mitad de semana', () => {
   const e = casa(ps => ps.slice(0, 3)), s = M.planificar(e, cat, L); e.semanas[L] = s;
-  const veto = POR_ID[s.dias[4].N.r].ing.find(i => i.r === 'p').k; // algo que hay en la cena del viernes
+  const veto = POR_ID[s.dias[4].N.r].ing.reduce((a, i) => a || (i.r && i.k), ''); // algo que hay en la cena del viernes
   const madre = { ...gente()[3], fuera: { '3C': 1 }, gustos: { [veto]: 0 } }; e.personas.push(madre); M.sumarPersona(e, cat, s, madre, 2);
   for (const d of s.dias.slice(2)) for (const m of ['C', 'N']) if (!d[m].no.madr && d[m].r) assert.ok(!POR_ID[d[m].r].ing.some(i => i.k === veto), `${d[m].r} lleva ${veto}`);
   assert.ok(s.dias[2].D.madr.r && !s.dias[1].D.madr.r); assert.ok(s.dias[2].C.por.madr && !s.dias[1].C.por.madr && s.dias[3].C.no.madr);

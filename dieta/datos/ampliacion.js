@@ -1,7 +1,7 @@
 // Ampliación del recetario: virales, cocineros, tradicionales y del mundo.
 // Los pasos y las cantidades son propios. «De dónde viene» cita la idea del plato, no copia la receta.
 // N(origen, de dónde viene, …lo mismo que en recetas.js)
-export const ORIGENES = { A: 'Airfryer', V: 'Virales', K: 'Cocineros y libros', T: 'Tradicionales', H: 'Rápidas de casa', L: 'Versiones ligeras', X: 'Con robot', W: 'Del mundo' };
+export const ORIGENES = { P: 'Caprichos', A: 'Airfryer', V: 'Virales', K: 'Cocineros y libros', T: 'Tradicionales', H: 'Rápidas de casa', L: 'Versiones ligeras', X: 'Con robot', W: 'Del mundo' };
 export default R => {
   const N = (o, u, id, nombre, m, estilo, min, ing, pasos, extra) => ({ ...R(id, nombre, m, estilo, min, ing, pasos, extra), o, u });
   return [

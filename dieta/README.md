@@ -7,6 +7,8 @@ En familia, comida y cena son las mismas para todos, con la ración de cada uno.
 - `motor.js`: planificador, raciones, envases, lista y despensa.
 - `datos/recetas.js` y `datos/alimentos.js`: recetario y alimentos.
 - `datos/ampliacion.js`, `datos/mas-casa.js`, `datos/mas-mundo.js`, `datos/mas-dulce.js` y `datos/mas-aire.js` (airfryer): platos virales, de cocineros y libros, tradicionales, rápidos de casa, versiones ligeras, de robot y del mundo. Cantidades y pasos propios; solo se cita de dónde sale la idea. No entran solos en el menú hasta marcarlos con «Me gusta».
+- `datos/caprichos.js`: pizzas y roscas de horno, fritos de bolsa sin freír, caseros y dulces. Entran solos de vez en cuando: uno salado por semana (de viernes noche a domingo) y un dulce de merienda para cada persona, sin repetir en varias semanas. `con` dice lo que lleva dentro un plato preparado, para respetar los «no lo como».
+- `cambios.js`: si a alguien no le gusta un acompañante, el plato se queda y entra otro parecido. Decide qué se puede cambiar en cada receta y reescribe el nombre, los pasos y la lista.
 - Los gustos preguntan por todos los alimentos de `datos/alimentos.js`, y cada uno se usa en alguna receta. Los que llevan `sabor` (picante, curry, cilantro…) salen de los básicos de cada plato. Los que llevan `temp` son fruta de temporada: solo salen en sus meses y no tienen precio.
 - `probar.js`: pantalla para marcar platos y copiar el resultado.
 - `nube.js`: la familia en tiempo real con Firebase (Firestore y acceso anónimo). Se activa poniendo el `firebaseConfig` en `nube-config.js`. Las reglas de Firestore están en `herramientas/firestore.rules`. `vendor/firebase.js` es el SDK de Firebase 11.10 empaquetado con esbuild (Apache 2.0), para no depender de otros servidores.

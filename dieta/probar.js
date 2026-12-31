@@ -6,8 +6,9 @@ import { esc, minus, ico, aviso, fotoPlato } from './comun.js';
 
 const FILTROS = [['', 'Todos'], ...Object.entries(ORIGENES), ['D', 'Desayunos'], ['M', 'Meriendas'], ['B', 'Los de siempre']];
 const de = r => r.o || 'B';
-// No se pregunta por platos que llevan algo que no quieres comer
-const sirve = (e, r) => r.ing.every(i => e.gustos[i.k] !== 0) && r.sab.every(k => e.gustos[k] !== 0);
+// No se pregunta por platos que llevan algo que no quieres comer, salvo que sea un acompañante que se puede cambiar
+const lunes = M.lunesDe(M.iso(new Date())), subsDe = (e, r) => M.arreglo([e], r, lunes), sirve = (e, r) => !!subsDe(e, r);
+const nombreDe = (e, r) => M.nombrePlato({ r: r.id, subs: subsDe(e, r) || {} });
 // Los nuevos primero, alternando de dónde vienen para que no salgan todos seguidos del mismo tipo
 const ORDEN = (() => {
   const g = {}; for (const r of RECETAS) (g[de(r)] ??= []).push(r);
@@ -30,11 +31,12 @@ export function creaProbar({ app, estado, guarda, fi, volver }) {
   const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const visibles = () => ORDEN.filter(r => sirve(estado(), r) && (!filtro || de(r) === filtro || r.m === filtro));
   const rellena = () => { cola = visibles().filter(r => !M.marcaDe(estado(), r.id)).map(r => r.id); };
-  const lista = r => { const n = r.ing.map(i => minus(ALIMENTOS[i.k].nombre)); return n.length > 7 ? `${n.slice(0, 6).join(', ')} y ${n.length - 6} más` : n.join(', '); };
+  const lista = r => { const n = M.ingredientes(r, subsDe(estado(), r) || {}).map(i => minus(ALIMENTOS[i.k].nombre)); return n.length > 7 ? `${n.slice(0, 6).join(', ')} y ${n.length - 6} más` : n.join(', '); };
+  const dibuja = (r, sizes) => { const k = M.ingredientes(r, subsDe(estado(), r) || {}).map(i => i.k); return fotoPlato(r.id, k, fi, sizes, k.some((x, i) => x !== r.ing[i].k && (r.ing[i].r || r.ing[i].g >= 40))); };
   const cuando = r => ({ CN: 'Comida o cena', C: 'Comida', N: 'Cena', D: 'Desayuno', M: 'Merienda' })[r.m];
 
-  const tarjeta = (r, clase) => `<article class="carta ${clase}" ${clase === 'sig' ? 'aria-hidden="true"' : ''}>${fotoPlato(r.id, r.ing.map(i => i.k), fi, '(min-width: 620px) 580px, 100vw')}
-    <div class="txt"><p class="suave">${cuando(r)}, ${r.min} min</p><h2>${esc(r.nombre)}</h2><p class="suave lleva">${esc(lista(r))}</p></div>
+  const tarjeta = (r, clase) => `<article class="carta ${clase}" ${clase === 'sig' ? 'aria-hidden="true"' : ''}>${dibuja(r, '(min-width: 620px) 580px, 100vw')}
+    <div class="txt"><p class="suave">${cuando(r)}, ${r.min} min</p><h2>${esc(nombreDe(estado(), r))}</h2><p class="suave lleva">${esc(lista(r))}</p></div>
     <span class="sello si" aria-hidden="true">Me gusta</span><span class="sello no" aria-hidden="true">No me gusta</span></article>`;
 
   function cuenta() {
@@ -107,7 +109,7 @@ export function creaProbar({ app, estado, guarda, fi, volver }) {
   }
   // En la lista, cada botón tiene dos niveles: un toque «Me gusta», otro «Me encanta»; un toque «No me gusta», otro «No lo como»
   const dice = { 2: 'Te encanta', 1: 'Te gusta', [-1]: 'No te gusta', [-2]: 'No lo comes' };
-  const fila = r => { const v = M.marcaDe(estado(), r.id); return `<li class="marcaf"><span class="fila">${fotoPlato(r.id, r.ing.map(i => i.k), fi)}<span><b>${esc(r.nombre)}</b><small>${cuando(r)}, ${r.min} min</small><small class="dicho">${dice[v] || ''}</small></span></span><span class="dos" role="group" aria-label="${esc(r.nombre)}">${[[-1, 'cerrar', 'No me gusta', 'No lo como'], [1, 'corazon', 'Me gusta', 'Me encanta']].map(([n, i, t, t2]) => { const on = Math.sign(v) === n, mas = on && Math.abs(v) === 2; return `<button type="button" class="redondo ${n > 0 ? 'si' : 'no'} ${mas ? 'mas' : ''}" data-p="fila" data-id="${r.id}" data-v="${n}" aria-pressed="${on}" aria-label="${on && !mas ? `${t}. Otro toque: ${t2.toLowerCase()}` : mas ? t2 : t}">${ico(i)}</button>`; }).join('')}</span></li>`; };
+  const fila = r => { const v = M.marcaDe(estado(), r.id), nom = esc(nombreDe(estado(), r)); return `<li class="marcaf"><span class="fila">${dibuja(r)}<span><b>${nom}</b><small>${cuando(r)}, ${r.min} min</small><small class="dicho">${dice[v] || ''}</small></span></span><span class="dos" role="group" aria-label="${nom}">${[[-1, 'cerrar', 'No me gusta', 'No lo como'], [1, 'corazon', 'Me gusta', 'Me encanta']].map(([n, i, t, t2]) => { const on = Math.sign(v) === n, mas = on && Math.abs(v) === 2; return `<button type="button" class="redondo ${n > 0 ? 'si' : 'no'} ${mas ? 'mas' : ''}" data-p="fila" data-id="${r.id}" data-v="${n}" aria-pressed="${on}" aria-label="${on && !mas ? `${t}. Otro toque: ${t2.toLowerCase()}` : mas ? t2 : t}">${ico(i)}</button>`; }).join('')}</span></li>`; };
 
   function vista() {
     const uno = modo === 'uno';
