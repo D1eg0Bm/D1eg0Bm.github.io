@@ -25,13 +25,14 @@ def marcas():
         for p in r.split(';'):
             p=p.strip();h,_,t=p.partition(' ');o.append((i,'E' if h[:2]=='E:' else h[0] if h[0] in '^?~' else '=',h[2:].split('+') if h[:2]=='E:' else [h.lstrip('^?~')],pol(t) if t else [],pol(t,True)))
     return o
+hojas=lambda k:(['lechuga'] if k=='repollo' else [])+HOJAS
 def subs(i,k):
     d=LI[i];c=next((x['c'] for x in d['ks'] if x['k']==k),None)
     if c is None:return []
     tiene={x['k'] for x in d['ks']}|set(ING[d['id']]);r=d['id']
     if k in FRUTA and r not in PALITOS and not (k=='mango' and 'arroz' in ING[r]):v=FRUTA
     elif k in HIDRATO or k in('pasta','mazorca'):v=HIDRATO if set(c)&{'arroz','quinoa'} else ['patata','boniato']   # dentro de un guiso, solo otro tubérculo
-    elif k in('mango','papaya'):v=[]
+    elif k in('mango','papaya'):v='mango pina naranja platano pera kiwi fresa'.split() if 'papaya'==k else 'pina naranja platano pera'.split()
     elif r in PALITOS:v=['pepino','pimrojo','zanahoria','cherry']
     elif crudo(k,c,r) and r not in CALDO:v=CRUDO
     else:v=COCIDO
@@ -70,7 +71,7 @@ def hace(t):
         ms=[separa(rid,p,gu,ba) for p in ps];ZZ=np.logical_or.reduce([m[0] for m in ms]);ms=[(m[0],m[1]&~ZZ,m[2]) for m in ms];U=(ZZ,np.logical_and.reduce([m[1] for m in ms])&~ZZ,np.logical_or.reduce([m[2] for m in ms]))
     else:ms=[separa(rid,ps[0],gu,ba)];U=ms[0]
     if tipo=='E':
-        for b in [ks[0]]+[x for x in HOJAS if x not in ING[rid]]:
+        for b in [ks[0]]+[x for x in hojas(ks[0]) if x not in ING[rid]]:
             if not falta(f'{rid}-{ks[0]}-{b}'):continue
             cs=[]
             for m in ms:q='zanahoria_r' if b=='zanahoria' else b;v,s,g,x,y,ax,c=llena(m,q,GG(b));cs.append((q,mat(s,g,x,y,ax)))
@@ -78,7 +79,7 @@ def hace(t):
         k=ks[1];tops=[(k,'zanahoria_r' if k=='zanahoria' else 'cherry' if k=='tomate' and 'pizza' in d['n'].lower()+rid else k)]+[(s,'zanahoria_r' if s=='zanahoria' else s) for s in ENCIMA if s not in ING[rid]]
         for s,x in tops:
             if not falta(f'{rid}-{k}-{s}'):continue
-            o.append(guarda(f'{rid}-{k}-{s}',capa(rid,U,[],sueltas(U,x),vacia=False)))
+            o.append(guarda(f'{rid}-{k}-{s}',capa(rid,U,[],sueltas(U,x,junta=ks[0]=='repollo'),vacia=False)))
     else:
         for s,x in subs(i,ks[0]):
             if not falta(f'{rid}-{ks[0]}-{s}'):continue

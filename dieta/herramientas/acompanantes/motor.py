@@ -95,13 +95,13 @@ def llena(m,k,giros,smax=.72):
     return mej
 UNI={'tomate':(148,.30),'cherry':(79.7,.36),'pepino':(107.6,.37)}  # una rodaja suelta: radio y tamaño
 def unidad(k):return pila('rodaja-'+k)
-def sueltas(m,k,sem=0):
+def sueltas(m,k,sem=0,junta=False):
     # reparte rodajas por la ensalada, separadas entre sí y lejos del borde
     Z,N,z=m;d=cv2.distanceTransform((Z|((cv2.dilate(Z.astype(np.uint8),E(15))>0)&~N)).astype(np.uint8),cv2.DIST_L2,5);rg=np.random.default_rng(7+sem)
     if k not in UNI:
-        n=2 if k=='zanahoria_r' and Z.sum()>30000 else 1;e=.15 if k=='zanahoria_r' else float(np.clip(d.max()/350*1.12,.2,.36));rr=350*e
+        junta=junta or k!='zanahoria_r';n=2 if not junta and Z.sum()>30000 else 1;e=.15 if not junta else float(np.clip(d.max()/350*1.12,.2,.36));rr=350*e
     else:e=UNI[k][1];rr=UNI[k][0]*e;n=int(np.clip(Z.sum()/(np.pi*rr*rr)*.30,2,7))
-    d=np.where(d>rr*(.75 if k in UNI or k=='zanahoria_r' else .5),d,0);o=[]
+    d=np.where(d>rr*(.75 if k in UNI or not junta else .5),d,0);o=[]
     for _ in range(n):
         q=d*(1+.35*rg.random(d.shape));y,x=np.unravel_index(q.argmax(),q.shape)
         if q[y,x]<=0:break

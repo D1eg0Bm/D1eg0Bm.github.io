@@ -283,7 +283,8 @@ test('al cambiar judías verdes no queda «brócoli verdes»', () => {
 });
 test('toda la fruta con foto entra donde hay fruta a un lado, con su texto y su ración', () => {
   const F = ['mandarina', 'kiwi', 'manzana', 'fresa', 'naranja', 'pera', 'platano', 'uva', 'pina', 'mango', 'arandano', 'frambuesa'];
-  let n = 0; for (const id in CAPAS) for (const z of CAPAS[id].split('|')) { const [k, v] = z.split(':'); if (!F.includes(k)) continue; n++; for (const x of F) if (!POR_ID[id].ing.some(i => i.k === x)) assert.ok(v.split(' ').includes(x), `${id} ${k} → ${x}`); }
+  let n = 0; for (const id in CAPAS) for (const z of CAPAS[id].split('|')) { const [k, v] = z.split(':'); if (!F.includes(k) || k === 'mango') continue; n++; // el mango va en platos salados: solo se cambia por la fruta que les pega
+    for (const x of F) if (!POR_ID[id].ing.some(i => i.k === x)) assert.ok(v.split(' ').includes(x), `${id} ${k} → ${x}`); }
   assert.ok(n > 20);
   const todo = F.flatMap(x => ['p-mochis', 'p-fondue'].flatMap(r => M.pasosPlato({ r, subs: { mandarina: x } }))).join(' ');
   assert.ok(!/(uvas|plátano|kiwi|fresas|piña|mango|arándanos|frambuesas) en gajos/.test(todo) && /naranja en gajos/.test(todo), todo);
