@@ -434,11 +434,11 @@ export function quitarPersona(e, cat, sem, id, desde = 0) {
 // simultáneos, la huella no coincide y se recalcula: como el cálculo es el mismo en todos los móviles, todos llegan al mismo resultado.
 // El primer carácter es la versión del cálculo. Una semana de una versión anterior se recalcula; una de una versión posterior no se toca,
 // para que un móvil sin actualizar y otro actualizado no estén rehaciéndosela el uno al otro.
-const VERSION = 4;
+const VERSION = 5;
 export function huella(e, sem) {
   const orden = o => Object.entries(o || {}).sort((a, b) => alfa(a[0], b[0])), gente = [...e.personas].sort((a, b) => alfa(a.id, b.id));
   return VERSION + (semillaDe(JSON.stringify([
-    gente.map(({ id, perfil: p }) => p.simple ? [id, p.simple, p.sexo, p.edad, p.dieta || '', (p.entrenos || []).join('')] : [id, p.sexo, p.edad, p.altura, p.peso, p.objetivo, p.actividad, (p.entrenos || []).join(''), p.ritmo || '', p.dieta || '', p.tipo || '', p.minutos || 0, p.grasa || 0, p.gasto?.k || 0]),
+    gente.map(({ id, perfil: p }) => p.simple ? [id, p.simple, p.sexo, p.edad, p.dieta || '', (p.entrenos || []).join('')] : [id, p.sexo, p.edad, p.altura, p.peso, p.objetivo, p.actividad, (p.entrenos || []).join(''), p.ritmo || '', p.dieta || '', p.tipo || '', p.minutos || 0, p.grasa || 0, p.gasto?.k || 0, ...(p.pct || p.meta || p.prog || p.mio || p.prot || p.suelo || p.rep ? [p.pct || 0, p.meta?.kg || 0, p.prog || '', p.mio?.kcal || 0, p.mio?.prot || 0, p.mio?.grasa || 0, p.prot || '', p.suelo || '', (p.rep || []).join()] : [])]),
     todos(sem).filter(x => !x.h.hecho).map(({ h, dia, m, p }) => [dia, m, p, h.r, h.fuera ? 1 : 0, h.postre, orden(h.subs), Object.keys(h.no || {}).filter(id => personaDe(e, id)).sort()]).sort((a, b) => alfa(a.join(), b.join())),
     orden(sem.compra.elegidos)
   ])) >>> 0).toString(36);

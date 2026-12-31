@@ -9,6 +9,8 @@ import { creaProbar, sinMarcar, marcados } from './probar.js';
 import { creaNube, canon } from './nube.js';
 import { creaContador, DIETAS, textoRitmo } from './pcontador.js';
 import { limpiaDiario } from './contador.js';
+import { creaProgreso } from './pprogreso.js';
+import * as V from './privado.js';
 import { MINUTOS, tendencia } from './nutricion.js';
 import { nombreCorto } from './cambios.js';
 
@@ -52,10 +54,14 @@ function limpiaPerfil(p) {
   if (!p || typeof p !== 'object') return null;
   const entrenos = [0, 1, 2, 3, 4, 5, 6].map(i => p.entrenos?.[i] ? 1 : 0), sexo = elige(p.sexo, ['h', 'm', 'x'], 'x');
   if (p.simple) return { simple: elige(p.simple, ['p', 'n', 'g'], 'n'), sexo, edad: num(p.edad, 14, 100, 40), actividad: elige(p.actividad, ['poca', 'media', 'alta'], 'media'), entrenos, pesos: [], ...(tiene(DIETAS, p.dieta) ? { dieta: p.dieta } : {}) };
-  return { sexo, edad: num(p.edad, 14, 100, 30), altura: num(p.altura, 120, 230, 170), peso: num(p.peso, 35, 250, 70), objetivo: elige(p.objetivo, ['perder', 'mantener', 'ganar', 'recomponer'], 'mantener'), actividad: elige(p.actividad, ['poca', 'media', 'alta'], 'media'), entrenos, pesos: (Array.isArray(p.pesos) ? p.pesos : []).filter(x => F.test(x?.f) && num(x.kg, 35, 250, 0)).slice(-200),
+  return { sexo, edad: num(p.edad, 14, 100, 30), altura: num(p.altura, 120, 230, 170), peso: num(p.peso, 35, 250, 70), objetivo: elige(p.objetivo, ['perder', 'mantener', 'ganar', 'recomponer'], 'mantener'), actividad: elige(p.actividad, ['poca', 'media', 'alta'], 'media'), entrenos, pesos: (Array.isArray(p.pesos) ? p.pesos : []).filter(x => F.test(x?.f) && num(x.kg, 35, 250, 0)).slice(-500),
     // Lo que se pregunta para afinar: el ritmo, los entrenos, la dieta, la grasa corporal y el gasto ya medido
     ...(['suave', 'medio', 'rapido'].includes(p.ritmo) ? { ritmo: p.ritmo } : {}), ...(['fuerza', 'mixto', 'cardio'].includes(p.tipo) ? { tipo: p.tipo } : {}), ...(MINUTOS.includes(p.minutos) ? { minutos: p.minutos } : {}), ...(tiene(DIETAS, p.dieta) ? { dieta: p.dieta } : {}), ...(num(p.grasa, 3, 60, 0) ? { grasa: Number(p.grasa) } : {}),
-    ...(num(p.gasto?.k, 800, 7000, 0) && F.test(p.gasto.f) ? { gasto: { k: Number(p.gasto.k), f: p.gasto.f } } : {}), ...(F.test(p.revisa) ? { revisa: p.revisa } : {}) };
+    ...(num(p.gasto?.k, 800, 7000, 0) && F.test(p.gasto.f) ? { gasto: { k: Number(p.gasto.k), f: p.gasto.f } } : {}), ...(F.test(p.revisa) ? { revisa: p.revisa } : {}),
+    // Lo que se elige en Progreso: peso al que se quiere llegar, ritmo exacto y programa
+    ...(num(p.pct, .05, 1, 0) ? { pct: Number(p.pct) } : {}), ...(num(p.meta?.kg, 35, 250, 0) && num(p.meta.de, 35, 250, 0) && F.test(p.meta.f) ? { meta: { kg: Number(p.meta.kg), de: Number(p.meta.de), f: p.meta.f } } : {}),
+    ...(['medias', 'manual'].includes(p.prog) ? { prog: p.prog } : {}), ...(p.mio && num(p.mio.prot, 20, 500, 0) && num(p.mio.grasa, 15, 45, 0) ? { mio: { prot: Number(p.mio.prot), grasa: Number(p.mio.grasa), ...(num(p.mio.kcal, 800, 7000, 0) ? { kcal: Number(p.mio.kcal) } : {}) } } : {}),
+    ...(['baja', 'media', 'muyalta'].includes(p.prot) ? { prot: p.prot } : {}), ...(p.suelo === 'bajo' ? { suelo: 'bajo' } : {}), ...(Array.isArray(p.rep) && p.rep.length === 7 && p.rep.every(x => num(x, -400, 400, null) !== null) ? { rep: p.rep.map(Number) } : {}) };
 }
 const limpiaGustos = (g, max) => Object.fromEntries(Object.keys(g || {}).filter(k => tiene(ALIMENTOS, k)).map(k => [k, num(g[k], 0, max, 2)]));
 const limpiaNotas = n => Object.fromEntries(Object.keys(n || {}).filter(k => tiene(POR_ID, k)).map(k => [k, num(n[k], -3, 3, 0)]));
@@ -98,10 +104,10 @@ function limpia(o) {
   return n;
 }
 // Toda acción que cambia algo pasa por aquí, así cualquier cambio se puede deshacer
-function cambia(fn, texto) {
+function cambia(fn, texto, alDeshacer) {
   const antes = JSON.stringify(e), v = version, r = fn(); guarda(); pinta();
   const t = typeof texto === 'function' ? texto(r) : texto;
-  if (t) aviso(t, 'Deshacer', () => deshaz(antes, v));
+  if (t) aviso(t, 'Deshacer', () => { deshaz(antes, v); alDeshacer?.(); });
   return r;
 }
 // Si mientras tanto ha cambiado algo otra persona, deshacer pisaría su cambio
@@ -149,7 +155,7 @@ function quienes(h, m, todos = true) {
 }
 
 // ——— Pantallas
-const PEST = [['hoy', 'Hoy'], ['semana', 'Semana'], ['lista', 'Lista'], ['despensa', 'Despensa'], ['perfil', 'Perfil']];
+const PEST = [['hoy', 'Hoy'], ['semana', 'Semana'], ['lista', 'Lista'], ['despensa', 'Despensa'], ['progreso', 'Progreso'], ['perfil', 'Perfil']];
 function pinta() {
   barra.hidden = !e?.personas.length || pest === 'probar';
   if (!e?.personas.length) return;
@@ -158,11 +164,12 @@ function pinta() {
   pintado = hoy();
   if (pest === 'probar') { probar.pinta(); document.title = '¿Qué te gusta? | MyDiet'; return; }
   if (pest === 'contador') { repinta(app, contador.vista()); document.title = 'Contador | MyDiet'; return; }
-  repinta(app, { hoy: vHoy, semana: vSemana, lista: vLista, despensa: vDespensa, perfil: vPerfil }[pest]());
-  document.title = `${PEST.find(p => p[0] === pest)[1]} | MyDiet`;
+  repinta(app, { hoy: vHoy, semana: vSemana, lista: vLista, despensa: vDespensa, progreso: progreso.vista, perfil: vPerfil }[pest]());
+  document.title = `${pest === 'progreso' && progreso.titulo() || PEST.find(p => p[0] === pest)[1]} | MyDiet`; if (pest === 'progreso') progreso.tras();
 }
 const probar = creaProbar({ app, estado: () => yo(), guarda, fi: (k, tam) => fi(k, tam), volver: () => { ir('perfil'); $('[data-a=probar]', app).focus({ preventScroll: true }); } });
 const contador = creaContador({ app, panel, abre: (...a) => abre(...a), cierra: () => cierra(), datos: () => e, yo, persona, nombre, ligada: id => ligada(id), cambia, ir: p => { ir(p); $('h1', app).tabIndex = -1; $('h1', app).focus({ preventScroll: true }); }, dibuja: h => dibuja(h, MINI), fi: k => fi(k, 'chica'), pinta, verPlato: (dia, m, p) => pPlato(dia, m, M.compartido(m) ? undefined : p), recalcula: () => recalcula() });
+const progreso = creaProgreso({ app, panel, abre: (...a) => abre(...a), cierra: () => cierra(), datos: () => e, yo, persona, nombre, ligada: id => ligada(id), cambia, ir: p => { ir(p); $('h1', app).tabIndex = -1; $('h1', app).focus({ preventScroll: true }); }, pinta, recalcula: () => recalcula(), verDia: (f, q) => contador.abreEn(f, q) });
 function ir(p) { const de = pest; pest = p; enAlta = false; pinta(); scrollTo(0, 0); if (de === 'probar') nube?.alCerrar(); }
 
 const cap = h => M.esCapricho(h) ? ', capricho' : '';
@@ -339,7 +346,7 @@ function vPerfil() {
   <section>${familia() ? `<h2>${esc(nombre(q))}</h2>` : ''}<ul class="filas">
   <li><button type="button" class="fila" data-a="datos"><span><b>${resumenDatos(p)}</b><small>${p.simple ? 'Pon tu peso y tu altura para tener tu propio objetivo' : Math.abs(dif) >= .1 ? `${dif > 0 ? 'Has subido' : 'Has bajado'} ${Math.abs(dif).toLocaleString('es-ES', { maximumFractionDigits: 1 })} kg desde el ${dm(p.pesos[0].f)}` : 'Toca para cambiar tus datos'}</small></span>${ico('sigue')}</button></li>
   ${p.simple ? `<li><button type="button" class="fila" data-a="objetivo"><span><b>Dieta ${minus(DIETAS[p.dieta || 'equilibrada'][0])}</b><small>Toca para cambiarla</small></span>${ico('sigue')}</button></li>` : `<li><button type="button" class="fila" data-a="objetivo"><span><b>${OBJ[p.objetivo]}</b><small>Dieta ${minus(DIETAS[p.dieta || 'equilibrada'][0])}. ${n === 0 ? 'Sin entrenos' : n === 1 ? '1 entreno a la semana' : `${n} entrenos a la semana`}</small></span>${ico('sigue')}</button></li>`}
-  <li><button type="button" class="fila" data-a="contador"><span><b>${miles(o.kcal)} kcal al día</b><small>${miles(o.prot)} g de proteína, ${miles(o.hid)} de hidratos y ${miles(o.grasa)} de grasa</small></span>${ico('sigue')}</button></li>
+  <li><button type="button" class="fila" data-a="progreso" data-p="estrategia"><span><b>${miles(o.kcal)} kcal al día</b><small>${miles(o.prot)} g de proteína, ${miles(o.hid)} de hidratos y ${miles(o.grasa)} de grasa</small></span>${ico('sigue')}</button></li>
   <li><button type="button" class="fila" data-a="gustos"><span><b>Mis gustos</b><small>${cuantos(q, 4)} que te encantan y ${cuantos(q, 0)} que no comes</small></span>${ico('sigue')}</button></li>
   <li><button type="button" class="fila" data-a="probar"><span><b>¿Qué platos te gustan?</b><small>${marcados(q) ? `${marcados(q)} marcados, ${sinMarcar(q)} por marcar` : `${sinMarcar(q, true)} nuevos por marcar`}</small></span>${ico('sigue')}</button></li>
   ${familia() ? `<li><button type="button" class="fila" data-a="horario"><span><b>Cuándo como fuera</b><small>${textoHorario(q)}</small></span>${ico('sigue')}</button></li>` : ''}</ul></section>
@@ -628,7 +635,7 @@ function aplicaDatos(x, r) {
   const p = x.perfil || {}, en = p.entrenos || [0, 0, 0, 0, 0, 0, 0];
   if (r.nombre != null) x.nombre = r.nombre;
   if (r.simple) x.perfil = { simple: r.simple, sexo: r.sexo, edad: r.edad, actividad: p.actividad || 'media', entrenos: en, pesos: [], ...(p.dieta ? { dieta: p.dieta } : {}) };
-  else { x.perfil = { sexo: r.sexo, edad: r.edad, altura: r.altura, peso: r.peso, objetivo: p.objetivo || 'mantener', actividad: p.actividad || 'media', entrenos: en, pesos: p.pesos || [], ...Object.fromEntries(['ritmo', 'tipo', 'minutos', 'dieta', 'grasa', 'gasto', 'revisa'].filter(k => p[k]).map(k => [k, p[k]])) }; if (r.peso !== p.peso || !x.perfil.pesos.length) apuntaPeso(x.perfil); }
+  else { x.perfil = { sexo: r.sexo, edad: r.edad, altura: r.altura, peso: r.peso, objetivo: p.objetivo || 'mantener', actividad: p.actividad || 'media', entrenos: en, pesos: p.pesos || [], ...Object.fromEntries(['ritmo', 'tipo', 'minutos', 'dieta', 'grasa', 'gasto', 'revisa', 'pct', 'meta', 'prog', 'mio', 'prot', 'suelo', 'rep'].filter(k => p[k]).map(k => [k, p[k]])) }; if (r.peso !== p.peso || !x.perfil.pesos.length) apuntaPeso(x.perfil); }
 }
 function apuntaPeso(p) { const f = hoy(), u = p.pesos.at(-1); if (u?.f === f) u.kg = p.peso; else if (!u || u.kg !== p.peso) p.pesos.push({ f, kg: p.peso }); }
 const leeObj = f => {
@@ -721,14 +728,14 @@ function recibida(o) {
 }
 
 // Recuperar una copia lo cambia todo, y en familia, en todos los móviles: se enseña lo que trae y se pregunta antes
-function pCopia(o) {
+function pCopia(o, priv) {
   $('#aviso span')?.click(); // el aviso taparía el texto
   const dentro = nube?.activa(), sin = e.personas.filter(p => !M.personaDe(o, p.id)), ls = Object.keys(o.semanas).sort(), n = o.stock.length + o.otros.length;
   abre('¿Recuperar esta copia?', `<p>${dentro ? '<b>Se cambiará en los móviles de toda la familia.</b> ' : ''}El menú, la lista, la despensa y los gustos de ahora se sustituyen por los de la copia.</p>
   <ul class="leyenda"><li><b>Personas</b>: ${esc(junta(o.personas.map(p => p.nombre || 'Sin nombre')))}</li><li><b>Último menú</b>: ${ls.length ? `semana del ${dm(ls.at(-1))}` : 'ninguno'}</li><li><b>Despensa</b>: ${n === 1 ? '1 producto' : `${n} productos`}</li></ul>
   ${sin.length ? `<p class="nota-b">${sin.length === 1 ? `En la copia no está ${esc(nombre(sin[0]))}. Se borrarán sus datos y sus gustos.` : `En la copia no están ${esc(junta(sin.map(nombre)))}. Se borrarán sus datos y sus gustos.`}</p>` : ''}`,
   '<button type="button" class="b sec" data-a="cerrar">Cancelar</button><button type="button" class="b" data-x="si" style="background:var(--mal);color:var(--fondo)">Recuperar</button>');
-  $('[data-x=si]', panel).onclick = () => { cierra(); cambia(() => { e = o; if (!M.personaDe(e, yoId)) ponYo(e.personas[0].id); }, 'Copia recuperada'); };
+  $('[data-x=si]', panel).onclick = () => { const antes = V.todo(); cierra(); cambia(() => { e = o; if (!M.personaDe(e, yoId)) ponYo(e.personas[0].id); if (priv) V.pon(priv); }, 'Copia recuperada', () => { if (priv) { V.pon(antes); pinta(); } }); };
 }
 
 // ——— Acciones
@@ -788,9 +795,9 @@ const A = {
   objetivo: d => { const x = persona(d.q) || yo(), propio = x.id === yo().id; abre(x.perfil.simple ? propio ? 'Tu dieta' : `Dieta de ${nombre(x)}` : propio ? 'Tu objetivo' : `Objetivo de ${nombre(x)}`, `<form id="fobj" data-q="${x.id}" style="display:grid;gap:26px">${fObjetivo(x.perfil, propio)}</form>`, '<button type="submit" form="fobj" class="b">Guardar</button>'); },
   probar: () => { cierra(); probar.abre(); ir('probar'); $('h1', app).focus({ preventScroll: true }); },
   gustos: d => { const x = persona(d.q) || yo(), propio = x.id === yo().id; abre(propio ? 'Mis gustos' : `Gustos de ${nombre(x)}`, `<p class="suave">Cuentan a partir del próximo menú. Para aplicarlos ya, replanifica la semana.</p>${explicaGustos(propio)}${fGustos(x)}`, propio ? '<button type="button" class="b" data-a="probar">Seguir con los platos</button>' : '<button type="button" class="b" data-a="cerrar">Hecho</button>'); },
-  copia: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(e)], { type: 'application/json' })); a.download = `mydiet-${hoy()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
+  copia: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...e, progreso: V.todo() })], { type: 'application/json' })); a.download = `mydiet-${hoy()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
   importar: () => $('#fich').click(),
-  borrar: () => { abre('Borrar todo', `<p>${nube?.activa() ? 'Este móvil sale de la familia y se borra todo lo que hay en él. Lo compartido sigue en los móviles de los demás.' : 'Se borran tu perfil, tus gustos, los menús y la despensa de este dispositivo. No se puede recuperar sin una copia.'}</p>`, '<button type="button" class="b sec" data-a="cerrar">Cancelar</button><button type="button" class="b" data-x="si" style="background:var(--mal);color:var(--fondo)">Borrar todo</button>'); $('[data-x=si]', panel).onclick = async () => { await nube?.salir(); localStorage.removeItem(CLAVE); localStorage.removeItem(YO); location.reload(); }; },
+  borrar: () => { abre('Borrar todo', `<p>${nube?.activa() ? 'Este móvil sale de la familia y se borra todo lo que hay en él. Lo compartido sigue en los móviles de los demás.' : 'Se borran tu perfil, tus gustos, los menús y la despensa de este dispositivo. No se puede recuperar sin una copia.'}</p>`, '<button type="button" class="b sec" data-a="cerrar">Cancelar</button><button type="button" class="b" data-x="si" style="background:var(--mal);color:var(--fondo)">Borrar todo</button>'); $('[data-x=si]', panel).onclick = async () => { await nube?.salir(); await V.borraTodo(); localStorage.removeItem(CLAVE); localStorage.removeItem(YO); location.reload(); }; },
   altaatras: () => { if (pasoAlta === 1) Object.assign(alta.perfil, leeObj($('#falta'))); pasoAlta--; vAlta(); },
   cierracocina: () => { cocina.close(); acabaCocina(); }, antes: () => { ck.i--; pCocina(); }, despues: () => { ck.i++; pCocina(); },
   crono: d => { if (ck.cr[ck.i] && Date.now() < ck.cr[ck.i].fin) { delete ck.cr[ck.i]; } else ck.cr[ck.i] = { fin: Date.now() + d.min * 6e4 }; tictac(); apuntaCocina(); },
@@ -801,10 +808,10 @@ const A = {
   }
 };
 document.addEventListener('click', ev => {
-  const p = ev.target.closest('[data-pest]'); if (p) { cierra(); return ir(p.dataset.pest); }
+  const p = ev.target.closest('[data-pest]'); if (p) { cierra(); if (p.dataset.pest === 'progreso') progreso.inicio(); return ir(p.dataset.pest); }
   const b = ev.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b.dataset);
 });
-Object.assign(A, contador.acciones);
+Object.assign(A, contador.acciones, progreso.acciones);
 document.addEventListener('change', ev => {
   const t = ev.target, d = t.dataset; contador.cambio(t);
   if (d.c === 'gusto' && editando) { const v = +t.value; if (v === 2) delete editando.gustos[d.k]; else editando.gustos[d.k] = v; cuentaGustos(); if (e.personas.includes(editando)) guarda(); }
@@ -817,7 +824,7 @@ document.addEventListener('change', ev => {
     pPlato(dia, m); $(`[data-c=estilo][value="${est}"]`, panel)?.focus({ preventScroll: true });
   }
   if (t.closest('.rejilla')) t.classList.toggle('puesto', !!t.value);
-  if (t.id === 'fich' && t.files[0]) t.files[0].text().then(x => { let o = null; try { o = limpia(JSON.parse(x)); } catch {} if (!o?.personas.length) return aviso('Ese archivo no es una copia de MyDiet.'); pCopia(o); }).finally(() => { t.value = ''; });
+  if (t.id === 'fich' && t.files[0]) t.files[0].text().then(x => { let o = null, priv = null; try { const j = JSON.parse(x); o = limpia(j); priv = j.progreso || null; } catch {} if (!o?.personas.length) return aviso('Ese archivo no es una copia de MyDiet.'); pCopia(o, priv); }).finally(() => { t.value = ''; });
 });
 document.addEventListener('submit', async ev => {
   ev.preventDefault(); const f = ev.target; if (haciendo) return;
@@ -844,7 +851,7 @@ document.addEventListener('submit', async ev => {
     const v = version; guarda(); cierra(); semVista = l; ir('semana'); aviso('Menú listo, con su lista de la compra', 'Deshacer', () => deshaz(antes, v)); return;
   }
   if (f.id === 'fdatos') { const x = persona(f.dataset.q), r = leeDatos(f); if (!x || !r) return; const era = !!x.perfil.simple; cierra(); cambia(() => { aplicaDatos(x, r); recalcula(); }, 'Datos guardados y raciones ajustadas'); if (era && !r.simple) A.objetivo({ q: x.id }); }
-  if (f.id === 'fobj') { const x = persona(f.dataset.q), r = leeObj(f); if (!x || malObj(f)) return; cierra(); cambia(() => { Object.assign(x.perfil, r); recalcula(); }, `${x.perfil.simple ? 'Dieta guardada' : 'Objetivo guardado'} y raciones ajustadas`); }
+  if (f.id === 'fobj') { const x = persona(f.dataset.q), r = leeObj(f); if (!x || malObj(f)) return; cierra(); cambia(() => { const p = x.perfil; if (r.objetivo && (r.objetivo !== p.objetivo || r.ritmo !== (p.ritmo || 'medio'))) { delete p.pct; if (r.objetivo !== p.objetivo) delete p.meta; } if (p.prog && r.dieta !== (p.dieta || 'equilibrada')) { delete p.prog; delete p.mio; } Object.assign(p, r); recalcula(); }, `${x.perfil.simple ? 'Dieta guardada' : 'Objetivo guardado'} y raciones ajustadas`); }
   if (f.id === 'fhorario') {
     const x = persona(f.dataset.q); if (!x) return; const fu = leeHorario(new FormData(f)), antes = x.fuera; cierra();
     // Solo cambia lo que ha cambiado: lo que se haya tocado a mano otros días se respeta
@@ -877,9 +884,10 @@ try {
     alta: () => { alta = M.nuevaPersona('', { sexo: '', objetivo: 'mantener', actividad: 'media', entrenos: [0, 0, 0, 0, 0, 0, 0], pesos: [] }); pasoAlta = 0; vAlta(); },
     listo: () => { M.ponerAlDia(e, hoy()); guarda(); ir('hoy'); },
     // Entra en la familia con lo que tenía en este móvil: sus datos, sus gustos y sus marcas
-    traer: p => { const x = { ...p, id: M.personaDe(e, p.id) ? M.idNueva() : p.id, fuera: {} }; try { e.personas.push(x); for (const [l, s] of Object.entries(e.semanas)) if (l >= lunesHoy()) M.sumarPersona(e, cat, s, x, l === lunesHoy() ? diaHoy() : 0); } catch { e.personas = e.personas.filter(y => y !== x); return aviso('Con tus gustos no salen desayunos. Deja algún alimento más.'); } ponYo(x.id); nube.soy(x.id); guarda(); ir('hoy'); aviso('Ya estás dentro. Replanificad la semana para contar con tus gustos'); }
+    traer: p => { const x = { ...p, id: M.personaDe(e, p.id) ? M.idNueva() : p.id, fuera: {} }; try { e.personas.push(x); for (const [l, s] of Object.entries(e.semanas)) if (l >= lunesHoy()) M.sumarPersona(e, cat, s, x, l === lunesHoy() ? diaHoy() : 0); } catch { e.personas = e.personas.filter(y => y !== x); return aviso('Con tus gustos no salen desayunos. Deja algún alimento más.'); } ponYo(x.id); V.mueve(p.id, x.id); nube.soy(x.id); guarda(); ir('hoy'); aviso('Ya estás dentro. Replanificad la semana para contar con tus gustos'); }
   });
   nube?.inicia();
   if (e.personas.length) { compon(); guarda(false); pasaElDia(); pinta(); delEnlace(); if (!panel.open) sigueCocinando(); } else vAlta();
+  setTimeout(() => progreso.alDia(), 1500); // guarda el historial antes de que el menú borre las semanas viejas
   setTimeout(abreHilo, 2500); // se prepara cuando ya se ve la pantalla
 } catch (err) { app.innerHTML = ''; throw err; } // arranque.js lo arregla o avisa

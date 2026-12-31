@@ -73,7 +73,7 @@ export function falta(q, f, si) { const d = dia(q, f); if (si) d.no = 1; else de
 
 // Los días que ya han pasado, para medir el gasto
 export const diasComidos = (e, q, hoy, n = 28) => Array.from({ length: n }, (_, i) => { const c = cuenta(e, q, M.sumaDias(hoy, i - n), hoy); return { f: c.f, kcal: c.comido[0], ok: c.ok, c }; });
-export const revision = (e, q, hoy) => mideGasto(q.perfil, diasComidos(e, q, hoy), hoy);
+export const revision = (e, q, hoy, pasos = 0) => mideGasto(q.perfil, diasComidos(e, q, hoy), hoy, pasos);
 
 // ——— Buscar qué se ha comido
 const llano = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
