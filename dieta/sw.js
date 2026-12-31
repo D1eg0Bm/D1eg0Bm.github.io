@@ -1,5 +1,5 @@
 /* MyDiet: con conexión usa siempre lo último; sin conexión, la copia guardada. Solo toca sus propias copias. */
-const CACHE = 'puchero-26';
+const CACHE = 'puchero-27';
 const FOTOS = 'puchero-fotos-4'; // fotos ya vistas: no cambian, así que se sirven de la copia
 const FILES = ['./', 'index.html', 'lista.html', 'arranque.js', 'app.js', 'probar.js', 'tienda.js', 'lista.js', 'comun.js', 'dibujo.js', 'motor.js', 'cambios.js', 'nube.js', 'nube-config.js', 'vendor/firebase.js', 'estilo.css', 'manifest.webmanifest', 'datos/alimentos.js', 'datos/recetas.js', 'datos/ampliacion.js', 'datos/mas-casa.js', 'datos/mas-mundo.js', 'datos/mas-dulce.js', 'datos/mas-aire.js', 'datos/caprichos.js', 'datos/fotos.js', 'datos/catalogo.json', 'datos/tienda.json', 'fuentes/gabarito.woff2', 'iconos/icono.svg', 'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
