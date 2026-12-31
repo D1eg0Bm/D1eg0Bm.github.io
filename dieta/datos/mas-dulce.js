@@ -1,7 +1,7 @@
 // Segunda ampliación: desayunos y meriendas, dulces y saladas.
 // Los pasos y las cantidades son propios. El segundo dato cita de dónde sale la idea, no copia la receta.
 export default R => {
-  const N = (o, u, id, nombre, m, estilo, min, ing, pasos, basicos) => ({ ...R(id, nombre, m, estilo, min, ing, pasos.split('|'), basicos ? { basicos } : {}), o, u });
+  const N = (o, u, id, nombre, m, estilo, min, ing, pasos, basicos, tag, mas = {}) => ({ ...R(id, nombre, m, estilo, min, ing, pasos.split('|'), { ...(basicos ? { basicos } : {}), ...(tag ? { tag } : {}), ...mas }), o, u });
   return [
   // ——— Desayunos
   N('T', 'Andalucía', 'dd-mollete', 'Mollete con aceite, tomate y jamón', 'D', 'R', 6, 'mollete:100:c tomate:120 jamon:40:p aove:10 naranja:150', 'Tuesta {mollete} abierto por la mitad.|Ralla el tomate, repártelo y riega con el aceite.|Añade {jamon} y acompaña con la naranja.'),
@@ -89,6 +89,11 @@ export default R => {
   N('L', 'Verano', 'mm-gazpacho', 'Vaso de gazpacho con tosta de pavo', 'M', 'R', 4, 'prepGazpacho:200 tostado:28:c pavococido:50:p', 'Sirve {prepGazpacho} muy frío.|Cubre {tostado} con {pavococido} y pimienta.'),
   N('L', 'Otoño', 'mm-caqui', 'Caqui con yogur y canela', 'M', 'R', 3, 'caqui:180:c yogurprot:150:p almendra:14', 'Corta el caqui en gajos y sírvelo con {yogurprot}.|Añade {almendra} y canela.', 'canela'),
   N('W', 'Japón', 'mm-tamago', 'Huevos marinados en soja con pepino', 'M', 'F', 10, 'huevo:112:p soja:15 pepino:100 tortitas:22:c sesamo:3', 'Cuece los huevos y pélalos. [[7]]|Déjalos en la soja con agua, vinagre y jengibre, en la nevera, de un día para otro.|Sirve con el pepino, {tortitas} y el sésamo.', 'vinagre, jengibre'),
-  N('W', 'Oriente Medio', 'mm-hummus-tostado', 'Hummus con pimiento y pan tostado', 'M', 'R', 4, 'hummus:70:p pimrojo:120 tostado:25:c', 'Corta el pimiento en tiras anchas.|Sírvelas con {hummus} y {tostado}.', 'comino')
+  N('W', 'Oriente Medio', 'mm-hummus-tostado', 'Hummus con pimiento y pan tostado', 'M', 'R', 4, 'hummus:70:p pimrojo:120 tostado:25:c', 'Corta el pimiento en tiras anchas.|Sírvelas con {hummus} y {tostado}.', 'comino'),
+  // ——— Meriendas con algo de helado o de chocolate
+  N('H', 'Una copa de helado de las de verano', 'p-helado', 'Copa de helado con plátano y nueces', 'M', 'R D', 5, 'helado:100:c platano:60 batido:80:p nuez:5', 'Saca el helado del congelador unos minutos antes. [[4]]|Sirve {helado} con {batido}, el plátano en rodajas y las nueces picadas.', undefined, undefined, { con: ['leche'] }),
+  N('H', 'El batido de heladería', 'p-batido-helado', 'Batido de helado y frutos rojos', 'M', 'R D', 5, 'helado:120:c leche:150 frutosrojos:80', 'Tritura {helado} con {leche} y los frutos rojos hasta que quede cremoso.|Sirve muy frío.', undefined, undefined, { con: ['leche'] }),
+  N('H', 'Los mochis de los restaurantes japoneses', 'p-mochis', 'Mochis helados con mandarina', 'M', 'R D', 5, 'mochi:72:c mandarina:80 batido:80:p', 'Saca {mochi} del congelador para que se ablanden. [[5]]|Sirve con la mandarina en gajos y {batido}.', undefined, undefined, { con: ['leche', 'coco', 'arroz'] }),
+  N('H', 'La fondue de fruta y chocolate', 'p-fondue', 'Fruta con chocolate fundido', 'M', 'R D', 8, 'chocolate:22 leche:30 platano:80:c mandarina:80', 'Funde {chocolate} con {leche} al microondas, removiendo cada poco. [[2]]|Pincha el plátano en rodajas y la mandarina en gajos, y mójalos en el chocolate.')
   ];
 };

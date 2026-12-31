@@ -1,6 +1,6 @@
 // Genera datos/catalogo.json con productos reales de Mercadona y su nota de calidad.
 // Uso: MERCADONA_ALMACEN=<código> node dieta/herramientas/catalogo.mjs
-// Con SOLO_NUEVOS=1 respeta las fichas que ya hay en catalogo.json y solo añade las que faltan, con el precio de tienda.json.
+// Con SOLO_NUEVOS=1 respeta las fichas que ya hay en catalogo.json y solo añade las que faltan, con el precio de tienda.json (o el de la ficha, si no está). No necesita almacén.
 // El almacén depende de tu zona. Va en una variable para no publicarlo en el repositorio.
 // Fuentes: tienda.mercadona.es (vía no oficial) y world.openfoodfacts.org (licencia ODbL).
 import { execFile } from 'node:child_process';
@@ -8,7 +8,7 @@ import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { ALIMENTOS } from '../datos/alimentos.js';
 
 const wh = process.env.MERCADONA_ALMACEN;
-if (!wh) { console.error('Falta MERCADONA_ALMACEN'); process.exit(1); }
+if (!wh && !process.env.SOLO_NUEVOS) { console.error('Falta MERCADONA_ALMACEN'); process.exit(1); }
 const CACHE = process.env.CACHE || '/tmp/dieta-cache.json';
 const cache = existsSync(CACHE) ? JSON.parse(readFileSync(CACHE)) : {};
 const pausa = ms => new Promise(r => setTimeout(r, ms));
@@ -22,7 +22,7 @@ const hechos = process.env.SOLO_NUEVOS ? lee('catalogo') : { productos: {}, fech
 const ids = [...new Set(Object.values(ALIMENTOS).filter(a => !a.temp).flatMap(a => a.ids))].filter(id => !hechos.productos[id]);
 for (let i = 0; i < ids.length; i += 5) {
   await Promise.all(ids.slice(i, i + 5).map(async id => {
-    if (!cache['m' + id]) cache['m' + id] = await pide(`https://tienda.mercadona.es/api/products/${id}/?lang=es&wh=${wh}`);
+    if (!cache['m' + id]) cache['m' + id] = await pide(`https://tienda.mercadona.es/api/products/${id}/?lang=es${wh ? `&wh=${wh}` : ''}`);
   }));
 }
 writeFileSync(CACHE, JSON.stringify(cache));

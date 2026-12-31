@@ -25,9 +25,18 @@ test('cada receta está bien escrita', () => {
 });
 test('cada receta se ajusta a la energía y la proteína del hueco', () => {
   const mal = []; // margen amplio: huevos, panes y aguacates van por unidades enteras
-  for (const r of RECETAS) for (const m of r.m) for (const [n, p] of GENTE.entries()) {
+  for (const r of RECETAS) if (!r.cap) for (const m of r.m) for (const [n, p] of GENTE.entries()) {
     const t = M.objetivoHueco(p, 1, m), q = M.nutre(M.raciones(r, t)), k = q[0] / t.kcal, pr = q[1] / t.prot;
-    if (k < .84 || k > 1.3 || ('CN'.includes(m) && !r.cap && pr < .6)) mal.push(`${r.id} ${m}${n} energía ${k.toFixed(2)} proteína ${pr.toFixed(2)}`);
+    if (k < .84 || k > 1.3 || ('CN'.includes(m) && pr < .6)) mal.push(`${r.id} ${m}${n} energía ${k.toFixed(2)} proteína ${pr.toFixed(2)}`);
+  }
+  assert.deepEqual(mal, []);
+});
+test('los caprichos son caprichos: ración generosa, igual para todos y sin ensalada', () => {
+  const mal = [];
+  for (const r of RECETAS) if (r.cap) {
+    const [a, b, c] = GENTE.map(p => M.raciones(r, M.objetivoHueco(p, 1, r.m[0]))), kcal = M.nutre(a)[0], verde = r.ing.filter(i => ['hoja', 'verdura'].includes(A[i.k].g)).reduce((t, i) => t + i.g, 0);
+    assert.deepEqual(a, b); assert.deepEqual(a, c);
+    if (kcal < (r.m === 'M' ? 300 : 650) || verde > 60 || /ensalada/i.test(r.nombre + r.pasos.join().replace('ensalada cremosa', ''))) mal.push(`${r.id} ${Math.round(kcal)} kcal, ${verde} g de verdura`);
   }
   assert.deepEqual(mal, []);
 });

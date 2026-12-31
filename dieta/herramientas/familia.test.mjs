@@ -66,7 +66,7 @@ test('a cada uno le cuadra cada día, pase lo que pase con el menú', () => {
   const peor = { k: 0, menos: 1, mas: 1, grasa: 0 }; let dias = 0, justos = 0;
   const mira = (e, s, que, mk, mp) => { for (const q of e.personas) for (let i = 0; i < 7; i++) {
     const meta = M.metaDia(e, s, q, i); if (!meta.kcal) continue;
-    const n = M.MOMENTOS.flatMap(m => { const h = M.compartido(m) ? s.dias[i][m] : s.dias[i][m][q.id]; return h.r && !h.fuera ? M.reparto(e, h, m, q.id).filter(x => x.p.id === q.id).map(x => M.nutre(x.ing)) : []; }).reduce((a, b) => a.map((x, j) => x + b[j]));
+    const n = M.MOMENTOS.flatMap(m => { const h = M.compartido(m) ? s.dias[i][m] : s.dias[i][m][q.id]; return h.r && !h.fuera && !M.esCapricho(h) ? M.reparto(e, h, m, q.id).filter(x => x.p.id === q.id).map(x => M.nutre(x.ing)) : []; }).reduce((a, b) => a.map((x, j) => x + b[j]));
     const k = n[0] / meta.kcal, p = n[1] / meta.prot; dias++; if (Math.abs(p - 1) <= .06) justos++;
     peor.k = Math.max(peor.k, Math.abs(k - 1)); peor.menos = Math.min(peor.menos, p); peor.mas = Math.max(peor.mas, p); peor.grasa = Math.max(peor.grasa, n[3] * 9 / n[0]);
     assert.ok(Math.abs(k - 1) < mk && Math.abs(p - 1) < mp, `${que}, ${q.nombre} día ${i}: energía ${k.toFixed(2)}, proteína ${p.toFixed(2)}`);

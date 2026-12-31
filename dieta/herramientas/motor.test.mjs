@@ -161,12 +161,12 @@ test('cada semana entran unos pocos platos sin probar, y los que se marcan salen
 });
 test('con todo el recetario aprobado la semana sigue equilibrada', () => {
   const vistos = new Set(); let c = 0, u = 0, t = 0;
-  for (const p of PERFILES) for (const vuelta of [0, 1]) {
+  for (const p of PERFILES) for (const w of [0, 5, 10]) { // tres semanas distintas: con una sola, un envase grande mueve mucho la media
     const e = nuevo(p); for (const r of RECETAS) M.marcar(yo(e), r.id, 1);
-    const t0 = performance.now(), s = M.planificar(e, cat, L, { vuelta }); t = Math.max(t, performance.now() - t0);
+    const t0 = performance.now(), s = M.planificar(e, cat, M.sumaDias(L, 7 * w)); t = Math.max(t, performance.now() - t0);
     const b = M.balance(s), o = M.objetivos(yo(e).perfil); assert.ok(b.pescado >= 3 && b.azul >= 1 && b.legumbre >= 3 && b.roja <= 3, JSON.stringify(b));
     s.dias.forEach(d => huecos(d).forEach(([h]) => vistos.add(h.r)));
-    const n = s.dias.flatMap(d => huecos(d).map(([h]) => M.nutre(h.ing))).reduce((a, x) => a.map((y, i) => y + x[i]));
+    const n = s.dias.flatMap(d => huecos(d).map(([h, m]) => M.esCapricho(h) ? (x => [x.kcal, x.prot])(M.objetivoHueco(yo(e).perfil, 1, m)) : M.nutre(h.ing))).reduce((a, x) => a.map((y, i) => y + x[i])); // un capricho no cuenta: vale lo que tocaba
     assert.ok(Math.abs(n[0] / 7 / o.kcal - 1) < .12 && n[1] / 7 / o.prot > .86, `${(n[0] / 7 / o.kcal).toFixed(2)} ${(n[1] / 7 / o.prot).toFixed(2)}`);
     for (const x of M.lista(e, cat, s)) if ([1, 2].includes(A[x.k].pasillo)) { c += x.n * cat.productos[x.id].g; u += x.falta; }
   }
@@ -269,7 +269,7 @@ test('entra el mejor acompañante de todos los que encajan, no siempre el mismo'
   const que = (gustos, id, l = L) => M.arreglo([yo(nuevo({}, gustos))], POR_ID[id], l), sale = (k, l) => new Set(Object.keys(CAPAS).filter(id => POR_ID[id].ing.some(i => i.k === k)).map(id => que({ [k]: 0 }, id, l)?.[k]).filter(Boolean));
   assert.ok(sale('lechuga').size >= 3); assert.ok(sale('tomate').size >= 5); assert.ok(sale('zanahoria').size >= 4); assert.ok(sale('aguacate').size >= 3);
   assert.equal(que({ brocoli: 0, coliflor: 4 }, 'pollo-arroz').brocoli, 'coliflor'); // lo que encanta manda
-  assert.equal(que({ lechuga: 0 }, 'p-pizza-jamon').lechuga, 'rucula'); assert.equal(que({ lechuga: 0 }, 'a-taquitos').lechuga, 'repollo'); // y lo que va con el plato
+  assert.equal(que({ lechuga: 0 }, 'p-lasana').lechuga, 'rucula'); assert.equal(que({ lechuga: 0 }, 'a-taquitos').lechuga, 'repollo'); // y lo que va con el plato
   const hojas = { lechuga: 0, rucula: 0, escarola: 0, repollo: 0, espinaca: 0 }; for (const id in CAPAS) if (/lechuga/.test(CAPAS[id].replace(/:[^|]*/g, '')) && !DENTRO[id]?.includes('lechuga')) assert.ok(que(hojas, id), id + ' sin hojas');
 });
 test('con el acompañante cambiado, el plato cuadra igual de bien', () => {
@@ -310,6 +310,14 @@ test('los caprichos respetan los gustos, lo de fuera y lo marcado', () => {
   const fuera = Object.fromEntries(['4N', '5C', '5N', '6C', '6N'].map(k => [k, 1])); assert.ok(!capr(M.planificar(nuevo(), cat, L, { fuera })).some(x => M.compartido(x.m)));
   const e = nuevo(); for (const r of RECETAS) if (r.cap) M.marcar(yo(e), r.id, -1); assert.deepEqual(capr(M.planificar(e, cat, L)), []);
 });
+test('un capricho no se recorta ni recorta el resto del día, y no lleva fruta detrás', () => {
+  const e = nuevo(), s = planifica(e), q = yo(e), { i, m, r } = capr(s).find(x => M.compartido(x.m)), h = M.huecoDe(s, i, m);
+  const fija = M.raciones(POR_ID[r], {}); for (const k in fija) if (A[k].ud) assert.equal(h.por[q.id][k], fija[k]);
+  M.cambiar(e, cat, s, 2, 'C', 'p-pizza-jamon'); const x = M.macros(e, s, q, 2); assert.deepEqual(s.dias[2].C.ing, { pizzaJamon: 400 }); assert.equal(s.dias[2].C.postre, null);
+  assert.ok(Math.abs(x.total[0] / x.meta.kcal - 1) < .06 && x.meta.kcal < M.objetivos(q.perfil).kcal * .75);
+  assert.equal(M.lista(e, cat, s).find(z => z.k === 'pizzaJamon').n, 1); // una pizza por persona, no dos
+  M.cambiar(e, cat, s, 2, 'C', 'pollo-arroz'); assert.ok(s.dias[2].C.postre);
+});
 test('al cambiar un plato normal, los caprichos no salen los primeros; al cambiar un capricho, sí', () => {
   const e = nuevo(), s = M.planificar(e, cat, L), { i, m } = capr(s).find(x => M.compartido(x.m));
   assert.ok(M.alternativas(e, cat, s, 0, 'N').slice(0, 5).every(a => !a.r.cap)); assert.ok(M.alternativas(e, cat, s, i, m).slice(0, 3).every(a => a.r.cap));
@@ -321,7 +329,7 @@ test('en varias semanas seguidas casi no se repiten platos', () => {
 });
 test('los macros de cada día suman lo de sus comidas y van con el objetivo', () => {
   const e = nuevo(), s = planifica(e), q = yo(e);
-  for (let i = 0; i < 7; i++) { const { comidas, meta, total } = M.macros(e, s, q, i); assert.equal(comidas.length, 4); for (let j = 0; j < 4; j++) assert.ok(Math.abs(comidas.reduce((t, c) => t + (c.n?.[j] || 0), 0) - total[j]) < 1e-6); assert.ok(Math.abs(total[0] / meta.kcal - 1) < .06); }
+  for (let i = 0; i < 7; i++) { const { comidas, meta, total } = M.macros(e, s, q, i); assert.equal(comidas.length, 4); for (let j = 0; j < 4; j++) assert.ok(Math.abs(comidas.reduce((t, c) => t + (M.esCapricho(c.h) ? 0 : c.n?.[j] || 0), 0) - total[j]) < 1e-6); assert.ok(Math.abs(total[0] / meta.kcal - 1) < .06); }
   s.dias[2].C.fuera = true; assert.equal(M.macros(e, s, q, 2).comidas[1].n, null);
 });
 test('los precios se ponen al día sin perder los de la zona ni creerse disparates', () => {

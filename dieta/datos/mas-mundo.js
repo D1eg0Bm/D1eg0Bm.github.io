@@ -1,7 +1,7 @@
 // Segunda ampliación: virales y creadores, cocineros y libros, y cocina del mundo.
 // Los pasos y las cantidades son propios. El segundo dato cita de dónde sale la idea del plato, no copia la receta.
 export default R => {
-  const N = (o, u, id, nombre, m, estilo, min, ing, pasos, basicos, tag) => ({ ...R(id, nombre, m, estilo, min, ing, pasos.split('|'), { ...(basicos ? { basicos } : {}), ...(tag ? { tag } : {}) }), o, u });
+  const N = (o, u, id, nombre, m, estilo, min, ing, pasos, basicos, tag, mas = {}) => ({ ...R(id, nombre, m, estilo, min, ing, pasos.split('|'), { ...(basicos ? { basicos } : {}), ...(tag ? { tag } : {}), ...mas }), o, u });
   const L = 'legumbre';
   return [
   // ——— Virales y creadores
@@ -156,6 +156,9 @@ export default R => {
   N('L', 'El verano en un bol', 'l2-sandia-feta', 'Ensalada de sandía, feta y pollo', 'N', 'R', 15, 'sandia:280 feta:45 pollo:110:p pepino:120 aceituna:12 barra:65:c aove:4', 'Dora {pollo} en tiras. [[7]]|Corta la sandía y el pepino en dados.|Mezcla con {feta} desmenuzado, las aceitunas, hierbabuena y el aceite. Sirve con {barra}.', 'hierbabuena'),
   N('L', 'El final del verano', 'l2-higos-cabra', 'Ensalada de higos, queso de cabra y cecina', 'N', 'R D', 10, 'higo:120 cabra:25 cecina:45:p escarola:100 nuez:8 barra:70:c aove:4', 'Trocea la escarola y corta los higos en cuartos.|Reparte {cecina}, el queso y las nueces.|Aliña con el aceite, vinagre balsámico y mostaza. Sirve con {barra}.', 'vinagre, mostaza'),
   N('L', 'El entrante de siempre, en plato único', 'l2-melon-jamon', 'Melón con jamón, mozzarella y pan', 'N', 'R', 8, 'melon:300 jamon:55:p mozzarella:40 rucula:40 barra:75:c aove:5', 'Corta el melón en bolas o en dados.|Mezcla con {jamon} en tiras, {mozzarella} y la rúcula.|Aliña con el aceite, pimienta y albahaca. Sirve con {barra}.', 'albahaca'),
-  N('L', 'Cítricos de invierno', 'l2-pomelo-gambas', 'Ensalada de pomelo, gambas y aguacate', 'N', 'R', 15, 'pomelo:200 gambas:160:p aguacate:75 escarola:100 cuscus:45:c anacardo:8', 'Saltea {gambas}. Hidrata {cuscus} con agua hirviendo. [[5]]|Pela el pomelo a vivo y guarda el zumo.|Mezcla la escarola, el aguacate y el cuscús. Aliña con el zumo, sal y cilantro.|Añade {gambas} y los anacardos.', 'cilantro')
+  N('L', 'Cítricos de invierno', 'l2-pomelo-gambas', 'Ensalada de pomelo, gambas y aguacate', 'N', 'R', 15, 'pomelo:200 gambas:160:p aguacate:75 escarola:100 cuscus:45:c anacardo:8', 'Saltea {gambas}. Hidrata {cuscus} con agua hirviendo. [[5]]|Pela el pomelo a vivo y guarda el zumo.|Mezcla la escarola, el aguacate y el cuscús. Aliña con el zumo, sal y cilantro.|Añade {gambas} y los anacardos.', 'cilantro'),
+  // ——— Para llevar
+  N('W', 'Noche de sushi en casa', 'p-sushi', 'Sushi variado con edamame', 'CN', 'R D', 10, 'sushi:290:c edamame:75:p soja:10', 'Hierve {edamame} y escúrrelo. Ponle sal gorda. [[4]]|Saca {sushi} de la nevera diez minutos antes, que frío de más pierde sabor.|Sirve con {soja} y jengibre.', 'jengibre', undefined, { prep: 1, con: ['salmon', 'arroz', 'aguacate', 'untar'] }),
+  N('W', 'Las patatas kebab del puesto', 'p-patatas-kebab', 'Patatas kebab con lombarda y salsa', 'CN', 'R D', 12, 'patataKebab:300:c lombarda:60 lechuga:40 tomate:60 pollo:50:p aove:3', 'Dora {pollo} en tiras con el aceite y pimentón. [[5]]|Calienta {patataKebab} en la airfryer a 190 °C, sin la salsa. [[7]]|Pon encima el pollo, la lombarda, la lechuga y el tomate en tiras, y riega con la salsa.', 'pimentón', undefined, { prep: 1, con: ['pollo', 'yogur'] })
   ];
 };

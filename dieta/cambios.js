@@ -463,6 +463,7 @@ const lados = new Map();
 const aUnLado = id => { let l = lados.get(id); if (!l) lados.set(id, l = Object.fromEntries(zonas(id).flatMap(({ k, v }) => k.map((x, i) => [x, v[i]])))); return l; };
 // Qué se puede cambiar en una receta y por qué: { alimento: [cambios] }
 export function cambiables(r) {
+  if (r.cap) return {}; // un capricho va como va: si a alguien no le gusta algo, sale otro
   const out = {}, corte = r.nombre.search(/ con /), cabeza = corte < 0 ? r.nombre : r.nombre.slice(0, corte), fijo = FIJO[r.id] || [], tiene = new Set(r.ing.map(i => i.k)), dentro = (DENTRO[r.id] || '').split(' '), lado = aUnLado(r.id);
   for (const { k, r: papel } of r.ing) {
     if (papel === 'p' || !F[k] || fijo.includes(k) || dentro.includes(k) || ALIMENTOS[k].g === 'legumbre') continue;

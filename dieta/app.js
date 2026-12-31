@@ -26,10 +26,10 @@ function pasaElDia() {
   const f = sube => { if (!M.ponerAlDia(e, hoy())) return; guarda(sube); if (!panel.open && !cocina.open && !enAlta && pest !== 'probar') pinta(); };
   if (nube?.activa()) nube.alDia(f); else f(true);
 }
-// Si han llegado mezclados dos cambios hechos a la vez, se recalculan las cantidades. Devuelve si ha hecho falta
+// Si han llegado mezclados dos cambios hechos a la vez, o la semana es de una versión anterior, se recalculan las cantidades. Devuelve si ha hecho falta
 function compon() {
   let algo = false;
-  for (const [l, s] of Object.entries(e.semanas)) if (l >= lunesHoy() && M.mezclada(e, s)) { M.recomponer(e, cat, s, l === lunesHoy() ? diaHoy() : 0); algo = true; }
+  for (const [l, s] of Object.entries(e.semanas)) if (l >= lunesHoy() && (M.mezclada(e, s) || M.anticuada(s))) { M.recomponer(e, cat, s, l === lunesHoy() ? diaHoy() : 0); algo = true; }
   if (algo) { version++; guarda(false); if (!enAlta) pinta(); }
   return algo;
 }
@@ -337,7 +337,7 @@ function vPerfil() {
   <ul class="filas">${otros.map(x => `<li><button type="button" class="fila" data-a="persona" data-q="${x.id}">${cara(x)}<span><b>${esc(nombre(x))}</b><small>${textoHorario(x)}</small></span>${ico('sigue')}</button></li>`).join('')}
   <li><button type="button" class="fila" data-a="nueva"><span class="redondo">${ico('mas')}</span><span><b>Añadir a alguien</b><small>Para repartir las raciones en casa</small></span></button></li></ul>
   ${nube?.fila() || ''}</section>
-  <section><h2>En qué se basa el menú</h2><p>Las cantidades salen del peso, el objetivo y los entrenos de cada uno. Si quieres ver las calorías y los macros de cada día, están al final de Hoy y de Semana.</p>
+  <section><h2>En qué se basa el menú</h2><p>Las cantidades salen del peso, el objetivo y los entrenos de cada uno. Si quieres ver las calorías y los macros de cada día, están al final de Hoy y de Semana.</p><p>Una vez por semana sale un capricho salado y otro dulce. No cuentan en esas cifras ni recortan los demás platos: están para disfrutarlos.</p>
   <details class="plega"><summary>Ver criterios y fuentes</summary><div>
   <p>Proteína: entre 1,5 y 1,8 g por kilo al día si entrenas, dentro del rango de 1,4 a 2 g que recomienda la <a href="https://pubmed.ncbi.nlm.nih.gov/28642676/" target="_blank" rel="noopener">Sociedad Internacional de Nutrición Deportiva (2017)</a>.</p>
   <p>Raciones por semana: el planificador busca al menos 3 de pescado, con prioridad al azul, y 4 de legumbre, con poca carne roja. Lo recomienda la <a href="https://www.aesan.gob.es/actualidad/actualidad-noticias/recomendaciones_dieteticas" target="_blank" rel="noopener">AESAN (2022)</a>. En carne de ave y huevos es más flexible que la AESAN, que aconseja un máximo de 3 raciones de carne y 4 huevos.</p>
@@ -452,15 +452,15 @@ const filaMacros = (i, l) => `<button type="button" class="fila suelta" data-a="
 const miles = x => Math.round(x).toLocaleString('es-ES', { useGrouping: 'always' });
 function pMacros(l, dia, q) {
   const s = semana(l); if (!s) return cierra();
-  const p = persona(q) || yo(), { comidas, meta, total: [kcal, prot, hid, grasa] } = M.macros(e, s, p, dia), hay = kcal > 0, energia = 4 * prot + 4 * hid + 9 * grasa || 1, fuera = comidas.filter(c => !c.n).map(c => minus(M.NOMBRE_MOMENTO[c.m]));
+  const p = persona(q) || yo(), { comidas, meta, total: [kcal, prot, hid, grasa] } = M.macros(e, s, p, dia), cuentan = comidas.filter(c => c.n && !M.esCapricho(c.h)), hay = cuentan.length > 0, conCapricho = comidas.some(c => c.n && M.esCapricho(c.h)), energia = 4 * prot + 4 * hid + 9 * grasa || 1, fuera = comidas.filter(c => !c.n).map(c => minus(M.NOMBRE_MOMENTO[c.m]));
   const bot = (d, si, t, mas = '') => `<button type="button" data-a="macros" data-l="${l}" ${d} aria-pressed="${si}"${mas}>${t}</button>`;
   const barra = (n, g, nota, parte) => `<li><div><b>${n}</b><span>${miles(g)} g</span></div><div class="progreso" aria-hidden="true"><i style="transform:scaleX(${Math.min(1, parte).toFixed(3)})"></i></div><small>${nota}</small></li>`;
   abre('Calorías y macros', `
     ${familia() ? `<div class="op" role="group" aria-label="Persona">${e.personas.map(x => bot(`data-i="${dia}" data-q="${x.id}"`, x === p, esc(nombre(x)))).join('')}</div>` : ''}
     <div class="op diasm" role="group" aria-label="Día">${M.DIAS.map((n, i) => bot(`data-i="${i}" data-q="${p.id}"`, i === dia, 'LMXJVSD'[i], ` aria-label="${n}"`)).join('')}</div>
-    ${hay ? `<p class="kcal"><b>${miles(kcal)}</b> kcal<small>De ${miles(meta.kcal)} que ${p.id === yo().id ? 'te' : 'le'} tocan ${comidas.every(c => c.n) ? 'ese día' : 'en casa ese día'}</small></p>
+    ${hay ? `<p class="kcal"><b>${miles(kcal)}</b> kcal<small>De ${miles(meta.kcal)} que ${p.id === yo().id ? 'te' : 'le'} tocan ${comidas.every(c => c.n) ? 'ese día' : 'en casa ese día'}${conCapricho ? ', sin contar el capricho' : ''}</small></p>
     <ul class="macros">${barra('Proteína', prot, `Objetivo: ${miles(meta.prot)} g`, prot / meta.prot)}${barra('Hidratos', hid, `${Math.round(400 * hid / energia)} % de la energía`, 4 * hid / energia)}${barra('Grasa', grasa, `${Math.round(900 * grasa / energia)} % de la energía`, 9 * grasa / energia)}</ul>
-    <section><h3>Por comidas</h3><ul class="filas">${comidas.filter(c => c.n).map(({ m, h, n }) => `<li class="fila">${dibuja(h, MINI)}<span><b>${esc(M.nombrePlato(h))}</b><small>${M.NOMBRE_MOMENTO[m]}, ${miles(n[0])} kcal</small><small>${Math.round(n[1])} g de proteína, ${Math.round(n[2])} de hidratos y ${Math.round(n[3])} de grasa</small></span></li>`).join('')}</ul></section>
+    <section><h3>Por comidas</h3><ul class="filas">${comidas.filter(c => c.n).map(({ m, h, n }) => `<li class="fila">${dibuja(h, MINI)}<span><b>${esc(M.nombrePlato(h))}</b>${M.esCapricho(h) ? `<small>${M.NOMBRE_MOMENTO[m]}. Es un capricho: no cuenta</small>` : `<small>${M.NOMBRE_MOMENTO[m]}, ${miles(n[0])} kcal</small><small>${Math.round(n[1])} g de proteína, ${Math.round(n[2])} de hidratos y ${Math.round(n[3])} de grasa</small>`}</span></li>`).join('')}</ul></section>
     ${fuera.length ? `<p class="suave">No cuenta ${esc(junta(fuera))}: ese día no ${p.id === yo().id ? 'comes' : 'come'} eso en casa.</p>` : ''}` : `<p class="suave">Ese día no ${p.id === yo().id ? 'comes' : 'come'} nada de este menú en casa.</p>`}
     <p class="suave peq">Son valores aproximados, calculados con la ración de cada uno. No cuentan la sal, las especias ni lo que se come fuera.</p>`, '', () => pMacros(l, dia, q));
 }
@@ -850,6 +850,6 @@ try {
     traer: p => { const x = { ...p, id: M.personaDe(e, p.id) ? M.idNueva() : p.id, fuera: {} }; try { e.personas.push(x); for (const [l, s] of Object.entries(e.semanas)) if (l >= lunesHoy()) M.sumarPersona(e, cat, s, x, l === lunesHoy() ? diaHoy() : 0); } catch { e.personas = e.personas.filter(y => y !== x); return aviso('Con tus gustos no salen desayunos. Deja algún alimento más.'); } ponYo(x.id); nube.soy(x.id); guarda(); ir('hoy'); aviso('Ya estás dentro. Replanificad la semana para contar con tus gustos'); }
   });
   nube?.inicia();
-  if (e.personas.length) { guarda(false); pasaElDia(); pinta(); delEnlace(); if (!panel.open) sigueCocinando(); } else vAlta();
+  if (e.personas.length) { compon(); guarda(false); pasaElDia(); pinta(); delEnlace(); if (!panel.open) sigueCocinando(); } else vAlta();
   setTimeout(abreHilo, 2500); // se prepara cuando ya se ve la pantalla
 } catch (err) { app.innerHTML = ''; throw err; } // arranque.js lo arregla o avisa
