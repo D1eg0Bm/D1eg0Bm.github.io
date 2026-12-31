@@ -5,7 +5,7 @@ import * as M from '../motor.js';
 import * as K from '../contador.js';
 import * as P from '../progreso.js';
 import * as V from '../privado.js';
-import { objetivos, objetivoDia, repartoDe, llegada, mideGasto, estima, serieGasto, NIVEL } from '../nutricion.js';
+import { objetivos, objetivoDia, repartoDe, llegada, mideGasto, estima, serieGasto, NIVEL, RANGO, ritmoDe, conRitmo } from '../nutricion.js';
 import { NUTRIENTES, NUTRIENTE, referencia, punto } from '../nutrientes.js';
 import { ALIMENTOS } from '../datos/alimentos.js';
 import { MICROS, COLUMNAS } from '../datos/micros.js';
@@ -40,6 +40,18 @@ test('programa: ritmo exacto, proteína, suelo, a medias y manual', () => {
   const poco = objetivos({ ...P0, prog: 'manual', mio: { kcal: 900, prot: 150, grasa: 30 } }); assert.ok(poco.kcal >= poco.basal && poco.avisos.length);
   for (const x of [{ edad: 16 }, { peso: 55 }]) { const n = { ...P0, ...x }, y = objetivos({ ...n, prog: 'manual', mio: { kcal: 1200, prot: 100, grasa: 30 }, suelo: 'bajo' }); cerca(y.kcal, y.gasto, 1); }
   for (const y of [m, a, poco]) cerca(4 * y.prot + 4 * y.hid + 9 * y.grasa, y.kcal * .972, 1);
+});
+test('el ritmo elegido mueve las calorías y los macros, y los macros cuadran en todo el recorrido', () => {
+  for (const objetivo of ['perder', 'ganar']) for (const q of [{}, { sexo: 'm', peso: 60, altura: 165 }, { peso: 120 }]) {
+    let antes = null; const p = { ...P0, ...q, objetivo }; for (let r = RANGO[objetivo].min; r <= RANGO[objetivo].max + .001; r += .05) {
+      const o = objetivos(conRitmo(p, objetivo, r)); cerca(4 * o.prot + 4 * o.hid + 9 * o.grasa, o.kcal * .972, 1); if (antes) assert.ok(objetivo === 'perder' ? o.kcal <= antes + .01 : o.kcal >= antes - .01); antes = o.kcal;
+      const pide = r / 100 * p.peso, hace = Math.abs(o.ritmo); assert.ok(hace <= pide + .001); if (hace < pide - .05) assert.ok(o.avisos.length, `${objetivo} ${r}: ${hace} de ${pide} sin avisar`);
+    }
+    assert.ok(Math.abs(objetivos(conRitmo(p, objetivo, RANGO[objetivo].max)).hid - objetivos(conRitmo(p, objetivo, RANGO[objetivo].min)).hid) > 15);
+  }
+  assert.equal(ritmoDe(P0), .5); assert.equal(ritmoDe({ ...P0, ritmo: 'rapido' }), .75); assert.equal(conRitmo(P0, 'perder', .5).pct, undefined); assert.equal(conRitmo({ ...P0, pct: .8 }, 'mantener', 0).pct, undefined);
+  // Unas calorías a mano no harían caso al ritmo: pasan a salir solas y los macros se quedan
+  const m = { ...P0, prog: 'manual', mio: { kcal: 2300, prot: 150, grasa: 30 } }, x = conRitmo(m, 'perder', .3); assert.deepEqual([x.prog, x.mio], ['medias', { prot: 150, grasa: 30 }]); assert.equal(conRitmo(m, 'perder', .5).prog, 'manual'); assert.equal(m.mio.kcal, 2300);
 });
 test('mantenerse: dentro de 0,7 kg no se toca nada; fuera, se corrige hacia el peso elegido', () => {
   const p = { ...P0, objetivo: 'mantener' }, k = kg => objetivos({ ...p, meta: { kg, de: 80, f: hoy } }); cerca(k(80.5).kcal, objetivos(p).kcal, .01); assert.ok(k(77).kcal < objetivos(p).kcal && k(83).kcal > objetivos(p).kcal); assert.ok(objetivos(p).kcal - k(70).kcal < 200);

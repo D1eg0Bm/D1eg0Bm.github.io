@@ -48,13 +48,14 @@ export function objetivos(p) {
   const formula = basal * ACTIVIDAD[p.actividad] + ejercicio, medido = !!p.gasto?.k, gasto = medido ? limita(p.gasto.k, basal * 1.1, basal * 2.8) : formula;
   const lejos = obj === 'mantener' && p.meta?.kg ? p.peso - p.meta.kg : 0, corrige = Math.abs(lejos) > HOLGURA && !(lejos > 0 && avisos.length) ? -Math.sign(lejos) * Math.min(.2, Math.abs(lejos) / p.peso * 100 / 6) : 0; // para volver al peso elegido, poco a poco
   const ritmo = obj === 'recomponer' ? -.2 : obj === 'mantener' ? corrige : (obj === 'perder' ? -1 : 1) * (p.pct ? limita(p.pct, RANGO[obj].min, RANGO[obj].max) : RITMO[obj][p.ritmo || 'medio']); // % de peso a la semana
-  const quiere = gasto + limita(ritmo / 100 * p.peso * KG / 7, -gasto * .25, gasto * .12);
+  const pide = ritmo / 100 * p.peso * KG / 7, quiere = gasto + limita(pide, -gasto * .25, gasto * .12);
   // Nunca menos de lo que necesita el cuerpo para funcionar: 30 kcal por kilo de masa magra, aparte del ejercicio
   // El suelo bajo es para quien gasta poco y no llega a perder con el normal
   const mio = p.prog === 'medias' || p.prog === 'manual' ? p.mio : null, manual = p.prog === 'manual' && mio?.kcal, protege = avisos.length > 0;
   const suelo = Math.min(gasto, p.suelo === 'bajo' ? Math.max(basal, 25 * ffm + ejercicio, p.sexo === 'h' ? 1400 : 1200) : Math.max(basal * 1.1, 30 * ffm + ejercicio)), kcal = manual ? limita(manual, protege ? gasto : suelo, gasto * 1.35) : Math.max(quiere, suelo);
   if (manual) { if (Math.abs(kcal - manual) > 20) avisos.push(kcal > manual ? 'Las calorías que has puesto son menos de lo que tu cuerpo necesita, así que se usa el mínimo.' : 'Las calorías que has puesto son demasiadas para lo que gastas, así que se usa un tope.'); }
   else if (kcal > quiere + 40) avisos.push('Con ese ritmo comerías menos de lo que tu cuerpo necesita, así que el objetivo es algo más alto y bajarás más despacio.');
+  else if (Math.abs(pide) > Math.abs(quiere - gasto) + 40) avisos.push(pide < 0 ? 'Con ese ritmo habría que recortar más de una cuarta parte de lo que gastas. Ese es el tope, así que bajarás algo más despacio.' : 'Con ese ritmo habría que comer mucho más de lo que gastas. Hay un tope, así que subirás algo más despacio.');
   const pesoRef = Math.min(p.peso, 27 * (p.altura / 100) ** 2);
   let prot = entrenos < 2 ? pesoRef * Math.max(PROT.sin[obj], p.edad >= 50 ? 1.4 : 0) : p.grasa ? ffm * PROT.magra[obj] : pesoRef * PROT.peso[obj];
   prot *= NIVEL[p.prot] || 1;
@@ -74,6 +75,14 @@ export const reparto = (p, dia, n = (p.entrenos || []).filter(Boolean).length) =
 // De unos números cualesquiera a un reparto que suma cero y no se dispara
 export function repartoDe(xs) { const m = xs.reduce((a, b) => a + b, 0) / 7, r = xs.map(x => Math.round(limita(x - m, -250, 250))); r[r.indexOf(Math.max(...r))] -= r.reduce((a, b) => a + b, 0); return r; }
 // Cuándo se llega al peso elegido, al ritmo de ahora. null si no se va hacia él
+// El ritmo elegido, en % del peso a la semana. Al cambiarlo se rehacen las calorías y los macros
+export const ritmoDe = (p, obj = p.objetivo) => !RANGO[obj] ? 0 : obj === p.objetivo ? limita(p.pct || RITMO[obj][p.ritmo || 'medio'], RANGO[obj].min, RANGO[obj].max) : RITMO[obj].medio;
+export function conRitmo(p, obj, pct) {
+  const x = { ...p, objetivo: obj }, cambia = obj !== p.objetivo || (RANGO[obj] && Math.abs(pct - ritmoDe(p)) > .001); if (!cambia) return x;
+  delete x.pct; if (RANGO[obj]) x.pct = Math.round(pct * 100) / 100;
+  if (x.prog === 'manual') { x.prog = 'medias'; x.mio = { prot: x.mio.prot, grasa: x.mio.grasa }; } // unas calorías puestas a mano no harían caso al ritmo
+  return x;
+}
 export function llegada(p, desde = p.peso) {
   const o = objetivos(p); if (!p.meta?.kg || !o.ritmo) return null; const falta = p.meta.kg - desde; if (Math.abs(falta) < .1) return 0; if (Math.sign(falta) !== Math.sign(o.ritmo)) return null;
   return Math.ceil(Math.log(p.meta.kg / desde) / Math.log(1 + o.ritmo / p.peso) * 7); // días: el ritmo es un % del peso, así que baja con él

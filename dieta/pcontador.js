@@ -1,7 +1,7 @@
 // Pantallas del contador: el día y apuntar lo que se come. Las cuentas están en contador.js; el peso y los objetivos, en pprogreso.js
 import * as M from './motor.js';
 import * as K from './contador.js';
-import { tocaRevisar, RITMO } from './nutricion.js';
+import { tocaRevisar, objetivos, ritmoDe, RITMO, RANGO } from './nutricion.js';
 import { ALIMENTOS } from './datos/alimentos.js';
 import { POR_ID } from './datos/recetas.js';
 import { esc, minus, ico, aviso } from './comun.js';
@@ -162,4 +162,9 @@ export function creaContador({ app, panel, abre, cierra, datos, yo, persona, nom
   return { vista, tarjeta, acciones, cambio, lunes: () => M.lunesDe(f || hoy()), abreEn };
 }
 // Cuánto peso a la semana supone cada ritmo, para elegirlo
-export const textoRitmo = (obj, r, peso) => `${deci(RITMO[obj][r])} % del peso${peso ? `, unos ${miles(Math.round(RITMO[obj][r] / 100 * peso * 100) * 10)} g` : ''} a la semana`;
+// La barra para elegir a qué ritmo cambiar de peso, y lo que supone en comida. La usan Perfil, el alta y Progreso
+export const textoRitmo = p => RANGO[p.objetivo] ? p.prog === 'manual' ? 'Calorías puestas a mano' : `${deci(ritmoDe(p))} % del peso a la semana` : '';
+export const diceRitmo = (obj, pct, peso) => { const g = pct / 100 * peso; return `<b>${deci(pct)} % del peso a la semana</b><span>Unos ${miles(Math.round(g * 100) * 10)} g a la semana, ${kg(g * 30.4 / 7)} kg al mes. ${pct > RANGO[obj].bueno + .001 ? obj === 'perder' ? 'Es rápido: se pierde más músculo y se pasa más hambre.' : 'Es rápido: gran parte de lo que se gana es grasa.' : pct < RITMO[obj].suave - .001 ? 'Es muy suave: se nota poco, pero cuesta menos.' : 'Es un ritmo recomendado.'}</span>`; };
+export const mandoRitmo = (obj, pct, peso, id) => `<label for="${id}">¿A qué ritmo?</label><input id="${id}" name="${id}" type="range" min="${RANGO[obj].min}" max="${RANGO[obj].max}" step="0.05" value="${pct}"><div class="extremos" aria-hidden="true"><span>Más despacio</span><span>Más rápido</span></div><p class="ritmo" id="${id}-t">${diceRitmo(obj, pct, peso)}</p>`;
+export const mueveRitmo = (r, obj, pct, peso) => { const t = r.parentElement.querySelector('.ritmo'); t.innerHTML = diceRitmo(obj, pct, peso); r.setAttribute('aria-valuetext', `${deci(pct)} % del peso a la semana`); };
+export const cifrasDe = (p, propio) => { const o = objetivos(p), d = Math.round(o.kcal - o.gasto); return `<dl class="cuatro">${[['Calorías', miles(o.kcal), ''], ['Proteína', miles(o.prot), ' g'], ['Hidratos', miles(o.hid), ' g'], ['Grasa', miles(o.grasa), ' g']].map(([n, v, u]) => `<div><dt>${n}</dt><dd>${v}${u}</dd></div>`).join('')}</dl><p class="suave">Al día, de media. ${Math.abs(d) < 15 ? `Lo mismo que ${propio ? 'gastas' : 'gasta'}` : `${miles(Math.abs(d))} kcal ${d < 0 ? 'menos' : 'más'} de lo que ${propio ? 'gastas' : 'gasta'}`}.</p>${p.prog === 'medias' && p.antes === 'manual' ? '<p><b>Las calorías dejan de estar puestas a mano: salen del ritmo.</b></p>' : ''}${o.avisos.map(a => `<p><b>${esc(a)}</b></p>`).join('')}`; };
