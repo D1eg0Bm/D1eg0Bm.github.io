@@ -281,6 +281,13 @@ test('al cambiar judías verdes no queda «brócoli verdes»', () => {
   assert.equal(M.nombrePlato({ r: 'pavo-boniato', subs: { judia: 'brocoli' } }), 'Pavo con boniato asado y brócoli');
   assert.ok(!/rúcula (?:en|rallad)|maíz (?:en|crud)/.test(['rucula', 'maiz'].flatMap(x => ['m-hummus', 't2-lomo-embuchado', 'h-alitas', 'v2-huevos-pesto', 'l-nuggets'].flatMap(r => M.pasosPlato({ r, subs: Object.fromEntries(['zanahoria', 'pimrojo', 'tomate'].filter(k => CAPAS[r].includes(k + ':')).map(k => [k, x])) }))).join()));
 });
+test('toda la fruta con foto entra donde hay fruta a un lado, con su texto y su ración', () => {
+  const F = ['mandarina', 'kiwi', 'manzana', 'fresa', 'naranja', 'pera', 'platano', 'uva', 'pina', 'mango', 'arandano', 'frambuesa'];
+  let n = 0; for (const id in CAPAS) for (const z of CAPAS[id].split('|')) { const [k, v] = z.split(':'); if (!F.includes(k)) continue; n++; for (const x of F) if (!POR_ID[id].ing.some(i => i.k === x)) assert.ok(v.split(' ').includes(x), `${id} ${k} → ${x}`); }
+  assert.ok(n > 20);
+  const todo = F.flatMap(x => ['p-mochis', 'p-fondue'].flatMap(r => M.pasosPlato({ r, subs: { mandarina: x } }))).join(' ');
+  assert.ok(!/(uvas|plátano|kiwi|fresas|piña|mango|arándanos|frambuesas) en gajos/.test(todo) && /naranja en gajos/.test(todo), todo);
+});
 test('en familia, el cambio vale para todos los que comen', () => {
   const e = nuevo({}, { brocoli: 0, cebolla: 0, tomate: 1 }), b = { ...M.nuevaPersona('B', perfil()), id: 'b2', gustos: { judia: 0, lechuga: 0, puerro: 1, pimrojo: 0 } }; e.personas.push(b);
   const s = M.planificar(e, cat, L); let n = 0;

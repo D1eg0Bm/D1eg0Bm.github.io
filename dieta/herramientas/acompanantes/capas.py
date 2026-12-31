@@ -6,7 +6,7 @@ LI=json.load(open(S+'platos.json'));OUT=D+'capas/';os.makedirs(OUT,exist_ok=True
 # Por qué se puede cambiar cada cosa: todo lo que encaja y tiene su pila. Cuál es el mejor en cada plato lo decide cambios.js
 COCIDO='brocoli judia esparrago coliflor calabacin champinon berenjena zanahoria pimrojo pimverde espinaca maiz'.split()
 CRUDO='lechuga rucula escarola tomate cherry pepino zanahoria repollo pimrojo aguacate maiz'.split()
-HIDRATO='arroz quinoa cuscus patata boniato'.split();FRUTA='mandarina kiwi manzana fresa'.split()
+HIDRATO='arroz quinoa cuscus patata boniato'.split();FRUTA='mandarina kiwi manzana fresa naranja pera platano uva pina mango arandano frambuesa'.split()
 HOJAS='rucula escarola repollo pepino zanahoria'.split();ENCIMA='pepino zanahoria cherry tomate maiz aguacate pimrojo'.split()   # ensaladas: la hoja y lo de encima
 PALITOS={'m-hummus','mm-guacamole','mm-tzatziki'}   # se mojan: nada de hojas
 AL_HORNO=lambda r:r[:2]=='a-' or r in{'contramuslo-horno','t-ternasco','salmon-horno'}   # ahí no van espinacas: se secan
@@ -29,7 +29,7 @@ def subs(i,k):
     d=LI[i];c=next((x['c'] for x in d['ks'] if x['k']==k),None)
     if c is None:return []
     tiene={x['k'] for x in d['ks']}|set(ING[d['id']]);r=d['id']
-    if k in FRUTA or k in('naranja','platano','uva','pera'):v=FRUTA
+    if k in FRUTA and r not in PALITOS and not (k=='mango' and 'arroz' in ING[r]):v=FRUTA
     elif k in HIDRATO or k in('pasta','mazorca'):v=HIDRATO if set(c)&{'arroz','quinoa'} else ['patata','boniato']   # dentro de un guiso, solo otro tubérculo
     elif k in('mango','papaya'):v=[]
     elif r in PALITOS:v=['pepino','pimrojo','zanahoria','cherry']

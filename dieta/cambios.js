@@ -73,20 +73,20 @@ asado: piquillo tomate
 piquillo: asado tomate
 champinon: pepino cherry
 ajo: cebolleta
-platano: mango pera fresa manzana
-manzana: pera platano mandarina kiwi uva
-pera: manzana platano mandarina kiwi uva
-mandarina: naranja kiwi manzana pera platano
-naranja: mandarina kiwi manzana pera
-kiwi: mandarina fresa naranja pera manzana platano
-fresa: frambuesa arandano kiwi mandarina platano manzana
+platano: mango pera fresa manzana uva pina frambuesa arandano
+manzana: pera uva platano mandarina kiwi naranja pina arandano fresa
+pera: manzana uva platano mandarina kiwi naranja arandano mango
+mandarina: naranja kiwi pina uva manzana pera platano mango fresa
+naranja: mandarina kiwi pina mango fresa manzana pera uva platano
+kiwi: pina fresa mandarina naranja mango uva pera manzana platano
+fresa: frambuesa arandano kiwi mandarina platano manzana mango uva
 arandano: frambuesa fresa mora platano manzana
 frambuesa: fresa arandano mora platano
 mora: arandano frambuesa fresa
 frutosrojos: fresa arandano frambuesa platano
 mango: pina platano pera
 pina: mango mandarina manzana
-uva: manzana pera mandarina
+uva: manzana pera arandano mandarina fresa kiwi
 melon: pera manzana mango
 granada: arandano uva
 papaya: mango pina
@@ -407,6 +407,14 @@ mandarina: desayuno merienda queso
 kiwi: desayuno yogur ahumado
 manzana: queso desayuno fiambre merienda
 fresa: yogur queso merienda chocolate
+naranja: desayuno frito fiambre ahumado chocolate -yogur
+pera: queso fiambre desayuno chocolate
+platano: desayuno chocolate yogur merienda -ahumado -fiambre -asia
+uva: queso fiambre desayuno merienda
+pina: fiambre asia yogur roja merienda
+mango: asia yogur ahumado merienda
+arandano: yogur queso desayuno merienda
+frambuesa: yogur chocolate merienda queso
 `);
 const FAMILIA = { magra: 'ave', alitas: 'ave', pato: 'ave', roja: 'roja', casqueria: 'roja', embutido: 'roja', burger: 'roja frito', blanco: 'blanco', marisco: 'blanco', azul: 'azul', conserva: 'azul', anchoa: 'azul', ahumado: 'ahumado', huevo: 'huevo', claras: 'huevo', vegetal: 'vegetal', legumbre: 'vegetal', burgerveg: 'vegetal frito', fiambre: 'fiambre', yogur: 'yogur', queso: 'queso', cottage: 'queso' };
 const LLEVA = { soja: 'asia', teriyaki: 'asia', noodles: 'asia', ramen: 'asia', jengibre: 'asia', salsamexicana: 'mex', tortillas: 'mex', guacamole: 'mex', curry: 'india', curcuma: 'india', pasta: 'ital', espagueti: 'ital', pesto: 'ital', mozzarella: 'ital', parmesano: 'ital', lasanaHecha: 'ital', canelonHecho: 'ital', rosca: 'ital', roscaLomo: 'ital', harinagarbanzo: 'india', tzatziki: 'oriente', hummus: 'oriente', granada: 'oriente', panrallado: 'frito', copos: 'frito', barbacoa: 'frito', costillaBbq: 'frito roja', nugget: 'frito ave', sanjacobo: 'frito', panperrito: 'frito', burgerpan: 'frito', ketchup: 'frito', empanadilla: 'frito', prepPollo: 'ave', prepCocido: 'guiso', prepCallos: 'guiso', caldo: 'guiso', alubia: 'guiso', garbanzo: 'guiso', chocolate: 'chocolate' };
@@ -432,8 +440,8 @@ export function encaje(r, k, x, i) {
   const a = ALIMENTOS[k], b = ALIMENTOS[x], g = r.ing.find(y => y.k === k), kcal = g && !g.r ? Math.abs(b.n[0] * racion(k, x) - a.n[0]) * g.g / 100 : 0; // que el plato siga pesando lo mismo en el día
   return lejos * .2 - Math.min(bien, 2) * .8 + mal * 1.6 + kcal / 60;
 }
-// Una hoja, el maíz o el aguacate van en ración más pequeña que un tomate o un pepino
-const RACION = { lechuga: .5, escarola: .5, rucula: .4, aguacate: .5, maiz: .5 };
+// Una hoja, el maíz o el aguacate van en ración más pequeña que un tomate o un pepino; el plátano o los arándanos, más que una naranja
+const RACION = { lechuga: .5, escarola: .5, rucula: .4, aguacate: .5, maiz: .5, platano: .6, uva: .75, arandano: .7, frambuesa: .7 };
 export const racion = (de, a) => (RACION[a] || 1) / (RACION[de] || 1);
 
 // Zonas de la foto que se pueden cambiar: [{ k: lo que hay, v: por qué se cambia cada cosa }]
@@ -509,8 +517,9 @@ const CORTE = '(?: (?:en|a) (?:ramilletes(?: pequeños)?|cogollos|hojas|láminas
 const acuerda = (adj, x) => adj.replace(/(o|a|os|as)$/, x.p ? (x.f ? 'as' : 'os') : x.f ? 'a' : 'o');
 // Lo que no se corta así: ni la rúcula va en rodajas ni el maíz rallado
 const HOJA = new Set(['lechuga', 'rucula', 'escarola', 'espinaca', 'acelga', 'endivia']), RALLA = new Set(['zanahoria', 'repollo', 'lombarda', 'remolacha', 'calabacin']);
-const ENTERO = new Set(['maiz', 'cherry', 'brocoli', 'coliflor', 'judia', 'esparrago', 'champinon', 'setas', 'guisante']);
-const noVa = (corte, k) => SOLO_SUYO.test(corte) || (!!corte && (HOJA.has(k) || ENTERO.has(k) || (k === 'aguacate' && /tiras|bastones/.test(corte)) || (k === 'tomate' && /tiras|bastones|juliana/.test(corte)) || (k === 'repollo' && !/tiras|juliana/.test(corte))));
+const ENTERO = new Set(['maiz', 'cherry', 'brocoli', 'coliflor', 'judia', 'esparrago', 'champinon', 'setas', 'guisante', 'uva', 'arandano', 'frambuesa', 'mora', 'frutosrojos', 'granada']);
+const SIN_GAJOS = new Set(['platano', 'kiwi', 'fresa', 'pina', 'mango', 'papaya', 'melon']);
+const noVa = (corte, k) => SOLO_SUYO.test(corte) || (!!corte && (HOJA.has(k) || ENTERO.has(k) || (SIN_GAJOS.has(k) && /gajos/.test(corte)) || (k === 'aguacate' && /tiras|bastones/.test(corte)) || (k === 'tomate' && /tiras|bastones|juliana/.test(corte)) || (k === 'repollo' && !/tiras|juliana/.test(corte))));
 const adjetivos = (adj, k) => { const no = [!RALLA.has(k) && 'rallad', (HOJA.has(k) || ['maiz', 'cherry', 'aguacate'].includes(k)) && 'crud'].filter(Boolean); return no.length ? adj.replace(new RegExp(` (?:y |muy |bien )?(?:${no.join('|')})(?:o|a|os|as)${R}`, 'giu'), '') : adj; };
 const SOLO_SUYO = /ramilletes|cogollos|hojas|hebras|panadera|pobre|paja/; // formas de cortar que solo valen para lo que había
 // Lo que sigue al nombre cambiado y se refiere a él: «hazla», «tapada», «hasta que estén tiernas»
