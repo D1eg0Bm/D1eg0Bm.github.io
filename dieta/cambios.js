@@ -1,6 +1,7 @@
 // Acompañantes que se pueden cambiar sin que el plato deje de ser el mismo: por qué se cambian y cómo se cuentan el nombre y los pasos.
 // Qué no se toca: la proteína, la legumbre, lo que da nombre al plato (antes del primer «con») y lo que está en FIJO.
 import { ALIMENTOS } from './datos/alimentos.js';
+import { CAPAS, DENTRO, SIN_NOTAR, NO_SE_NOTA } from './datos/acompana.js';
 
 // Cambios posibles, del más al menos parecido. Lo cocinado y lo crudo no se cambian por lo mismo
 const lee = t => Object.fromEntries(t.trim().split('\n').map(l => { const [k, v] = l.split(':'); return [k.trim(), v.trim().split(' ')]; }));
@@ -374,16 +375,32 @@ const cita = (t, k) => t.includes(`{${k}}`) || hay(t, k);
 const PRIMOS = ['tomate cherry tomatetri tomateseco tomatefrito', 'cebolla cebolleta chalota', 'pimrojo pimverde piquillo asado padron', 'champinon setas', 'brocoli coliflor colbruselas', 'espinaca acelga', 'naranja mandarina', 'aceituna aceitunaverde', 'guisante haba', 'nuez almendra avellana pistacho anacardo cacahueteent cacahuete pinon', 'esparrago esparragoblanco'].map(x => x.split(' '));
 export const primos = (a, b) => PRIMOS.some(x => x.includes(a) && x.includes(b));
 
+// Zonas de la foto que se pueden cambiar: [{ k: lo que hay, v: por qué se cambia cada cosa }]
+const zonas = id => (CAPAS[id] || '').split('|').filter(Boolean).map(z => { const [k, v] = z.split(':'); return { k: k.split('+'), v: v.split('+').map(x => x.split(' ')) }; });
+// Si cambia un acompañante que va a un lado, encima de la foto se pone una capa transparente con lo que lleva ahora.
+// En una ensalada son dos: la hoja y lo de encima. Devuelve las capas, o null si lo cambiado no se puede enseñar en la foto
+export function capasDe(r, subs = {}) {
+  const cambia = k => subs[k] && subs[k] !== k, out = [], vistas = new Set();
+  for (const { k, v } of zonas(r.id)) {
+    if (!k.some(cambia)) continue;
+    const va = k.map(x => subs[x] || x); if (!va.every((x, i) => x === k[i] || v[i].includes(x))) return null;
+    va.forEach((x, i) => { out.push(`${r.id}-${k[i]}-${x}`); vistas.add(k[i]); });
+  }
+  const da = k => vistas.has(k) || NO_SE_NOTA.has(k) || (SIN_NOTAR[r.id] || '').split(' ').includes(k);
+  return r.ing.every(i => !cambia(i.k) || !(i.r || i.g >= 40) || da(i.k)) ? out : null;
+}
+// Lo que va a un lado del plato se cambia por algo que también sale en la foto; lo que va dentro (un guiso, una salsa, el relleno) no se cambia: si no gusta, el plato no sale
+const aUnLado = id => Object.fromEntries(zonas(id).flatMap(({ k, v }) => k.map((x, i) => [x, v[i]])));
 // Qué se puede cambiar en una receta y por qué: { alimento: [cambios] }
 export function cambiables(r) {
-  const out = {}, corte = r.nombre.search(/ con /), cabeza = corte < 0 ? r.nombre : r.nombre.slice(0, corte), fijo = FIJO[r.id] || [], tiene = new Set(r.ing.map(i => i.k));
+  const out = {}, corte = r.nombre.search(/ con /), cabeza = corte < 0 ? r.nombre : r.nombre.slice(0, corte), fijo = FIJO[r.id] || [], tiene = new Set(r.ing.map(i => i.k)), dentro = (DENTRO[r.id] || '').split(' '), lado = aUnLado(r.id);
   for (const { k, r: papel } of r.ing) {
-    if (papel === 'p' || !F[k] || fijo.includes(k) || ALIMENTOS[k].g === 'legumbre') continue;
+    if (papel === 'p' || !F[k] || fijo.includes(k) || dentro.includes(k) || ALIMENTOS[k].g === 'legumbre') continue;
     const pan = ALIMENTOS[k].g === 'pan'; // el pan se cambia por otro pan aunque dé nombre al plato
     if (!pan && hay(cabeza, k)) continue;
     const calor = alFuego(r, k), solo = papel === 'c' && !new RegExp(`(?:${F[k].re}) (?:asad|frit|al horno|panadera|crujiente)`, 'iu').test(r.nombre) && r.pasos.some(p => esSolo(r, p, k)) && r.pasos.every(p => !cita(p, k) || esSolo(r, p, k) || /sirve|acompaña|sobre|monta|reparte/i.test(p));
     const xs = [...(solo ? APARTE[k] || [] : []), ...(SIEMPRE[k] || (calor ? COCINADO[k] || CRUDO[k] : CRUDO[k] || COCINADO[k]) || [])].filter((x, i, a) => !tiene.has(x) && F[x] && a.indexOf(x) === i);
-    if (xs.length) out[k] = xs;
+    if (xs.length) out[k] = lado[k] || xs;
   }
   for (const k of r.sab) if (SABOR[k] && !hay(r.nombre, k) && !(k === 'picante' && /picante/i.test(r.nombre))) { const xs = SABOR[k].filter(x => !r.sab.includes(x)); if (xs.length) out[k] = xs; }
   return out;

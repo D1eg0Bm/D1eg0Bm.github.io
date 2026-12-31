@@ -21,14 +21,14 @@ export const cuantoExtra = (x, P, k) => P ? formato(k, P, x.n) : `${x.n} ${x.n >
 export const fotoExtra = (P, k) => P ? foto(P, k) : `<span class="foto nota-x">${ico('lista')}</span>`;
 // Foto de un plato solo si corresponde a la receta. Si no, sus ingredientes principales tal como se compran.
 const BASICOS = ['aove', 'ajo', 'limon', 'caldo', 'soja', 'cebolla', 'tomatetri', 'parmesano', 'leche'];
-export function fotoPlato(r, claves, fi, sizes = '84px', cambiado = false) {
-  const chica = sizes === '84px';
-  if (FOTOS.has(r) && !cambiado) return `<span class="fp"><img src="fotos/${r}-480.webp" srcset="fotos/${r}-480.webp 480w, fotos/${r}.webp 1080w" sizes="${sizes}" alt="" ${chica ? 'loading="lazy" ' : ''}decoding="async"></span>`;
+export function fotoPlato(r, claves, fi, sizes = '84px', capas = []) {
+  const chica = sizes === '84px', pide = `alt="" ${chica ? 'loading="lazy" ' : ''}decoding="async"`;
+  if (FOTOS.has(r) && capas) return `<span class="fp"><img src="fotos/${r}-480.webp" srcset="fotos/${r}-480.webp 480w, fotos/${r}.webp 1080w" sizes="${sizes}" ${pide}>${capas.map(c => `<img class="capa" src="fotos/capas/${c}.webp" ${pide}>`).join('')}</span>`;
   const ks = [...claves.filter(k => !BASICOS.includes(k)), ...claves.filter(k => BASICOS.includes(k))].slice(0, chica ? 1 : 3);
   return `<span class="fp ing n${ks.length}">${ks.map(k => fi(k, chica ? '' : 'media')).join('')}</span>`;
 }
 // Si la foto no carga (sin conexión, por ejemplo), queda el dibujo
-addEventListener('error', e => { if (e.target instanceof HTMLImageElement) e.target.remove(); }, true);
+addEventListener('error', e => { const x = e.target; if (x instanceof HTMLImageElement) x.className === 'capa' ? x.parentNode?.replaceChildren() : x.remove(); }, true); // sin la capa, la foto enseñaría lo que ya no lleva
 export function codigo(p) {
   if (!p.ean) return '';
   const interno = /^2/.test(p.ean), b = barras(p.ean);

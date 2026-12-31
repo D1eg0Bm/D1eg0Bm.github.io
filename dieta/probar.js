@@ -3,6 +3,7 @@ import * as M from './motor.js';
 import { ALIMENTOS } from './datos/alimentos.js';
 import { RECETAS, POR_ID, ORIGENES } from './datos/recetas.js';
 import { esc, minus, ico, aviso, fotoPlato } from './comun.js';
+import { capasDe } from './cambios.js';
 
 const FILTROS = [['', 'Todos'], ...Object.entries(ORIGENES), ['D', 'Desayunos'], ['M', 'Meriendas'], ['B', 'Los de siempre']];
 const de = r => r.o || 'B';
@@ -32,7 +33,7 @@ export function creaProbar({ app, estado, guarda, fi, volver }) {
   const visibles = () => ORDEN.filter(r => sirve(estado(), r) && (!filtro || de(r) === filtro || r.m === filtro));
   const rellena = () => { cola = visibles().filter(r => !M.marcaDe(estado(), r.id)).map(r => r.id); };
   const lista = r => { const n = M.ingredientes(r, subsDe(estado(), r) || {}).map(i => minus(ALIMENTOS[i.k].nombre)); return n.length > 7 ? `${n.slice(0, 6).join(', ')} y ${n.length - 6} más` : n.join(', '); };
-  const dibuja = (r, sizes) => { const k = M.ingredientes(r, subsDe(estado(), r) || {}).map(i => i.k); return fotoPlato(r.id, k, fi, sizes, k.some((x, i) => x !== r.ing[i].k && (r.ing[i].r || r.ing[i].g >= 40))); };
+  const dibuja = (r, sizes) => { const s = subsDe(estado(), r) || {}; return fotoPlato(r.id, M.ingredientes(r, s).map(i => i.k), fi, sizes, capasDe(r, s)); };
   const cuando = r => ({ CN: 'Comida o cena', C: 'Comida', N: 'Cena', D: 'Desayuno', M: 'Merienda' })[r.m];
 
   const tarjeta = (r, clase) => `<article class="carta ${clase}" ${clase === 'sig' ? 'aria-hidden="true"' : ''}>${dibuja(r, '(min-width: 620px) 580px, 100vw')}

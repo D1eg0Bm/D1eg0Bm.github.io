@@ -2,6 +2,7 @@ import * as M from './motor.js';
 import { ALIMENTOS, PASILLOS } from './datos/alimentos.js';
 import { POR_ID, ESTILOS } from './datos/recetas.js';
 import { FOTOS } from './datos/fotos.js';
+import { capasDe } from './cambios.js';
 import { SINTIENDA, marca, esc, eur, minus, formato, foto, fotoPlato, codigo, ico, aviso, recolocaAviso, sitio, repinta, compartir, cuantoExtra, fotoExtra, abreCatalogo } from './comun.js';
 import { creaTienda } from './tienda.js';
 import { creaProbar, sinMarcar, marcados } from './probar.js';
@@ -108,7 +109,7 @@ const dm = s => M.fecha(s).toLocaleDateString('es-ES', { day: 'numeric', month: 
 const dc = s => M.fecha(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 const GRANDE = '(min-width: 620px) 620px, 100vw';
 const PROP = (r, subs) => M.ingredientes(r, subs).map(i => i.k);
-const dibuja = (h, sizes) => { const r = POR_ID[h.r], k = PROP(r, h.subs); return fotoPlato(h.r, k, fi, sizes, k.some((x, i) => x !== r.ing[i]?.k && (r.ing[i]?.r || r.ing[i]?.g >= 40))); };
+const dibuja = (h, sizes) => { const r = POR_ID[h.r]; return fotoPlato(h.r, PROP(r, h.subs), fi, sizes, capasDe(r, h.subs)); };
 const deAlt = a => ({ r: a.r.id, subs: a.subs });
 const MINI = '200px';
 const conFoto = h => FOTOS.has(h.r) ? dibuja(h, GRANDE) : '';

@@ -1,12 +1,14 @@
 // node --test dieta/herramientas/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import * as M from '../motor.js';
 import { poner } from './precios.mjs';
 import { temperatura, deMes } from '../estacion.js';
 import { ALIMENTOS as A } from '../datos/alimentos.js';
 import { RECETAS, POR_ID } from '../datos/recetas.js';
+import { CAPAS, DENTRO } from '../datos/acompana.js';
+import { capasDe } from '../cambios.js';
 const cat = JSON.parse(readFileSync(new URL('../datos/catalogo.json', import.meta.url)));
 const L = '2026-12-28';
 const perfil = (x = {}) => ({ sexo: 'h', edad: 28, altura: 178, peso: 75, objetivo: 'ganar', actividad: 'media', entrenos: [1, 0, 1, 0, 1, 0, 0], ...x });
@@ -245,6 +247,23 @@ test('con cualquier gusto, lo que no se come no aparece por ningún lado', () =>
     if (van.size !== r.ing.length) mal.push(r.id + ': repite ingrediente');
   } }
   assert.deepEqual(mal, []);
+});
+test('si va dentro del plato y no gusta, el plato no sale; si va a un lado, se cambia por algo que sale en la foto', () => {
+  const mal = [];
+  for (const [id, ks] of Object.entries(DENTRO)) for (const k of ks.split(' ')) if (M.cambiosDe(POR_ID[id])[k] || M.arreglo([yo(nuevo({}, { [k]: 0 }))], POR_ID[id], L)) mal.push(`${id}: cambia ${k}`);
+  for (const id in CAPAS) for (const k of CAPAS[id].split('|').flatMap(z => z.split(':')[0].split('+'))) {
+    const r = POR_ID[id], s = M.arreglo([yo(nuevo({}, { [k]: 0 }))], r, L); if (s && !(s[k] && capasDe(r, s)?.length)) mal.push(`${id} sin ${k}: ${JSON.stringify(s)}`);
+  }
+  assert.deepEqual(mal, []);
+});
+test('cada capa que puede hacer falta existe, y no sobra ninguna', () => {
+  const hay = new Set(readdirSync(new URL('../fotos/capas/', import.meta.url)).map(f => f.replace('.webp', ''))), pide = new Set();
+  for (const id in CAPAS) for (const z of CAPAS[id].split('|')) { const [k, v] = z.split(':').map(x => x.split('+')); k.forEach((x, i) => [...(k.length > 1 ? [x] : []), ...v[i].split(' ')].forEach(y => pide.add(`${id}-${x}-${y}`))); }
+  assert.deepEqual([...pide].filter(x => !hay.has(x)), []); assert.deepEqual([...hay].filter(x => !pide.has(x)), []);
+});
+test('la foto cambia solo cuando toca', () => {
+  const r = POR_ID['pollo-arroz']; assert.deepEqual(capasDe(r), []); assert.deepEqual(capasDe(r, { brocoli: 'judia' }), ['pollo-arroz-brocoli-judia']);
+  assert.equal(capasDe(r, { pollo: 'pavo' }), null); // sin capa para eso: se enseñan los ingredientes
 });
 test('en familia, el cambio vale para todos los que comen', () => {
   const e = nuevo({}, { brocoli: 0, cebolla: 0, tomate: 1 }), b = { ...M.nuevaPersona('B', perfil()), id: 'b2', gustos: { judia: 0, lechuga: 0, puerro: 1, pimrojo: 0 } }; e.personas.push(b);

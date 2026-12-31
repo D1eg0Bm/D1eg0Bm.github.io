@@ -22,6 +22,9 @@ En familia, comida y cena son las mismas para todos, con la ración de cada uno.
 - `lista.html`: la lista que se envía. Los productos viajan en el propio enlace.
 - Pruebas: `node --test dieta/herramientas/*.test.mjs`.
 
-Fotos de platos: 708 platos tienen foto creada con IA a partir de los ingredientes de su receta y recortada con `herramientas/plato.py`. El resto, y los que cambian de ingrediente, muestran sus ingredientes. Fotos de productos: tienda online de Mercadona.
+Fotos de platos: 708 platos tienen foto creada con IA a partir de los ingredientes de su receta y recortada con `herramientas/plato.py`. Los que no tienen foto muestran sus ingredientes.
+
+Acompañantes que no gustan (`datos/acompana.js`): si va **a un lado del plato**, se cambia y encima de la foto se pone una capa transparente de `fotos/capas/<plato>-<lo que había>-<lo que entra>.webp`; si va **dentro** (guiso, relleno, salsa), no se cambia y el plato no sale; si **apenas se nota** (un sofrito), se cambia y la foto sigue igual. Los pocos que no quedaban naturales enseñan los ingredientes. Se genera todo en `herramientas/acompanantes/`: `marcas.txt` dice qué hay en cada foto y dónde (`nº alimento x,y x,y…`; `^` va sobre una base, `E:hoja+encima` es una ensalada, `~` no se nota, `?` sin montaje, `!` zona que no se toca; lo que no se nombra va dentro), `capas.py` monta las fotos con las pilas de comida de `pilas/` y `datos.py` escribe los datos. Un plato nuevo se añade al final de `platos.json`.
+ Fotos de productos: tienda online de Mercadona.
 
 Datos de producto: Mercadona (vía no oficial) y Open Food Facts (ODbL). Tipografía Gabarito (OFL).
