@@ -1,7 +1,7 @@
 // Buscador de toda la comida de Mercadona. Sirve para añadir (con texto libre) y para cambiar un artículo por otro
 // La usan la app y la lista que se envía: cada una pone su panel, su catálogo y lo que ya se ha añadido
 import * as M from './motor.js';
-import { esc, eur, kilos, formato, foto, ico, aviso } from './comun.js';
+import { SINTIENDA, esc, eur, kilos, formato, foto, ico, aviso } from './comun.js';
 const $ = (s, d) => d.querySelector(s);
 const DECASA = ['Papel higiénico', 'Papel de cocina', 'Detergente', 'Lavavajillas', 'Bolsas de basura', 'Gel de ducha', 'Champú', 'Pasta de dientes', 'Agua', 'Café'];
 export function creaTienda({ panel, abre, datos }) {
@@ -10,7 +10,7 @@ export function creaTienda({ panel, abre, datos }) {
   return function pTienda({ titulo, campo, pista, libre, primero = [], fuera, elige, re, hay = extra, vacio = 'Escribe qué hace falta.' }) {
     abre(titulo, `<form id="fmas"><div class="campo"><label for="mq">${campo}</label><input id="mq" type="search" maxlength="60" autocomplete="off" enterkeyhint="${libre ? 'done' : 'search'}" placeholder="${pista}"></div></form><div id="mres"></div>`, libre ? '<button type="submit" form="fmas" class="b">Añadir</button>' : '', re);
     const q = $('#mq', panel), res = $('#mres', panel); let grupo = null, sub = 0, tope = 30;
-    const filas = (ids, max = tope) => `<ul class="filas">${ids.slice(0, max).map(id => { const P = cat().productos[id], k = M.alimentoDe(cat(), id); return `<li><button type="button" class="fila" data-id="${id}">${foto(P, k)}<span><b>${esc(P.n)}</b><small>${formato(k, P, 1)}${P.t && P.uds > 1 && k !== 'huevo' ? ` (${kilos(P.t, P.l)})` : ''}, ${eur(P.p)}</small></span>${ico(libre ? 'mas' : 'cambia')}</button></li>`; }).join('')}</ul>${ids.length > max ? `<button type="button" class="b sec" data-mas>Ver más</button>` : ''}`;
+    const filas = (ids, max = tope) => `<ul class="filas">${ids.slice(0, max).map(id => { const P = cat().productos[id], k = M.alimentoDe(cat(), id); return `<li><button type="button" class="fila" data-id="${id}">${foto(P, k)}<span><b>${esc(P.n)}</b><small>${formato(k, P, 1)}${P.t && P.uds > 1 && k !== 'huevo' ? ` (${kilos(P.t, P.l)})` : ''}, ${cat().fuera[id] ? SINTIENDA.toLowerCase() : eur(P.p)}</small></span>${ico(libre ? 'mas' : 'cambia')}</button></li>`; }).join('')}</ul>${ids.length > max ? `<button type="button" class="b sec" data-mas>Ver más</button>` : ''}`;
     const pon = () => {
       const v = q.value.trim(), casa = libre ? DECASA.filter(t => !hay().some(x => M.mismoExtra(x, { t, id: '' }))) : [];
       if (v) { const xs = M.buscarProductos(cat(), v).map(x => x.id).filter(id => id !== fuera); res.innerHTML = xs.length ? `<h3>${xs.length === 1 ? '1 producto' : `${xs.length} productos`} de Mercadona</h3>${filas(xs)}` : `<p class="suave">${libre ? 'No está entre la comida de Mercadona. Se añadirá tal como lo escribas.' : 'No hay ningún producto con ese nombre. Prueba con otra palabra.'}</p>`; return; }

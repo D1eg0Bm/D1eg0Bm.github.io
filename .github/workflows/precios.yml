@@ -20,15 +20,17 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node dieta/herramientas/precios.mjs
-      - run: node --test dieta/herramientas/recetas.test.mjs dieta/herramientas/motor.test.mjs
+      - run: node dieta/herramientas/version.mjs
+      - run: node --test dieta/herramientas/recetas.test.mjs dieta/herramientas/motor.test.mjs dieta/herramientas/precios.test.mjs dieta/herramientas/version.test.mjs
       - name: Guardar
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git diff --quiet && exit 0
+          git add -A dieta
+          git diff --cached --quiet && exit 0
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -qam 'MyDiet: precios al día'
+          git commit -qm 'MyDiet: precios al día'
           git pull -q --rebase origin main
           git push -q origin HEAD:main
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || true

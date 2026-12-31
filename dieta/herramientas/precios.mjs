@@ -26,11 +26,26 @@ export function poner(cat, tienda, precios, fecha, zona = {}) {
   return { vistos, total, cambian, raros };
 }
 
+// Lo que deja de estar. «faltan» apunta desde cuándo no aparece. Pasa a «fuera», y la app avisa, cuando falta dos semanas seguidas. Si vuelve, se quita de los dos.
+export function ausentes(faltan, fuera, ids, hay, fecha) {
+  const nuevos = [];
+  for (const id of ids) {
+    if (hay.has(id)) { delete faltan[id]; delete fuera[id]; }
+    else if (!faltan[id]) faltan[id] = fecha;
+    else if (!fuera[id] && Date.parse(fecha) - Date.parse(faltan[id]) >= 6 * 864e5) { fuera[id] = fecha; nuevos.push(id); }
+  }
+  return nuevos;
+}
+// Muchos productos solo se venden en algunas zonas. Antes de dar uno por perdido se busca en varias ciudades grandes; si alguna no responde, se da por bueno
+const ZONAS = ['mad1', 'bcn1', 'svq1', 'alc1'];
+const estado = (id, z) => new Promise(ok => execFile('curl', ['-sS', '-m', '15', '--retry', '2', '-o', '/dev/null', '-w', '%{http_code}', `https://tienda.mercadona.es/api/products/${id}/?lang=es&wh=${z}`], (e, out = '') => ok(out.trim())));
+const enAlguna = async id => { for (const z of ZONAS) if (await estado(id, z) !== '404') return true; return false; };
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const cats = await pide(api('categories/')), ids = (cats?.results || []).flatMap(g => g.categories.map(c => c.id)), precios = {};
+  const cats = await pide(api('categories/')), ids = (cats?.results || []).flatMap(g => g.categories.map(c => c.id)), precios = {}; let fallos = 0;
   if (!ids.length) { console.error('Mercadona no responde: los precios se quedan como estaban.'); process.exit(1); }
   for (let i = 0; i < ids.length; i += 3) {
-    for (const r of await Promise.all(ids.slice(i, i + 3).map(id => pide(api(`categories/${id}/`))))) for (const c of r?.categories || []) for (const p of c.products) precios[p.id] = +p.price_instructions.unit_price;
+    for (const r of await Promise.all(ids.slice(i, i + 3).map(id => pide(api(`categories/${id}/`))))) { if (!r?.categories) fallos++; for (const c of r?.categories || []) for (const p of c.products) precios[p.id] = +p.price_instructions.unit_price; }
     await pausa(300);
   }
   const cat = lee('catalogo'), tienda = lee('tienda'), dz = new URL('./precios-zona.json', import.meta.url);
@@ -41,5 +56,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const zona = JSON.parse(readFileSync(dz)), r = poner(cat, tienda, precios, new Date().toISOString().slice(0, 10), zona);
   console.log(`${r.vistos} de ${r.total} productos encontrados, ${r.cambian.length} cambian de precio`); console.log(r.cambian.slice(0, 40).join('\n')); if (r.raros.length) console.log('Sin tocar, cambio demasiado grande:\n' + r.raros.join('\n'));
   if (r.vistos < r.total * .7) { console.error('Han llegado muy pocos productos: no se guarda nada.'); process.exit(1); }
-  if (!process.env.PRUEBA) { writeFileSync(ruta('catalogo'), JSON.stringify(cat)); writeFileSync(ruta('tienda'), JSON.stringify(tienda)); writeFileSync(dz, JSON.stringify(zona)); }
+  const df = new URL('./faltan.json', import.meta.url), fecha = cat.precios, todos = [...Object.entries(cat.productos).filter(([, x]) => x.ean).map(([id]) => id), ...tienda.p.filter(x => x.length > 4).map(x => x[0])];
+  const faltan = existsSync(df) ? JSON.parse(readFileSync(df)) : {}, hay = new Set(Object.keys(precios)), dudas = todos.filter(id => !hay.has(id));
+  tienda.fuera ??= {};
+  if (fallos) console.log(`${fallos} pasillos no han respondido: esta semana no se mira qué falta`); // faltarían productos que sí están
+  else {
+    for (let i = 0; i < dudas.length; i += 4) { await Promise.all(dudas.slice(i, i + 4).map(async id => { if (await enAlguna(id)) hay.add(id); })); await pausa(100); }
+    const xs = ausentes(faltan, tienda.fuera, todos, hay, fecha); console.log(`${dudas.length} no están en la tienda por defecto, ${Object.keys(faltan).length} en ninguna, ${Object.keys(tienda.fuera).length} fuera de la tienda online, ${xs.length} nuevos`);
+  }
+  if (!process.env.PRUEBA) { writeFileSync(df, JSON.stringify(faltan)); writeFileSync(ruta('catalogo'), JSON.stringify(cat)); writeFileSync(ruta('tienda'), JSON.stringify(tienda)); writeFileSync(dz, JSON.stringify(zona)); }
 }

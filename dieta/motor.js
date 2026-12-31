@@ -92,7 +92,7 @@ export function productoPara(cat, compra, k, faltan) {
   if (!lista.length) return null;
   // El mejor manda. Entre los empatados, el envase que menos desperdicia y luego el más barato.
   const mejor = cat.productos[lista[0]];
-  const empatados = lista.filter(id => cat.productos[id].nota >= mejor.nota - 1 && cat.productos[id].cg === mejor.cg);
+  const empatados = lista.filter(id => !cat.fuera?.[id] === !cat.fuera?.[lista[0]] && cat.productos[id].nota >= mejor.nota - 1 && cat.productos[id].cg === mejor.cg);
   const coste = id => { const p = cat.productos[id]; return envases(faltan, p.g, k) * p.p; };
   return empatados.sort((x, y) => coste(x) - coste(y))[0];
 }
@@ -635,6 +635,9 @@ export function unir(cat, tienda) {
     cat.sitio[id] = sec; cat.orden.push(id);
     if (n) cat.productos[id] ??= { n, ean, p, g: 0, t, l: f & 1, cg: f >> 1 & 1, pz: f >> 2 & 1, uds, un: tienda.un[un], esc: f >> 3 & 1, img: img && `https://prod-mercadona.imgix.net/images/${img}${img.includes('.') ? '' : '.jpg'}` };
   }
+  // Lo que ha dejado de estar en la tienda online (id: desde cuándo) se propone en último lugar
+  cat.fuera = tienda.fuera || {};
+  for (const k in cat.porAlimento) if (cat.porAlimento[k].some(id => cat.fuera[id])) cat.porAlimento[k] = [...cat.porAlimento[k]].sort((a, b) => !!cat.fuera[a] - !!cat.fuera[b]);
   return cat;
 }
 // Gramos que aporta un envase cuando se compra como ese alimento

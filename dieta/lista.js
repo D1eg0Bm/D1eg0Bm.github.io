@@ -1,7 +1,7 @@
 // La lista que se envía. Solo conoce los productos: ni perfil, ni objetivos, ni menú.
 import { leerEnlace, enlace, envases, alimentoDe, gramos, leerExtra, anadirExtra } from './motor.js';
 import { ALIMENTOS, PASILLOS } from './datos/alimentos.js';
-import { marca, esc, formato, foto, codigo, ico, aviso, compartir, minus, cuantoExtra, fotoExtra, abreCatalogo } from './comun.js';
+import { SINTIENDA, marca, esc, formato, foto, codigo, ico, aviso, compartir, minus, cuantoExtra, fotoExtra, abreCatalogo } from './comun.js';
 import { creaTienda } from './tienda.js';
 const app = document.getElementById('app'), panel = document.getElementById('panel');
 let cat, L, est, clave, mias = []; // mias: lo que añade quien compra, en este móvil. Va por semana para no perderse si llega un enlace nuevo
@@ -37,7 +37,7 @@ function pinta() {
   <button type="button" class="b sec ancho" id="mas">${ico('mas')}Añadir a la lista</button>
   ${mias.length ? `<section class="pasillo"><h2>Añadido por ti</h2><div class="filas">${mias.map((x, i) => filaExtra(x, 'm' + i, x.ya, `data-mia="${i}"`)).join('')}</div></section>` : ''}
   ${L.extra.length ? `<section class="pasillo"><h2>También hace falta</h2><div class="filas">${L.extra.map((x, i) => filaExtra(x, 'x' + i, est.ya['x' + i], cat.productos[x.id] && `data-verx="${i}"`)).join('')}</div></section>` : ''}
-  ${PASILLOS.map((p, i) => { const xs = L.items.filter(x => ALIMENTOS[x.k].pasillo === i); return xs.length ? `<section class="pasillo"><h2>${p}</h2><div class="filas">${xs.map(x => { const t = toca(x), P = t && cat.productos[t.id]; return `<div class="item ${est.ya[x.k] ? 'ya' : ''}"><label class="tic"><input type="checkbox" data-k="${x.k}" ${est.ya[x.k] ? 'checked' : ''} ${t ? '' : 'disabled'}><span>${ico('ok')}</span><span class="oculto">${esc(P?.n || ALIMENTOS[x.k].nombre)} en el carro</span></label><button type="button" class="fila" data-ver="${x.k}">${foto(P, x.k)}<span><b>${esc(P ? P.n : ALIMENTOS[x.k].nombre)}</b><small>${P ? formato(x.k, P, t.n) : 'No había. Sáltatelo'}</small></span></button></div>`; }).join('')}</div></section>` : ''; }).join('')}
+  ${PASILLOS.map((p, i) => { const xs = L.items.filter(x => ALIMENTOS[x.k].pasillo === i); return xs.length ? `<section class="pasillo"><h2>${p}</h2><div class="filas">${xs.map(x => { const t = toca(x), P = t && cat.productos[t.id]; return `<div class="item ${est.ya[x.k] ? 'ya' : ''}"><label class="tic"><input type="checkbox" data-k="${x.k}" ${est.ya[x.k] ? 'checked' : ''} ${t ? '' : 'disabled'}><span>${ico('ok')}</span><span class="oculto">${esc(P?.n || ALIMENTOS[x.k].nombre)} en el carro</span></label><button type="button" class="fila" data-ver="${x.k}">${foto(P, x.k)}<span><b>${esc(P ? P.n : ALIMENTOS[x.k].nombre)}</b><small>${P ? formato(x.k, P, t.n) + (cat.fuera[t.id] ? `. ${SINTIENDA}` : '') : 'No había. Sáltatelo'}</small></span></button></div>`; }).join('')}</div></section>` : ''; }).join('')}
   <div class="fijo"><button type="button" class="b ancho" id="fin">${ya + sin >= n ? 'Avisar de que está comprado' : 'He terminado'}</button></div>`;
 }
 function verExtra(i) {
@@ -83,5 +83,5 @@ async function abre() {
   pinta();
 }
 addEventListener('hashchange', abre);
-try { cat = await abreCatalogo(); await abre(); if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); }
-catch (err) { console.error(err); app.innerHTML = '<div class="vacio"><h1>No se ha podido abrir</h1><p>Comprueba la conexión y vuelve a cargar la página.</p></div>'; }
+try { cat = await abreCatalogo(); await abre();}
+catch (err) { app.innerHTML = ''; throw err; }

@@ -7,6 +7,7 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 // La fruta de temporada no tiene precio en la tienda online
 export const eur = x => x ? x.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' }) : 'Sin precio';
 export const minus = s => s[0].toLowerCase() + s.slice(1);
+export const SINTIENDA = 'Ahora no está en la tienda online';
 export const kilos = (g, l) => g >= 1000 ? `${(g / 1000).toLocaleString('es-ES', { maximumFractionDigits: 2 })} ${l ? 'l' : 'kg'}` : `${g < 10 ? String(+g.toFixed(1)).replace('.', ',') : Math.round(g)} ${l ? 'ml' : 'g'}`;
 export function formato(k, p, n) { // «2 envases de 400 g»
   if (p.pz) return `${n} ${n > 1 ? 'piezas' : 'pieza'}`;
@@ -57,7 +58,7 @@ function colocaAviso() {
   if (t.parentNode !== casa) casa.append(t);
   if (t.showPopover) { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); }
 }
-export function aviso(txt, accion, fn, ms = 6000) {
+export function aviso(txt, accion, fn, ms = accion ? 15000 : 6000) { // para deshacer hace falta tiempo
   clearTimeout(tTimer);
   t.innerHTML = `<span>${esc(txt)}</span>${accion ? `<button type="button">${esc(accion)}</button>` : ''}`;
   colocaAviso(); void t.offsetWidth; t.classList.add('ve');
@@ -65,6 +66,18 @@ export function aviso(txt, accion, fn, ms = 6000) {
   t.firstElementChild.onclick = fuera; // tocar el texto lo quita
   if (accion) t.querySelector('button').onclick = () => { fuera(); fn(); };
   tTimer = setTimeout(fuera, ms);
+}
+// Al volver a pintar se pierde el sitio: esto recuerda qué estaba enfocado y qué desplegables estaban abiertos, y los deja igual
+const mismos = (d, x) => [...d.querySelectorAll(x.localName)].filter(y => y.id === x.id && JSON.stringify(y.dataset) === JSON.stringify(x.dataset));
+export function sitio(d, x = document.activeElement) {
+  if (!x || x === d || !d.contains(x)) return () => false;
+  const copia = x.cloneNode(false), i = mismos(d, x).indexOf(x);
+  return () => { const xs = mismos(d, copia), y = xs[i] || xs[0]; y?.focus({ preventScroll: true }); return !!y; };
+}
+export function repinta(d, html) {
+  const vuelve = sitio(d), ab = new Set([...d.querySelectorAll('details[open]>summary')].map(x => x.textContent));
+  d.innerHTML = html; if (ab.size) for (const x of d.querySelectorAll('details>summary')) if (ab.has(x.textContent)) x.parentNode.open = true;
+  vuelve();
 }
 export const recolocaAviso = () => { if (t.classList.contains('ve')) colocaAviso(); };
 export async function compartir(titulo, url) {

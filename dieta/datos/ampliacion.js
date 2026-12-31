@@ -62,7 +62,7 @@ export default R => {
     'Mezcla las verduras en tiras con el pollo y la salsa, y añade el arroz al final.']),
   N('V', 'Pasta al vodka popularizada por Gigi Hadid, en versión sin alcohol', 'v-pasta-gigi', 'Pasta rosa picante con gambas', 'CN', 'R D', 20, 'pasta:80:c gambas:150:p tomatetri:120 nata:45 parmesano:12 cebolla:50 ajo:5 aove:7', [
     'Cuece {pasta} y guarda medio vaso del agua. [[10]]',
-    'Pocha la cebolla y el ajo con el aceite y una pizca de guindilla. [[5]]',
+    'Mientras, pocha la cebolla y el ajo con el aceite y una pizca de guindilla. [[5]]',
     'Añade {tomatetri} y deja que se concentre y oscurezca. [[6]]',
     'Echa {nata} y las gambas. [[3]]',
     'Mezcla con la pasta, el queso y un chorro del agua.'], { basicos: 'guindilla' }),
@@ -98,7 +98,7 @@ export default R => {
     'Sirve con la ensalada.'], { basicos: 'pimentón ahumado, vinagre' }),
   N('V', 'Sartén cremosa de pollo y brócoli, viral en redes', 'v-pollo-brocoli', 'Pollo cremoso con brócoli en una sartén', 'CN', 'F', 25, 'pollo:160:p brocoli:220 arroz:70:c untar:35 leche:80 ajo:6 parmesano:12 aove:6', [
     'Cuece {arroz}. [[16]]',
-    'Cuece {brocoli} al vapor. [[4]]',
+    'Mientras, cuece {brocoli} al vapor. [[4]]',
     'Dora {pollo} en dados con el aceite y añade el ajo. [[7]]',
     'Echa {leche} y el queso de untar, y remueve hasta que quede cremoso. [[3]]',
     'Junta el brócoli, ralla el queso por encima y sirve con el arroz.']),
@@ -110,7 +110,7 @@ export default R => {
     'Sirve con {requeson} por encima.'], { basicos: 'orégano' }),
   N('V', '«Egg roll in a bowl», muy popular en redes', 'v-eggroll-bowl', 'Bol de cerdo y repollo salteado', 'CN', 'R', 20, 'cerdo:150:p repollo:220 zanahoria:80 arroz:70:c soja:18 ajo:6 huevo:56 aove:7', [
     'Cuece {arroz}. [[16]]',
-    'Corta {cerdo} en tiras muy finas y dóralo a fuego fuerte con el aceite. [[4]]',
+    'Mientras, corta {cerdo} en tiras muy finas y dóralo a fuego fuerte con el aceite. [[4]]',
     'Añade el ajo, jengibre molido, el repollo y la zanahoria en tiras. Que sigan crujientes. [[5]]',
     'Haz un hueco, cuaja {huevo} y mezcla.',
     'Termina con {soja} y sirve con el arroz.'], { basicos: 'jengibre molido' }),
@@ -149,7 +149,7 @@ export default R => {
     'Abre el boniato, rellénalo, cubre con el queso y gratina. [[4]]']),
   N('V', 'Salmón en dados con miel y ajo, muy popular en redes', 'v-salmon-miel', 'Dados de salmón con miel y soja', 'CN', 'R D', 20, 'salmon:140:p arroz:70:c miel:8 soja:15 ajo:4 brocoli:200 limon:15', [
     'Cuece {arroz}. [[16]]',
-    'Corta {salmon} en dados y mézclalo con {miel}, {soja}, el ajo rallado y pimentón.',
+    'Mientras, corta {salmon} en dados y mézclalo con {miel}, {soja}, el ajo rallado y pimentón.',
     'Hazlo en la freidora de aire a 200 °C o en una sartén. [[7]]',
     'Cuece {brocoli} al vapor y sirve todo con limón. [[5]]'], { basicos: 'pimentón' }),
   N('V', 'Calamares en freidora de aire, virales en TikTok en español', 'v-calamares-aire', 'Calamares al estilo andaluz en freidora de aire', 'CN', 'F D', 25, 'calamar:200:p panrallado:35 patata:220:c lechuga:80 tomate:100 limon:40 aove:12', [
@@ -194,7 +194,7 @@ export default R => {
     'Tuesta el jamón en la sartén hasta que cruja y sirve todo sobre la crema. [[2]]'], { tag: 'legumbre' }),
   N('K', 'Huevos a la flamenca exprés de Dani García', 'k-flamenca', 'Huevos a la flamenca', 'CN', 'R F', 20, 'huevo:112:p tomatetri:180 jamon:20 chorizo:12 guisante:80 patata:200:c cebolla:60 aove:6', [
     'Haz {patata} en dados al microondas, tapada. [[7]]',
-    'Pocha la cebolla con el aceite, añade {chorizo} y el jamón en trozos. [[6]]',
+    'Mientras, pocha la cebolla con el aceite, añade {chorizo} y el jamón en trozos. [[6]]',
     'Echa {tomatetri} y pimentón, y cuece. [[6]]',
     'Incorpora las patatas y los guisantes, haz dos huecos y casca {huevo}. Tapa hasta que cuajen las claras. [[4]]'], { basicos: 'pimentón' }),
   N('K', 'Alubias de bote con berberechos de Dani García', 'k-alubias-berberechos', 'Alubias con berberechos', 'CN', 'R', 20, 'alubia:260:c berberecho:110:p puerro:80 ajo:6 mantequilla:8 pan:40 aove:6', [
@@ -204,7 +204,7 @@ export default R => {
     'Echa {berberecho} y sirve con {pan} tostado.'], { tag: 'legumbre' }),
   N('K', 'Pasta con pesto de albahaca y brócoli de Dani García', 'k-pasta-brocoli', 'Pasta con pesto y brócoli', 'CN', 'R', 15, 'pasta:75:c brocoli:200 pesto:20 pollo:130:p parmesano:10', [
     'Cuece {pasta} y añade {brocoli} en ramilletes pequeños cinco minutos antes del final. [[10]]',
-    'Dora {pollo} en tiras. [[6]]',
+    'Mientras, dora {pollo} en tiras. [[6]]',
     'Escurre, guarda un poco de agua y mezcla todo con {pesto}.',
     'Aplasta parte del brócoli para que forme salsa y ralla el queso.']),
   N('K', 'La tortilla con patatas de bolsa que popularizó Ferran Adrià', 'k-tortilla-chips', 'Tortilla de patatas fritas de bolsa', 'N', 'R D', 12, 'huevo:168:p chips:45:c piquillo:60 jamon:15 lechuga:80 tomate:120 aove:4', [
@@ -217,7 +217,7 @@ export default R => {
     'Añade el jamón y {pan} en láminas, y rehoga con una cucharadita de pimentón. [[2]]',
     'Cubre con {caldo} y cuece. [[12]]',
     'Casca {huevo} dentro y deja que cuajen. [[3]]'], { basicos: 'pimentón' }),
-  N('K', 'Arroz con calamares en su tinta, un plato de Jordi Cruz en versión sencilla', 'k-arroz-calamar', 'Arroz con calamares', 'CN', 'E D', 40, 'arroz:80:c calamar:200:p cebolla:80 pimverde:70 tomatetri:80 ajo:5 caldo:350 aove:10', [
+  N('K', 'Arroz con calamares en su tinta, un plato de Jordi Cruz en versión sencilla', 'k-arroz-calamar', 'Arroz con calamares', 'CN', 'E D', 45, 'arroz:80:c calamar:200:p cebolla:80 pimverde:70 tomatetri:80 ajo:5 caldo:350 aove:10', [
     'Saltea {calamar} con el aceite a fuego fuerte y resérvalo. [[3]]',
     'Pocha la cebolla, el pimiento y el ajo muy picados. [[12]]',
     'Añade {tomatetri} y deja que se concentre. Si tienes un sobre de tinta, échalo aquí. [[5]]',
@@ -226,7 +226,7 @@ export default R => {
   N('K', 'Salsa de tomate con mantequilla y cebolla de Marcella Hazan', 'k-hazan', 'Espaguetis con la salsa de Marcella Hazan y albóndigas', 'CN', 'D', 50, 'espagueti:75:c tomatetri:220 mantequilla:12 cebolla:80 picada:120:p parmesano:10 panrallado:8', [
     'Pon a cocer suave {tomatetri} con la mantequilla, la cebolla partida en dos y sal. [[35]]',
     'Mezcla {picada} con {panrallado}, sal y pimienta. Haz bolitas y dóralas. [[8]]',
-    'Cuece {espagueti}. [[9]]',
+    'Mientras, cuece {espagueti}. [[9]]',
     'Retira la cebolla, mete las albóndigas en la salsa y mezcla con la pasta y el queso. [[3]]']),
   N('K', 'Shakshuka, muy asociada a Yotam Ottolenghi', 'k-shakshuka', 'Shakshuka con feta', 'CN', 'F D', 30, 'huevo:112:p tomatetri:250 pimrojo:150 cebolla:80 ajo:6 feta:30 pan:85:c aove:9', [
     'Pocha la cebolla y el pimiento en tiras con el aceite. [[10]]',
@@ -260,12 +260,12 @@ export default R => {
     'Incorpora las espinacas, y sirve con {huevo} cocidos, el yogur y los garbanzos dorados.'], { basicos: 'cúrcuma, jengibre molido', tag: 'legumbre' }),
   N('K', 'Pollo con miel y ajo de Nagi Maehashi (RecipeTin Eats)', 'k-nagi', 'Pollo con miel y ajo', 'CN', 'R', 20, 'pollo:170:p arroz:72:c miel:12 soja:12 ajo:8 judia:180 mantequilla:7', [
     'Cuece {arroz}. [[16]]',
-    'Cuece {judia}. [[8]]',
-    'Pasa {pollo} en filetes por un poco de harina y dóralo con la mantequilla. [[7]]',
+    'Mientras, cuece {judia}. [[8]]',
+    'A la vez, pasa {pollo} en filetes por un poco de harina y dóralo con la mantequilla. [[7]]',
     'Añade el ajo, {miel}, {soja} y un chorrito de vinagre, y deja que se glasee. [[2]]'], { basicos: 'harina, vinagre' }),
   N('K', 'Pollo teriyaki, de los más populares de RecipeTin Eats', 'k-teriyaki', 'Contramuslo teriyaki con brócoli', 'CN', 'R', 25, 'contramuslo:170:p arroz:72:c soja:20 miel:10 ajo:4 brocoli:200 aove:3', [
     'Cuece {arroz}. [[16]]',
-    'Dora {contramuslo} con el aceite por los dos lados. [[10]]',
+    'Mientras, dora {contramuslo} con el aceite por los dos lados. [[10]]',
     'Mezcla {soja}, {miel}, el ajo rallado y jengibre molido. Échalo y reduce hasta que brille. [[3]]',
     'Cuece {brocoli} al vapor y sirve todo con sésamo. [[5]]'], { basicos: 'jengibre molido, sésamo' }),
   N('K', 'El bol de salmón glaseado de NYT Cooking, aquí sin miso', 'k-salmon-glaseado', 'Bol de salmón glaseado con pepino', 'CN', 'F D', 30, 'salmon:140:p arroz:72:c soja:14 miel:8 pepino:150 zanahoria:70 ajo:3', [
@@ -330,15 +330,15 @@ export default R => {
     'Pocha la cebolla. Añade cúrcuma o azafrán y {caldo}. [[8]]',
     'Tritura {almendra} tostadas, el ajo dorado, la yema de {huevo} cocido y un poco de caldo. [[2]]',
     'Junta todo con el pollo y cuece hasta que espese. [[18]]',
-    'Sirve con {arroz} y la clara picada. [[16]]'], { basicos: 'cúrcuma o azafrán' }),
+    'Mientras, cuece {arroz}. Sirve el guiso con el arroz y la clara picada. [[16]]'], { basicos: 'cúrcuma o azafrán' }),
   N('T', 'Toda España', 't-pollo-chilindron', 'Pollo al chilindrón', 'CN', 'F', 45, 'contramuslo:180:p pimrojo:180 cebolla:100 tomatetri:150 jamon:15 ajo:6 patata:250:c aove:7', [
     'Dora {contramuslo} con el aceite y resérvalo. [[8]]',
     'Pocha la cebolla, el pimiento en tiras, el ajo y el jamón. [[12]]',
     'Añade {tomatetri} y el pollo, y guisa tapado. [[20]]',
-    'Sirve con {patata} cocida. [[18]]']),
+    'Mientras, cuece {patata} y sirve todo junto. [[18]]']),
   N('T', 'Toda España', 't-conejo', 'Conejo al ajillo con patatas al horno', 'CN', 'F D', 50, 'conejo:200:p patata:300:c ajo:15 cebolla:70 aove:12 limon:15', [
     'Hornea {patata} y la cebolla en rodajas con la mitad del aceite a 200 °C. [[30]]',
-    'Dora {conejo} con el resto del aceite y sal. [[15]]',
+    'Mientras, dora {conejo} con el resto del aceite y sal. [[15]]',
     'Añade el ajo picado, tomillo y medio vaso de vino blanco, y reduce. [[12]]',
     'Sirve con limón.'], { basicos: 'tomillo, vino blanco' }),
   N('T', 'Valencia', 't-arroz-horno', 'Arroz al horno con garbanzos', 'CN', 'E D', 50, 'arroz:65:c garbanzo:90 cerdo:120:p tomate:160 patata:80 ajo:10 caldo:300 chorizo:12 aove:7', [
@@ -361,7 +361,7 @@ export default R => {
   N('T', 'Galicia', 't-pulpo', 'Pulpo con patatas y pimentón', 'CN', 'R D', 25, 'pulpo:190:p patata:320:c aove:14 pimverde:80', [
     'Cuece {patata} en rodajas gruesas. [[18]]',
     'Templa {pulpo} en la misma agua y córtalo. [[2]]',
-    'Haz el pimiento en tiras a la plancha. [[6]]',
+    'Mientras, haz el pimiento en tiras a la plancha. [[6]]',
     'Monta el pulpo sobre las patatas con el aceite, pimentón y sal gorda.'], { basicos: 'pimentón' }),
   N('T', 'Galicia', 't-caldo-gallego', 'Caldo gallego', 'CN', 'F', 40, 'alubia:180:c patata:160 repollo:180 cerdo:120:p chorizo:12 caldo:500 aove:6', [
     'Cuece {cerdo} en dados y {chorizo} en {caldo}. [[12]]',
@@ -371,7 +371,7 @@ export default R => {
   N('T', 'País Vasco y Cantabria', 't-bonito-tomate', 'Bonito con tomate y pimientos', 'CN', 'F', 30, 'atunfresco:180:p tomatetri:200 pimverde:100 cebolla:90 ajo:5 arroz:65:c aove:12', [
     'Pocha la cebolla, el pimiento y el ajo con el aceite. [[10]]',
     'Añade {tomatetri} y cuece hasta que espese. [[12]]',
-    'Pon a cocer {arroz}. [[16]]',
+    'Mientras, pon a cocer {arroz}. [[16]]',
     'Mete {atunfresco} en tacos en la salsa y apaga pronto para que quede jugoso. [[3]]']),
   N('T', 'Toda España', 't-merluza-romana', 'Merluza a la romana con pisto rápido', 'CN', 'D', 30, 'merluza:180:p huevo:56 calabacin:150 pimrojo:80 tomatetri:100 pan:75:c aove:13', [
     'Saltea el calabacín y el pimiento en dados con un tercio del aceite. Añade {tomatetri}. [[14]]',
@@ -380,17 +380,18 @@ export default R => {
     'Escurre en papel y sirve con el pisto y {pan}.'], { basicos: 'harina' }),
   N('T', 'Navarra', 't-trucha', 'Trucha a la navarra', 'CN', 'R', 25, 'trucha:180:p jamon:25 patata:290:c lechuga:80 limon:20 aove:7', [
     'Cuece {patata}. [[18]]',
-    'Tuesta el jamón en la sartén y resérvalo. [[2]]',
+    'Mientras, tuesta el jamón en la sartén y resérvalo. [[2]]',
     'Haz {trucha} en esa misma sartén con el aceite. [[7]]',
     'Sirve la trucha con el jamón, las patatas, las hojas verdes y limón.']),
   N('T', 'Toda España', 't-calamares-tinta', 'Calamares encebollados', 'CN', 'F', 35, 'calamar:220:p cebolla:200 pimverde:60 ajo:6 arroz:70:c aove:13', [
     'Pocha la cebolla y el pimiento en tiras con el aceite, a fuego suave. [[18]]',
+    'Mientras, cuece {arroz}. [[16]]',
     'Sube el fuego, añade el ajo y {calamar} seco. [[4]]',
     'Riega con un chorro de vino blanco y deja reducir. [[8]]',
-    'Sirve con {arroz}. [[16]]'], { basicos: 'vino blanco, laurel' }),
+    'Sirve con el arroz.'], { basicos: 'vino blanco, laurel' }),
   N('T', 'Toda España', 't-mejillones', 'Mejillones en salsa con patatas', 'CN', 'F D', 30, 'mejillon:170:p tomatetri:160 cebolla:80 ajo:6 patata:280:c aove:11', [
     'Haz {patata} en dados al horno a 220 °C con la mitad del aceite. [[25]]',
-    'Pocha la cebolla y el ajo con el resto. [[8]]',
+    'Mientras, pocha la cebolla y el ajo con el resto. [[8]]',
     'Añade {tomatetri}, un chorro de vino blanco y guindilla. [[8]]',
     'Incorpora {mejillon} y calienta sin que hierva mucho. [[4]]',
     'Sirve sobre las patatas.'], { basicos: 'vino blanco, guindilla' }),
@@ -399,7 +400,7 @@ export default R => {
     'Pocha la cebolla y la zanahoria con el aceite. [[10]]',
     'Añade una cucharadita de harina y {caldo}, y tritura si quieres. [[5]]',
     'Guisa las albóndigas y los guisantes en la salsa. [[15]]',
-    'Sirve con {patata} en dados asadas o cocidas. [[18]]'], { basicos: 'ajo en polvo, harina' }),
+    'Mientras, asa o cuece {patata} en dados y sirve todo junto. [[18]]'], { basicos: 'ajo en polvo, harina' }),
   N('T', 'Toda España', 't-ensaladilla', 'Ensaladilla con atún y huevo', 'CN', 'F', 35, 'patata:260:c zanahoria:80 guisante:60 atun:80:p huevo:56 yogur:70 aceituna:15 piquillo:30 aove:11', [
     'Cuece {patata} y la zanahoria en dados, y {huevo}. [[14]]',
     'Añade los guisantes los últimos minutos y enfría todo. [[3]]',
@@ -434,7 +435,7 @@ export default R => {
     'Añade el aceite poco a poco hasta que quede fino y enfría.',
     'Cuece {huevo}. [[10]]',
     'Sirve con el huevo picado y {jamon}.'], { basicos: 'vinagre' }),
-  N('T', 'Toda España', 't-lentejas-verdura', 'Lentejas con verduras y arroz', 'CN', 'F', 30, 'lenteja:220 arroz:35:c zanahoria:80 pimverde:60 cebolla:70 tomatetri:60 pavo:100:p ajo:5 caldo:300 aove:10', [
+  N('T', 'Toda España', 't-lentejas-verdura', 'Lentejas con verduras y arroz', 'CN', 'F', 35, 'lenteja:220 arroz:35:c zanahoria:80 pimverde:60 cebolla:70 tomatetri:60 pavo:100:p ajo:5 caldo:300 aove:10', [
     'Pocha la cebolla, la zanahoria, el pimiento y el ajo con el aceite. [[10]]',
     'Añade {pavo} en dados, pimentón y {tomatetri}. [[4]]',
     'Echa {caldo} y {arroz}, y cuece. [[14]]',
@@ -447,7 +448,7 @@ export default R => {
     'Sirve con {arroz}. [[16]]'], { basicos: 'harina' }),
   N('T', 'Castilla', 't-cordero', 'Chuletas de cordero con patatas y ensalada', 'CN', 'R D', 30, 'cordero:150:p patata:270:c lechuga:100 tomate:120 ajo:5 aove:4', [
     'Corta {patata} en gajos y ásala a 210 °C con el aceite y romero. [[28]]',
-    'Haz {cordero} en la sartén muy caliente con el ajo. [[6]]',
+    'Mientras, haz {cordero} en la sartén muy caliente con el ajo. [[6]]',
     'Sirve con la ensalada.'], { basicos: 'romero' }),
   N('T', 'Toda España', 't-setas-huevo', 'Revuelto de setas, gambas y espárragos', 'N', 'R', 15, 'huevo:112:p gambas:80 setas:180 esparrago:120 ajo:5 pan:85:c aove:10', [
     'Saltea las setas y los espárragos con el aceite. [[7]]',
@@ -476,7 +477,7 @@ export default R => {
   N('W', 'Sicilia', 'w-norma', 'Pasta alla Norma', 'CN', 'F', 35, 'pasta:75:c berenjena:220 tomatetri:180 requeson:80 pavo:100:p ajo:5 aove:11', [
     'Corta la berenjena en dados y dórala con el aceite. [[12]]',
     'Añade el ajo y {tomatetri}, y cuece. [[12]]',
-    'Cuece {pasta}. [[10]]',
+    'Mientras, cuece {pasta}. [[10]]',
     'Dora {pavo} en tiras. [[5]]',
     'Mezcla todo y reparte {requeson} por encima con albahaca.'], { basicos: 'albahaca seca' }),
   N('W', 'Nápoles', 'w-puttanesca', 'Espaguetis alla puttanesca con atún', 'CN', 'R', 20, 'espagueti:80:c atun:110:p tomatetri:180 aceituna:25 ajo:6 aove:9', [
@@ -490,7 +491,7 @@ export default R => {
     'Aliña con el aceite y pimienta.']),
   N('W', 'Italia', 'w-gnocchi-pesto', 'Gnocchi al pesto con salmón', 'CN', 'R D', 15, 'gnocchi:190:c salmon:120:p pesto:18 judia:150', [
     'Cuece {judia}. [[8]]',
-    'Haz {salmon} en la sartén y desmígalo. [[7]]',
+    'Mientras, haz {salmon} en la sartén y desmígalo. [[7]]',
     'Cuece {gnocchi} hasta que floten. [[3]]',
     'Mezcla todo con {pesto} y un poco del agua.']),
   N('W', 'Italia', 'w-minestrone', 'Minestrone con alubias y pavo', 'CN', 'F', 35, 'alubia:140 pasta:35:c calabacin:120 zanahoria:80 puerro:70 tomatetri:100 pavo:110:p parmesano:12 caldo:450 aove:10', [
@@ -537,19 +538,22 @@ export default R => {
     'Mezcla {pollo} en dados con el yogur, garam masala o curry y sal. Reposa. [[10]]',
     'Dóralo a fuego fuerte con la mitad del aceite. [[6]]',
     'Pocha la cebolla y el ajo, y añade más especias y {tomatetri}. [[14]]',
+    'Mientras, cuece {arroz}. [[16]]',
     'Echa {nata} y el pollo, y cuece suave. [[5]]',
-    'Sirve con {arroz}. [[16]]'], { basicos: 'garam masala o curry' }),
+    'Sirve con el arroz.'], { basicos: 'garam masala o curry' }),
   N('W', 'India', 'w-butter', 'Butter chicken ligero', 'CN', 'D', 35, 'contramuslo:160:p arroz:68:c tomatetri:160 yogur:70 mantequilla:10 cebolla:80 ajo:6', [
     'Dora {contramuslo} en trozos con la mitad de la mantequilla. [[8]]',
     'Pocha la cebolla y el ajo con curry y pimentón. [[8]]',
+    'Mientras, cuece {arroz}. [[16]]',
     'Añade {tomatetri}, cuece y tritura. [[10]]',
     'Incorpora el pollo, el resto de la mantequilla y el yogur, sin que hierva. [[5]]',
-    'Sirve con {arroz}. [[16]]'], { basicos: 'curry, pimentón' }),
+    'Sirve con el arroz.'], { basicos: 'curry, pimentón' }),
   N('W', 'India', 'w-dal', 'Dal de lentejas con coco y huevo', 'CN', 'F', 30, 'lenteja:220 coco:70 tomatetri:100 espinaca:100 cebolla:80 ajo:6 arroz:45:c huevo:112:p aove:3', [
     'Pocha la cebolla y el ajo con el aceite, comino, cúrcuma y curry. [[8]]',
+    'Mientras, cuece {arroz} y, aparte, {huevo}. [[16]]',
     'Añade {tomatetri}, {lenteja} y {coco}, y cuece aplastando un poco. [[12]]',
     'Echa las espinacas.',
-    'Sirve con {arroz} y {huevo} cocidos. [[16]]'], { basicos: 'comino, cúrcuma, curry', tag: 'legumbre' }),
+    'Sirve con el arroz y el huevo.'], { basicos: 'comino, cúrcuma, curry', tag: 'legumbre' }),
   N('W', 'India', 'w-aloo-gobi', 'Coliflor y patata con especias y tofu', 'CN', 'F', 35, 'coliflor:250 patata:220:c tofu:170:p guisante:60 cebolla:70 tomatetri:80 ajo:5 yogur:60 aove:6', [
     'Dora {tofu} en dados con la mitad del aceite. [[8]]',
     'Pocha la cebolla con el ajo, comino, cúrcuma y curry. [[6]]',
@@ -563,13 +567,13 @@ export default R => {
     'Junta todo con la salsa y {cacahuete}. [[2]]']),
   N('W', 'Tailandia', 'w-curry-verde', 'Curry de merluza y judías con coco', 'CN', 'F', 30, 'merluza:190:p arroz:68:c coco:100 judia:150 calabacin:120 ajo:5 limon:20 aove:4', [
     'Cuece {arroz}. [[16]]',
-    'Saltea el ajo con el aceite, curry y jengibre molido. Añade {coco} y medio vaso de agua. [[3]]',
+    'Mientras, saltea el ajo con el aceite, curry y jengibre molido. Añade {coco} y medio vaso de agua. [[3]]',
     'Echa {judia} y el calabacín. [[8]]',
     'Mete {merluza} en trozos y cuece suave. [[5]]',
     'Termina con limón.'], { basicos: 'curry, jengibre molido' }),
   N('W', 'Laos y Tailandia', 'w-larb', 'Larb de pollo en hojas de lechuga', 'CN', 'R', 20, 'pollopicado:160:p arroz:70:c lechuga:120 cebolla:40 limon:35 soja:12 pepino:100 aove:6', [
     'Cuece {arroz}. [[16]]',
-    'Saltea {pollopicado} con el aceite hasta que esté suelto y dorado. [[7]]',
+    'Mientras, saltea {pollopicado} con el aceite hasta que esté suelto y dorado. [[7]]',
     'Fuera del fuego añade {soja}, el limón, la cebolla muy fina y guindilla.',
     'Sirve en hojas de lechuga con el arroz y el pepino.'], { basicos: 'guindilla' }),
   N('W', 'Vietnam', 'w-bun-cha', 'Ensalada vietnamita de noodles con cerdo', 'CN', 'R', 20, 'cerdo:150:p noodles:70:c lechuga:80 zanahoria:80 pepino:120 cacahuete:10 soja:15 miel:7 limon:25 ajo:3 aove:7', [
@@ -585,12 +589,12 @@ export default R => {
     'Monta el bol, pon {huevo} a la plancha encima y añade sésamo y guindilla.'], { basicos: 'sésamo, guindilla' }),
   N('W', 'Corea', 'w-bulgogi', 'Ternera al estilo bulgogi en hojas verdes', 'CN', 'R D', 20, 'ternera:150:p arroz:72:c soja:18 miel:8 ajo:6 pera:50 lechuga:100 pepino:100 aove:8', [
     'Tritura la pera con {soja}, {miel} y el ajo. Mezcla con {ternera} en tiras y reposa. [[10]]',
-    'Cuece {arroz}. [[16]]',
+    'Mientras, cuece {arroz}. [[16]]',
     'Dora la carne a fuego muy fuerte con el aceite. [[4]]',
     'Envuelve la carne y el arroz en las hojas, con el pepino.']),
   N('W', 'Japón', 'w-oyakodon', 'Oyakodon: arroz con pollo y huevo', 'CN', 'R', 20, 'contramuslo:120:p huevo:112 arroz:72:c cebolla:90 soja:18 miel:6 caldo:120 espinaca:80', [
     'Cuece {arroz}. [[16]]',
-    'Hierve {caldo} con {soja}, la miel y la cebolla en tiras. [[4]]',
+    'Mientras, hierve {caldo} con {soja}, la miel y la cebolla en tiras. [[4]]',
     'Añade {contramuslo} en trozos y cuece. [[7]]',
     'Vierte {huevo} batido, tapa y apaga cuando empiece a cuajar. [[1]]',
     'Sirve sobre el arroz con las espinacas salteadas.']),
@@ -602,29 +606,29 @@ export default R => {
     'Monta el bol con todo y {maiz}.'], { basicos: 'jengibre molido' }),
   N('W', 'China', 'w-ternera-brocoli', 'Ternera con brócoli', 'CN', 'R', 20, 'ternera:150:p brocoli:220 arroz:72:c soja:18 ajo:6 miel:4 aove:9', [
     'Cuece {arroz}. [[16]]',
-    'Mezcla {ternera} en tiras con la mitad de {soja} y una cucharadita de harina de maíz.',
+    'Mientras, mezcla {ternera} en tiras con la mitad de {soja} y una cucharadita de harina de maíz.',
     'Saltea {brocoli} con un poco de agua y tapa. [[4]]',
     'Dora la carne a fuego fuerte con el aceite y el ajo. [[3]]',
     'Junta con el resto de la soja, jengibre molido y la miel.'], { basicos: 'jengibre molido, harina de maíz' }),
-  N('W', 'China', 'w-arroz-frito', 'Arroz salteado con gambas y huevo', 'CN', 'R', 20, 'arroz:78:c gambas:130:p huevo:56 guisante:80 zanahoria:80 soja:14 ajo:4 aove:10', [
+  N('W', 'China', 'w-arroz-frito', 'Arroz salteado con gambas y huevo', 'CN', 'R', 25, 'arroz:78:c gambas:130:p huevo:56 guisante:80 zanahoria:80 soja:14 ajo:4 aove:10', [
     'Cuece {arroz} y enfríalo rápido, extendido en una bandeja. Si es del día anterior, que haya estado en la nevera. [[16]]',
-    'Cuaja {huevo} revuelto con un poco del aceite y resérvalo. [[1]]',
+    'Mientras, cuaja {huevo} revuelto con un poco del aceite y resérvalo. [[1]]',
     'Saltea con el resto del aceite el ajo, la zanahoria en dados, los guisantes y {gambas}. [[5]]',
     'Añade el arroz y tuesta a fuego fuerte. [[4]]',
     'Termina con {soja} y el huevo.']),
   N('W', 'China', 'w-kung-pao', 'Pollo con cacahuete y pimientos', 'CN', 'R', 20, 'pollo:155:p arroz:70:c pimrojo:120 pimverde:80 cacahuete:16 soja:16 miel:5 ajo:5 aove:6', [
     'Cuece {arroz}. [[16]]',
-    'Dora {pollo} en dados con el aceite. [[6]]',
+    'Mientras, dora {pollo} en dados con el aceite. [[6]]',
     'Añade los pimientos, el ajo y guindilla. [[4]]',
     'Mezcla {soja}, la miel, {cacahuete}, vinagre y dos cucharadas de agua. Échalo y deja que espese. [[2]]'], { basicos: 'guindilla, vinagre' }),
   N('W', 'China', 'w-mapo', 'Tofu mapo con ternera', 'CN', 'R', 20, 'tofu:150:p picada:60 arroz:72:c puerro:80 soja:14 ajo:6 caldo:150 judia:100 aove:3', [
     'Cuece {arroz} y {judia}. [[16]]',
-    'Dora {picada} con el aceite, el ajo, jengibre molido y guindilla. [[5]]',
+    'Mientras, dora {picada} con el aceite, el ajo, jengibre molido y guindilla. [[5]]',
     'Añade {soja}, {caldo} y {tofu} en dados. [[6]]',
     'Espesa con una cucharadita de harina de maíz disuelta en agua y echa el puerro muy fino. [[2]]'], { basicos: 'jengibre molido, guindilla, harina de maíz' }),
   N('W', 'México', 'w-tinga', 'Tostadas de tinga de pollo', 'CN', 'F D', 30, 'pollo:150:p tortillas:80:c tomatetri:120 cebolla:100 ajo:4 lechuga:60 aguacate:75 feta:15 aove:3', [
     'Cuece {pollo} y deshiláchalo. [[14]]',
-    'Pocha la cebolla en tiras con el aceite. Añade el ajo, {tomatetri} y pimentón ahumado picante. [[10]]',
+    'Mientras, pocha la cebolla en tiras con el aceite. Añade el ajo, {tomatetri} y pimentón ahumado picante. [[10]]',
     'Mezcla el pollo con la salsa. [[4]]',
     'Tuesta {tortillas} hasta que crujan y móntalas con la lechuga, el pollo, el aguacate y el queso. [[4]]'], { basicos: 'pimentón ahumado' }),
   N('W', 'México', 'w-burrito-bowl', 'Bol de burrito con cerdo y alubias', 'CN', 'F', 30, 'cerdo:120:p alubiaroja:110 arroz:50:c maiz:50 tomate:120 cebolla:30 aguacate:75 limon:20 aove:4', [
@@ -640,13 +644,13 @@ export default R => {
     'Calienta {tortillas} y monta los tacos con el aguacate en láminas.'], { basicos: 'pimentón, comino' }),
   N('W', 'Perú', 'w-lomo-saltado', 'Lomo saltado', 'CN', 'D', 30, 'ternera:150:p patata:200:c arroz:30 cebolla:100 tomate:160 pimrojo:60 soja:14 ajo:4 aove:10', [
     'Asa {patata} en bastones a 220 °C con la mitad del aceite. [[25]]',
-    'Cuece {arroz}. [[16]]',
+    'Mientras, cuece {arroz}. [[16]]',
     'Saltea {ternera} en tiras a fuego muy fuerte y resérvala. [[2]]',
     'Saltea la cebolla, el pimiento y el tomate en gajos. [[3]]',
     'Junta todo con {soja} y un chorro de vinagre.'], { basicos: 'vinagre, comino' }),
   N('W', 'Perú', 'w-ceviche', 'Ceviche de gambas con boniato', 'CN', 'R', 25, 'gambas:200:p boniato:220:c limon:90 cebolla:50 maiz:50 aguacate:75 lechuga:40', [
     'Cuece {boniato}. [[18]]',
-    'Cuece {gambas} un par de minutos, enfríalas y mézclalas con el limón, la cebolla en tiras finas, sal y guindilla. [[10]]',
+    'Mientras, cuece {gambas} un par de minutos, enfríalas y mézclalas con el limón, la cebolla en tiras finas, sal y guindilla. [[10]]',
     'Sirve sobre las hojas verdes con el boniato, {maiz} y el aguacate.'], { basicos: 'guindilla' }),
   N('W', 'Hawái', 'w-poke', 'Poke de atún con mango', 'CN', 'R D', 25, 'atunfresco:150:p arroz:70:c mango:100 pepino:100 aguacate:75 soja:15 zanahoria:50', [
     'Cuece {arroz} y templa. [[16]]',
@@ -684,9 +688,9 @@ export default R => {
     'Sirve el salmón con la patata, la remolacha en dados, las hojas verdes y la salsa.'], { basicos: 'eneldo seco, mostaza' }),
   N('W', 'Cocina vegetal', 'w-bolonesa-soja', 'Boloñesa de soja', 'CN', 'F', 30, 'sojatex:45:p espagueti:70:c tomatetri:220 zanahoria:80 cebolla:80 ajo:5 parmesano:15 soja:8 aove:11', [
     'Hidrata {sojatex} en agua caliente y escúrrela. [[10]]',
-    'Pocha la cebolla, la zanahoria y el ajo con el aceite. [[10]]',
+    'Mientras, pocha la cebolla, la zanahoria y el ajo con el aceite. [[10]]',
     'Dora la soja con {soja} y orégano. Añade {tomatetri} y cuece. [[14]]',
-    'Cuece {espagueti} y sirve con el queso. [[9]]'], { basicos: 'orégano' }),
+    'Mientras, cuece {espagueti} y sirve con el queso. [[9]]'], { basicos: 'orégano' }),
 
   // ——— Desayunos y meriendas nuevos
   N('V', 'Avena horneada, muy popular en redes', 'vd-baked-oats', 'Avena al horno con plátano y chocolate', 'D', 'D', 30, 'avena:55:c huevo:56 batido:150:p platano:110 chocolate:10', [

@@ -18,12 +18,12 @@ export const RECETAS = [
   // ——— Ave
   R('pollo-arroz', 'Pollo a la plancha con arroz y brócoli', 'CN', 'F', 25, 'pollo:170:p arroz:75:c brocoli:200 ajo:5 aove:12 limon:30', [
     'Cuece {arroz} en agua con sal hasta que esté tierno. [[16]]',
-    'Separa {brocoli} en ramilletes y cuécelo al vapor. Tiene que quedar firme. [[5]]',
+    'Mientras, separa {brocoli} en ramilletes y cuécelo al vapor. Tiene que quedar firme. [[5]]',
     'Salpimienta {pollo} y dóralo en la sartén muy caliente con la mitad del aceite. [[7]]',
     'Dora el ajo laminado en el resto del aceite, saltea el brócoli un minuto y sirve todo con un chorro de limón.']),
   R('pollo-curry', 'Pollo al curry con coco y arroz', 'CN', 'D E', 40, 'pollo:170:p arroz:70:c coco:100 cebolla:80 pimrojo:120 zanahoria:60 ajo:5 aove:8', [
     'Pica cebolla, ajo, pimiento y zanahoria. Póchalos a fuego medio con el aceite y una pizca de sal. [[12]]',
-    'Pon a cocer {arroz}. [[16]]',
+    'Mientras, pon a cocer {arroz}. [[16]]',
     'Añade {pollo} en dados y una cucharada de curry. Remueve hasta que el pollo cambie de color. [[4]]',
     'Vierte {coco} y cuece a fuego suave hasta que la salsa espese. [[10]]',
     'Prueba de sal y sirve sobre el arroz.'], { basicos: 'curry' }),
@@ -51,7 +51,7 @@ export const RECETAS = [
     'Monta la ensalada, reparte el queso en virutas y aliña justo antes de comer.']),
   R('pavo-boniato', 'Pavo con boniato asado y judías verdes', 'CN', 'F', 35, 'pavo:170:p boniato:260:c judia:200 ajo:5 aove:12', [
     'Corta {boniato} en gajos, úntalo con la mitad del aceite y ásalo a 200 °C. [[28]]',
-    'Cuece {judia} en agua con sal. [[9]]',
+    'Mientras, cuece {judia} en agua con sal. [[9]]',
     'Haz {pavo} a la plancha. [[6]]',
     'Saltea las judías con el ajo y sirve.']),
   R('coliflor-pollo', 'Bandeja de coliflor y pollo al pimentón', 'CN', 'F', 45, 'contramuslo:180:p coliflor:300 garbanzo:130:c cebolla:80 aove:12 limon:30', [
@@ -75,11 +75,11 @@ export const RECETAS = [
     'Pica muy fino cebolla, zanahoria y ajo, y póchalos con el aceite. [[10]]',
     'Sube el fuego y dora {picada} hasta que suelte los jugos. [[6]]',
     'Añade {tomatetri}, sal y orégano, y cuece a fuego muy suave. [[25]]',
-    'Cuece {espagueti} y mézclalo con la salsa y un poco de su agua. [[10]]',
+    'Al final, mientras la salsa se hace, cuece {espagueti} y mézclalo con ella y un poco de su agua. [[10]]',
     'Sirve con el queso.'], { basicos: 'orégano' }),
   R('ternera-plancha', 'Ternera a la plancha con patatas y pimientos', 'CN', 'R', 20, 'ternera:160:p patata:280:c pimverde:120 pimrojo:80 aove:12', [
     'Pincha {patata} y hazla al microondas tapada, a trozos. [[9]]',
-    'Asa los pimientos en la sartén con la mitad del aceite. [[8]]',
+    'Mientras, asa los pimientos en la sartén con la mitad del aceite. [[8]]',
     'Dora las patatas en esa misma sartén. [[4]]',
     'Haz {ternera} a fuego muy fuerte, uno o dos minutos por lado. [[3]]']),
   R('guiso-ternera', 'Guiso de ternera con patatas y zanahoria', 'C', 'E', 95, 'guiso:160:p patata:260:c zanahoria:100 cebolla:90 tomatetri:80 guisante:60 ajo:5 caldo:250 aove:10', [
@@ -95,13 +95,13 @@ export const RECETAS = [
     'Tuesta {pan} y monta con lechuga, tomate y cebolla.']),
   R('cerdo-champinon', 'Lomo de cerdo con salsa de champiñones y arroz', 'CN', 'E', 35, 'cerdo:170:p arroz:70:c champinon:200 cebolla:70 leche:80 ajo:5 aove:10', [
     'Pon a cocer {arroz}. [[16]]',
-    'Marca {cerdo} por todos los lados y resérvalo. [[7]]',
+    'Mientras, marca {cerdo} por todos los lados y resérvalo. [[7]]',
     'En la misma sartén, dora cebolla, ajo y champiñones. [[10]]',
     'Añade la leche y reduce a fuego suave hasta que ligue. [[5]]',
     'Devuelve la carne a la salsa y termina de cocinarla. [[3]]']),
   R('berenjena-rellena', 'Berenjenas rellenas de ternera', 'CN', 'E D', 60, 'berenjena:320 picada:130:p arroz:45:c tomatetri:120 cebolla:80 mozzarella:40 ajo:5 aove:8', [
     'Abre las berenjenas, haz cortes en la carne y ásalas a 200 °C. [[25]]',
-    'Pon a cocer {arroz}. [[16]]',
+    'Mientras, pon a cocer {arroz}. [[16]]',
     'Sofríe cebolla y ajo, dora {picada} y añade el tomate. [[12]]',
     'Vacía las berenjenas, mezcla su carne con el relleno y el arroz, y vuelve a llenarlas.',
     'Cubre con la mozzarella y gratina. [[8]]']),
@@ -129,7 +129,7 @@ export const RECETAS = [
     'Junta las patatas y sirve.'], { basicos: 'perejil' }),
   R('merluza-cuscus', 'Merluza a la plancha con cuscús de verduras', 'CN', 'R', 15, 'merluza:200:p cuscus:75:c calabacin:150 pimrojo:80 limon:30 aove:12', [
     'Saltea calabacín y pimiento en dados pequeños con la mitad del aceite. [[7]]',
-    'Hidrata {cuscus} con la misma cantidad de agua hirviendo, tapado. [[5]]',
+    'Mientras, hidrata {cuscus} con la misma cantidad de agua hirviendo, tapado. [[5]]',
     'Haz {merluza} a la plancha. [[5]]',
     'Suelta el cuscús con un tenedor, mezcla las verduras y termina con limón.']),
   R('lubina-panadera', 'Lubina al horno con patatas panadera', 'CN', 'E D', 50, 'lubina:190:p patata:280:c cebolla:100 pimverde:80 ajo:6 limon:30 aove:14', [
@@ -161,7 +161,7 @@ export const RECETAS = [
     'Reparte las gambas por encima y deja reposar tapado. [[4]]'], { basicos: 'pimentón' }),
   R('macarrones-atun', 'Macarrones con atún y tomate', 'CN', 'R F', 18, 'atun:110:p pasta:85:c tomatetri:180 cebolla:60 pimverde:60 parmesano:12 aove:8', [
     'Pon a cocer {pasta}. [[11]]',
-    'Pocha cebolla y pimiento con el aceite. [[7]]',
+    'Mientras, pocha cebolla y pimiento con el aceite. [[7]]',
     'Añade {tomatetri}, sal y orégano. [[6]]',
     'Mezcla con {atun} escurrido y la pasta, y ralla el queso.'], { basicos: 'orégano' }),
   R('ensalada-pasta', 'Ensalada de pasta con atún y mozzarella', 'C', 'F R', 20, 'pasta:75:c atun:80:p mozzarella:50 cherry:150 pepino:80 lechuga:50 aove:10', [
@@ -173,7 +173,7 @@ export const RECETAS = [
     'Machaca {aguacate} con limón y úntalo.',
     'Pon encima rodajas de tomate y {sardinillas}. Acompaña con las hojas verdes.']),
   // ——— Legumbre
-  R('lentejas', 'Lentejas estofadas con verduras', 'C', 'E F', 55, 'lentejaseca:85:c patata:100 zanahoria:90 puerro:60 pimverde:60 tomatetri:60 ajo:5 jamon:25:p aove:10', [
+  R('lentejas', 'Lentejas estofadas con verduras', 'C', 'E F', 60, 'lentejaseca:85:c patata:100 zanahoria:90 puerro:60 pimverde:60 tomatetri:60 ajo:5 jamon:25:p aove:10', [
     'Rehoga puerro, zanahoria, pimiento y ajo con el aceite. [[8]]',
     'Añade el jamón picado, el tomate y pimentón. [[3]]',
     'Echa {lentejaseca} lavadas, laurel y agua hasta cubrir tres dedos. Cuece a fuego suave. [[25]]',
@@ -224,12 +224,12 @@ export const RECETAS = [
     'Mezcla todo con los garbanzos, el queso y limón.'], { tag: 'legumbre' }),
   R('tofu-wok', 'Tofu crujiente con verduras y arroz', 'CN', 'F', 25, 'tofu:180:p arroz:70:c brocoli:150 pimrojo:80 zanahoria:50 soja:15 ajo:5 aove:10', [
     'Seca bien {tofu}, córtalo en dados y pon a cocer {arroz}. [[16]]',
-    'Dora el tofu por todas las caras. [[9]]',
+    'Mientras, dora el tofu por todas las caras. [[9]]',
     'Saltea las verduras a fuego fuerte. [[5]]',
     'Junta con {soja} y sirve sobre el arroz.']),
   R('crema-calabacin', 'Crema de calabacín con huevo y jamón', 'N', 'F', 25, 'calabacin:350 puerro:80 patata:130:c huevo:112:p jamon:20 pan:40 aove:10', [
     'Rehoga el puerro, añade calabacín y {patata}, cubre de agua y cuece. [[16]]',
-    'Cuece {huevo}. [[10]]',
+    'Mientras, cuece {huevo}. [[10]]',
     'Tritura la crema y sirve con el huevo picado, el jamón y el pan.']),
   // ——— Con platos ya preparados
   R('prep-lentejas', 'Lentejas ya guisadas con ensalada', 'CN', 'R F', 5, 'prepLentejas:420:c fresco:60:p lechuga:80 tomate:160 aove:6', [

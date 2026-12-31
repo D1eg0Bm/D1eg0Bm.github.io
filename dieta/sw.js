@@ -1,9 +1,28 @@
-/* MyDiet: con conexión usa siempre lo último; sin conexión, la copia guardada. Solo toca sus propias copias. */
-const CACHE = 'puchero-31';
+/* MyDiet: abre siempre con la versión guardada, entera, sin esperar a la red. La nueva se baja por detrás, se comprueba
+   archivo a archivo y solo entra cuando está completa y la página lo pide (arranque.js). Solo toca sus propias copias. */
+// Esta lista la escribe herramientas/version.mjs: hay que lanzarlo después de cambiar cualquier archivo
+const ARCHIVOS = {"index.html":"e121d12bec758c2c","lista.html":"05a683e363652bf7","arranque.js":"f93ea72addcbf574","app.js":"fcb9cc1655250915","probar.js":"9e5845b9bb59d10f","tienda.js":"50d2a37f1b911005","lista.js":"3b625cc518e6a001","comun.js":"19b8b1b24a3bf899","dibujo.js":"4703789d8e15ab9a","motor.js":"f93900e2dca13b57","calculo.js":"30ca0569a9c87f6f","cambios.js":"59b60e595b6a2975","estacion.js":"70b35a714b7ba3ff","nube.js":"7d4727b2192d92fa","nube-config.js":"887f8b365da005bf","vendor/firebase.js":"232de56d9c731ede","estilo.css":"98c55ec6087036f0","manifest.webmanifest":"0af3118e89c908da","datos/alimentos.js":"540b55982a47fe0a","datos/recetas.js":"a7f165d6354d645c","datos/ampliacion.js":"e9b6bf5cac00f475","datos/mas-casa.js":"cda5ca715769fd1f","datos/mas-mundo.js":"260668a1c0554e98","datos/mas-dulce.js":"929849e7a1128d87","datos/mas-aire.js":"42e4be8df7e02fa1","datos/caprichos.js":"05303b02f27991c2","datos/fotos.js":"d4f0627487f7b440","datos/catalogo.json":"5f14d77ff555d1c1","datos/tienda.json":"9f7e89206b17476a","fuentes/gabarito.woff2":"3f68614d6f0567cf","iconos/icono.svg":"0689e8a1ae6f6cf8","iconos/icono-180.png":"bfa863a691b6b99b","iconos/icono-192.png":"2cfbdfeffc9ee755","iconos/icono-512.png":"e709f42ae7b55e75"};
+const BASE = new URL('./', self.location).pathname;
+const CACHE = 'puchero-v' + Object.values(ARCHIVOS).join('').split('').reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261).toString(36).replace('-', 'n');
 const FOTOS = 'puchero-fotos-5'; // fotos ya vistas: no cambian, así que se sirven de la copia
-const FILES = ['./', 'index.html', 'lista.html', 'arranque.js', 'app.js', 'probar.js', 'tienda.js', 'lista.js', 'comun.js', 'dibujo.js', 'motor.js', 'calculo.js', 'cambios.js', 'estacion.js', 'nube.js', 'nube-config.js', 'vendor/firebase.js', 'estilo.css', 'manifest.webmanifest', 'datos/alimentos.js', 'datos/recetas.js', 'datos/ampliacion.js', 'datos/mas-casa.js', 'datos/mas-mundo.js', 'datos/mas-dulce.js', 'datos/mas-aire.js', 'datos/caprichos.js', 'datos/fotos.js', 'datos/catalogo.json', 'datos/tienda.json', 'fuentes/gabarito.woff2', 'iconos/icono.svg', 'iconos/icono-180.png', 'iconos/icono-192.png', 'iconos/icono-512.png'];
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('puchero-') && k !== CACHE && k !== FOTOS).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+const huella = async r => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await r.arrayBuffer()))].slice(0, 8).map(b => b.toString(16).padStart(2, '0')).join('');
+// Si la red se queda colgada, se deja para la próxima: una bajada a medias no puede bloquear las siguientes
+const baja = async (f, cache) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 45000); try { const r = await fetch(f, { cache, signal: c.signal }), b = await r.blob(); return new Response(b, { status: r.status, headers: r.headers }); } finally { clearTimeout(t); } };
+const deApp = k => k.startsWith('puchero-') && k !== FOTOS;
+
+// Lo que no ha cambiado se aprovecha de la versión anterior. Si algo no llega bien, no se instala y se vuelve a probar otro día
+async function prepara() {
+  const cache = await caches.open(CACHE), otras = await Promise.all((await caches.keys()).filter(k => deApp(k) && k !== CACHE).map(k => caches.open(k)));
+  const uno = async ([f, h]) => {
+    for (const c of [cache, ...otras]) { const r = await c.match(f); if (r && await huella(r.clone()) === h) { if (c !== cache) await cache.put(f, r); return; } }
+    for (const modo of ['no-cache', 'reload']) { const r = await baja(f, modo); if (r.ok && await huella(r.clone()) === h) return cache.put(f, r); }
+    throw new Error('No coincide ' + f);
+  };
+  const cola = Object.entries(ARCHIVOS); await Promise.all(Array.from({ length: 6 }, async () => { while (cola.length) await uno(cola.shift()); }));
+}
+self.addEventListener('install', e => e.waitUntil(prepara()));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => deApp(k) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('message', e => { if (e.data === 'ya') self.skipWaiting(); });
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -14,15 +33,7 @@ self.addEventListener('fetch', e => {
     if (res.ok) c.put(req.url, res.clone()).catch(() => {});
     return res;
   })());
-  if (u.origin !== location.origin) return;
-  e.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    const guardada = () => cache.match(req, { ignoreSearch: true });
-    const red = fetch(req.url, { cache: 'no-cache' });
-    try {
-      const res = await Promise.race([red, new Promise((_, no) => setTimeout(() => no(new Error('lento')), 4000))]);
-      if (res.ok) cache.put(req, res.clone());
-      return res;
-    } catch { return (await guardada()) || red.catch(() => Response.error()); } // sin copia, se espera a la red aunque vaya lenta
-  })());
+  if (u.origin !== location.origin || !u.pathname.startsWith(BASE) || req.cache === 'reload') return; // «reload»: la página quiere lo de la red
+  const f = u.pathname.slice(BASE.length) || 'index.html';
+  if (Object.hasOwn(ARCHIVOS, f)) e.respondWith(caches.open(CACHE).then(c => c.match(f)).then(r => r || fetch(req)));
 });
