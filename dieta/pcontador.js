@@ -11,8 +11,8 @@ const kg = (x, d = 1) => x.toLocaleString('es-ES', { minimumFractionDigits: 0, m
 const leeNum = v => { const x = Number(String(v ?? '').trim().replace(',', '.')); return String(v ?? '').trim() === '' ? NaN : x; };
 const TRAS = { D: 'al desayuno', C: 'a la comida', M: 'a la merienda', N: 'a la cena' };
 export const DIETAS = { equilibrada: ['Equilibrada', 'Un 30 % de la energía en grasa. Va bien a casi todo el mundo'], hidratos: ['Más hidratos', 'Un 25 % en grasa. Para quien entrena mucho o le pide el cuerpo pan, arroz y pasta'], grasas: ['Más grasas y menos hidratos', 'Un 36 % en grasa. Para quien se queda más lleno con huevos, aguacate o frutos secos'] };
-export const barra = (n, hay, meta, plan = 0) => `<div class="mac"><b>${n}</b><span><strong>${miles(hay)}</strong> de ${miles(meta)} g</span><div class="progreso doble" aria-hidden="true">${plan ? `<i class="plan" style="transform:scaleX(${Math.min(1, (hay + plan) / meta).toFixed(3)})"></i>` : ''}<i style="transform:scaleX(${Math.min(1, hay / meta).toFixed(3)})"></i></div></div>`;
-const tres = c => `<div class="tres">${barra('Proteína', c.comido[1], c.meta.prot, c.queda[1])}${barra('Hidratos', c.comido[2], c.meta.hid, c.queda[2])}${barra('Grasa', c.comido[3], c.meta.grasa, c.queda[3])}</div>`;
+export const barra = (n, hay, meta, plan = 0, futuro = false) => `<div class="mac"><b>${n}</b><span><strong>${miles(futuro ? plan : hay)}</strong> de ${miles(meta)} g</span><div class="progreso doble" aria-hidden="true">${plan ? `<i class="plan" style="transform:scaleX(${Math.min(1, (hay + plan) / meta).toFixed(3)})"></i>` : ''}<i style="transform:scaleX(${Math.min(1, hay / meta).toFixed(3)})"></i></div></div>`;
+const tres = (c, fu) => `<div class="tres">${barra('Proteína', c.comido[1], c.meta.prot, c.queda[1], fu)}${barra('Hidratos', c.comido[2], c.meta.hid, c.queda[2], fu)}${barra('Grasa', c.comido[3], c.meta.grasa, c.queda[3], fu)}</div>`; // fu: un día que aún no ha llegado enseña lo previsto
 const lineaKcal = c => `<div class="progreso doble alta2" aria-hidden="true">${c.queda[0] ? `<i class="plan" style="transform:scaleX(${Math.min(1, (c.comido[0] + c.queda[0]) / c.meta.kcal).toFixed(3)})"></i>` : ''}<i style="transform:scaleX(${Math.min(1, c.comido[0] / c.meta.kcal).toFixed(3)})"></i></div>`;
 const ahoraToca = () => { const h = new Date().getHours(); return h < 11 ? 'D' : h < 17 ? 'C' : h < 20 ? 'M' : 'N'; };
 
@@ -26,25 +26,36 @@ export function creaContador({ app, panel, abre, cierra, datos, yo, persona, nom
   const tope = () => { const u = Object.keys(e().semanas).sort().at(-1); return u && M.sumaDias(u, 6) > hoy() ? M.sumaDias(u, 6) : hoy(); };
   const abreEn = (d = hoy(), q = yo().id) => { f = d; id = q; ir('contador'); };
 
+  // La dieta se le pregunta a cada uno; por quien no usa la app en su móvil, se pregunta aquí
+  const preguntas = () => {
+    const p = yo().perfil; if (!p.dieta) return `<div class="nota-b"><p><b>Elige tu dieta.</b> ${p.simple ? '¿Equilibrada, con más hidratos o con más grasas?' : 'Dinos si la quieres equilibrada, con más hidratos o con más grasas, y a qué ritmo quieres ir.'}</p><button type="button" class="b" data-a="objetivo">Elegir</button></div>`;
+    const xs = e().personas.filter(x => x.id !== yo().id && !x.perfil.dieta && !ligada(x.id));
+    return xs.length ? `<div class="nota-b"><p><b>${xs.length > 1 ? 'Hay dietas por elegir.' : `Elige la dieta de ${esc(nombre(xs[0]))}.`}</b> Cada uno puede llevar la suya, aunque comáis lo mismo.</p><div class="botones">${xs.map(x => `<button type="button" class="b" data-a="objetivo" data-q="${x.id}">${xs.length > 1 ? esc(nombre(x)) : 'Elegir'}</button>`).join('')}</div></div>` : '';
+  };
   // ——— Tarjeta de Hoy
   function tarjeta() {
     const q = yo(), c = cuenta(q, hoy()), r = c.meta.kcal - c.comido[0], p = q.perfil;
     const rev = !p.simple && tocaRevisar(p, hoy()) && K.revision(e(), q, hoy());
     return `<section class="conta"><button type="button" class="ver2" data-a="contador" aria-label="Abrir el contador. ${r >= 0 ? 'Te quedan' : 'Te pasas'} ${miles(Math.abs(r))} kilocalorías"><span class="kcal"><small>${r >= 0 ? 'Te quedan' : 'Te pasas'}</small><b>${miles(Math.abs(r))}</b> kcal</span><span class="suave">${miles(c.comido[0])} de ${miles(c.meta.kcal)}</span>${ico('sigue')}</button>${lineaKcal(c)}${tres(c)}
     <div class="botones"><button type="button" class="b sec" data-a="capuntar">Apuntar comida</button>${p.simple ? '' : `<button type="button" class="b sec" data-a="cpeso">Apuntar peso</button>`}</div></section>
-    ${!p.simple && !p.dieta ? `<div class="nota-b"><p><b>Ahora hay objetivo de hidratos y de grasa.</b> Dinos qué tipo de dieta prefieres y a qué ritmo quieres ir.</p><button type="button" class="b" data-a="objetivo">Elegir</button></div>` : ''}
+    ${preguntas()}
     ${rev?.listo ? `<button type="button" class="fila suelta" data-a="crevision"><span class="redondo">${ico('vuelta')}</span><span><b>Tu revisión de la semana está lista</b><small>Tus objetivos se ajustan a tu gasto real</small></span>${ico('sigue')}</button>` : ''}`;
   }
 
+  // Qué se ha hecho para compensar un capricho, dicho corto
+  const goloso = c => {
+    if (c.comidas.some(x => x.cap && x.parte)) return `<p class="suave">Hoy hay capricho, así que lo demás del día es más ligero, con menos hidratos y grasa.${c.sube >= 10 ? ` Las ${miles(c.sube)} kcal que no caben se quitan poco a poco de otros días.` : ''}${c.sobra >= 10 ? ` Aun así ${deMi() ? 'te pasas' : 'se pasa'} ${miles(c.sobra)} kcal.` : ''}</p>`.replace('Hoy hay', c.f === hoy() ? 'Hoy hay' : 'Ese día hay');
+    return c.cede >= 10 ? `<p class="suave">El tope de este día baja ${miles(c.cede)} kcal para compensar el capricho de la semana.</p>` : '';
+  };
   // ——— La pantalla
   const filaMenu = (c, x) => {
-    const hoyMismo = c.f === hoy(), k = x.n[0] * x.parte, est = x.parte === 0 ? 'No comido' : `${miles(k)} kcal${x.parte !== 1 ? `, ${Math.round(x.parte * 100)} % de la ración` : ''}${x.cap ? '. Capricho, va aparte' : ''}`;
+    const hoyMismo = c.f === hoy(), k = x.n[0] * x.parte, est = x.parte === 0 ? 'No comido' : `${miles(k)} kcal${x.parte !== 1 ? `, ${Math.round(x.parte * 100)} % de la ración` : ''}${x.cap ? ', capricho' : ''}`;
     return `<li class="item ${x.hecho ? 'ya' : ''}">${hoyMismo ? `<label class="tic"><input type="checkbox" data-c="comido" data-m="${x.m}" ${x.hecho ? 'checked' : ''} ${x.h.hecho ? 'disabled' : ''}><span>${ico('ok')}</span><span class="oculto">${esc(M.nombrePlato(x.h))}, comido</span></label>` : ''}<button type="button" class="fila" data-a="cparte" data-m="${x.m}">${dibuja(x.h)}<span><b>${esc(M.nombrePlato(x.h))}</b><small>${est}</small></span></button></li>`;
   };
   const cuantoX = x => x.k ? M.cantidad(x.k, x.q * 100) : x.q === 1 ? x.u || '' : `${deci(x.q)} × ${x.u || 'ración'}`;
   const filaX = x => `<li><button type="button" class="fila" data-a="capunte" data-u="${x.id}">${x.k ? fi(x.k) : `<span class="redondo">${ico(x.r ? 'hoy' : 'fuera')}</span>`}<span><b>${esc(x.t)}</b><small>${miles(x.n[0] * x.q)} kcal${cuantoX(x) ? `, ${esc(cuantoX(x))}` : ''}</small></span></button></li>`;
   function momento(c, x) {
-    const xs = x.xs, kc = (x.n && !x.cap ? x.n[0] * x.parte : 0) + x.xs.reduce((t, y) => t + y.n[0] * y.q, 0), vacio = !x.n && !xs.length;
+    const xs = x.xs, kc = (x.n ? x.n[0] * x.parte : 0) + x.xs.reduce((t, y) => t + y.n[0] * y.q, 0), vacio = !x.n && !xs.length;
     return `<section class="momento"><div class="cab"><h2>${M.NOMBRE_MOMENTO[x.m]}<small>${kc ? `${miles(kc)} kcal` : ''}</small></h2><button type="button" class="redondo" data-a="capuntar" data-m="${x.m}" aria-label="Añadir ${TRAS[x.m]}">${ico('mas')}</button></div>
     ${vacio ? `<div class="hueco2"><p class="suave">${x.nada ? 'Nada.' : x.fuera ? c.f < hoy() ? `Ese día ${deMi() ? 'comiste' : 'comió'} fuera y no está apuntado.` : `${deMi() ? 'Comes' : 'Come'} fuera. Apunta aquí lo que ${deMi() ? 'comas' : 'coma'}.` : 'No hay nada apuntado.'}</p>${x.nada ? `<button type="button" class="b tx" data-a="cnada" data-m="${x.m}">Quitar</button>` : c.f <= hoy() && x.m !== 'M' ? `<button type="button" class="b tx" data-a="cnada" data-m="${x.m}">No ${deMi() ? 'comí' : 'comió'} nada</button>` : ''}</div>` : `<ul class="filas">${x.n ? filaMenu(c, x) : ''}${xs.map(filaX).join('')}</ul>`}</section>`;
   }
@@ -56,8 +67,8 @@ export function creaContador({ app, panel, abre, cierra, datos, yo, persona, nom
     return `<header class="cab cvolver"><button type="button" class="redondo" data-pest="hoy" aria-label="Volver a Hoy">${ico('atras')}</button><h1>Contador</h1></header>
     ${gente.length > 1 ? `<div class="op" role="group" aria-label="Persona">${gente.map(x => `<button type="button" data-a="cquien" data-q="${x.id}" aria-pressed="${x === q}">${esc(nombre(x))}</button>`).join('')}</div>` : ''}
     <div class="navdia"><button type="button" class="redondo" data-a="cdia" data-d="-1" aria-label="Día anterior" ${M.entre(f, hoy()) >= K.GUARDA - 15 ? 'disabled' : ''}>${ico('atras')}</button><div aria-live="polite"><b>${dicho(f)}</b><small>${corta(f)}</small></div><button type="button" class="redondo gira" data-a="cdia" data-d="1" aria-label="Día siguiente" ${f >= tope() ? 'disabled' : ''}>${ico('atras')}</button></div>
-    <section class="conta"><p class="kcal"><small>${gran[0]}</small><b>${miles(gran[1])}</b> kcal<span class="suave">${pasado || futuro ? `De ${miles(c.meta.kcal)}` : `${miles(c.comido[0])} de ${miles(c.meta.kcal)}`}</span></p>${lineaKcal(c)}${tres(c)}
-    ${!pasado && !futuro && c.queda[0] ? `<p class="suave">Con lo que queda del menú ${deMi() ? 'acabas' : 'acaba'} en ${miles(fin)} kcal.</p>` : ''}${c.capricho || c.comidas.some(x => x.cap && x.parte) ? `<p class="suave">El capricho va aparte${c.capricho ? `: ${miles(c.capricho)} kcal. Solo ${te} cuentan para medir ${deMi() ? 'tu' : 'su'} gasto` : ' y no recorta nada'}.</p>` : ''}</section>
+    <section class="conta"><p class="kcal"><small>${gran[0]}</small><b>${miles(gran[1])}</b> kcal<span class="suave">${pasado || futuro ? `De ${miles(c.meta.kcal)}` : `${miles(c.comido[0])} de ${miles(c.meta.kcal)}`}</span></p>${lineaKcal(c)}${tres(c, futuro)}
+    ${!pasado && !futuro && c.queda[0] ? `<p class="suave">Con lo que queda del menú ${deMi() ? 'acabas' : 'acaba'} en ${miles(fin)} kcal.</p>` : ''}${goloso(c)}</section>
     ${aj ? `<div class="nota-b"><p>${aj.pasa ? `<b>Con lo que queda ${deMi() ? 'te pasarías' : 'se pasaría'} ${miles(aj.pasa)} kcal.</b> ${deMi() ? 'Sírvete' : 'Sírvele'} el ${Math.round(aj.f * 100)} % de ${junta(aj.ms.map(m => minus(M.NOMBRE_MOMENTO[m])))}${aj.queda > c.meta.kcal * .01 ? ` y ${deMi() ? 'te pasarás' : 'se pasará'} solo ${miles(aj.queda)}` : ' y cuadra'}.` : `<b>Ya cabe la ración entera</b> de ${junta(aj.ms.map(m => minus(M.NOMBRE_MOMENTO[m])))}.`}</p><button type="button" class="b" data-a="cajusta">${aj.pasa ? 'Ajustar lo que queda' : 'Poner la ración entera'}</button></div>` : ''}
     ${c.comidas.map(x => momento(c, x)).join('')}
     ${futuro ? '' : `<button type="button" class="b tx" data-a="cfalta" aria-pressed="${c.no}">${c.no ? 'Marcado: falta algo por apuntar. Quitar la marca' : pasado ? 'Ese día falta algo por apuntar' : 'Hoy no voy a apuntarlo todo'}</button>`}
@@ -93,9 +104,9 @@ export function creaContador({ app, panel, abre, cierra, datos, yo, persona, nom
   }
   function numeros(q) {
     const o = objetivos(q.perfil), p = q.perfil, g = x => x / o.kcal * 100, por = x => p.simple ? '' : `, ${deci(Math.round(x / p.peso * 10) / 10)} g por kilo`;
-    return `<section><h2>${deMi() ? 'Tus objetivos' : 'Sus objetivos'}</h2><p class="suave">${p.simple ? 'Media de un día.' : `${DIETAS[p.dieta || 'equilibrada'][0]}. ${Math.abs(o.ritmo) < .02 ? 'Para mantener el peso' : `Para ${o.ritmo < 0 ? 'bajar' : 'subir'} unos ${miles(Math.round(Math.abs(o.ritmo) * 100) * 10)} g a la semana`}.${o.entrenos && o.entrenos < 7 ? ' El día que se entrena suben los hidratos; el que no, bajan.' : ''}`}</p>
+    return `<section><h2>${deMi() ? 'Tus objetivos' : 'Sus objetivos'}</h2><p class="suave">${p.simple ? `${DIETAS[p.dieta || 'equilibrada'][0]}. Media de un día.` : `${DIETAS[p.dieta || 'equilibrada'][0]}. ${Math.abs(o.ritmo) < .02 ? 'Para mantener el peso' : `Para ${o.ritmo < 0 ? 'bajar' : 'subir'} unos ${miles(Math.round(Math.abs(o.ritmo) * 100) * 10)} g a la semana`}.${o.entrenos && o.entrenos < 7 ? ' El día que se entrena suben los hidratos; el que no, bajan.' : ''}`}</p>
     <ul class="puntos tabla"><li><span>Calorías, como tope</span><b>${miles(o.kcal)} kcal</b></li><li><span>Proteína<small>${Math.round(g(o.prot * 4))} % de la energía${por(o.prot)}</small></span><b>${miles(o.prot)} g</b></li><li><span>Hidratos<small>${Math.round(g(o.hid * 4))} % de la energía${por(o.hid)}</small></span><b>${miles(o.hid)} g</b></li><li><span>Grasa<small>${Math.round(g(o.grasa * 9))} % de la energía${por(o.grasa)}</small></span><b>${miles(o.grasa)} g</b></li></ul>
-    ${o.avisos.map(a => `<p class="nota-b">${esc(a)}</p>`).join('')}${p.simple ? '' : `<div class="botones"><button type="button" class="b sec" data-a="objetivo" data-q="${q.id}">Cambiar objetivo o dieta</button></div>`}</section>`;
+    ${o.avisos.map(a => `<p class="nota-b">${esc(a)}</p>`).join('')}<div class="botones"><button type="button" class="b sec" data-a="objetivo" data-q="${q.id}">${p.simple ? 'Cambiar dieta' : 'Cambiar objetivo o dieta'}</button></div></section>`;
   }
 
   // ——— Apuntar
@@ -153,7 +164,7 @@ export function creaContador({ app, panel, abre, cierra, datos, yo, persona, nom
   function pParte(m) {
     const c = cuenta(), x = c.comidas.find(y => y.m === m); if (!x?.n) return cierra(); const de = [[0, 'Nada'], [.5, 'La mitad'], [.75, 'Tres cuartos'], [1, 'Mi ración'], [1.25, 'Un cuarto más'], [1.5, 'La mitad más'], [2, 'El doble']];
     if (!de.some(([v]) => v === x.parte)) de.push([x.parte, `El ${Math.round(x.parte * 100)} %`]), de.sort((a, b) => a[0] - b[0]);
-    abre(M.nombrePlato(x.h), `<fieldset class="op"><legend>¿Cuánto ${x.hecho ? deMi() ? 'has comido' : 'ha comido' : deMi() ? 'vas a comer' : 'va a comer'}?</legend>${de.map(([v, t]) => `<label><input type="radio" name="cparte" value="${v}" ${v === x.parte ? 'checked' : ''}>${v === 1 && !deMi() ? 'Su ración' : t}</label>`).join('')}</fieldset><div id="cn">${resumen(x.n.map(v => v * x.parte))}</div>${x.cap ? '<p class="suave">Es un capricho: no resta del objetivo del día.</p>' : ''}`, `<button type="button" class="b sec" data-a="cplato" data-m="${m}">Ver el plato</button><button type="button" class="b" data-x="pon">Guardar</button>`);
+    abre(M.nombrePlato(x.h), `<fieldset class="op"><legend>¿Cuánto ${x.hecho ? deMi() ? 'has comido' : 'ha comido' : deMi() ? 'vas a comer' : 'va a comer'}?</legend>${de.map(([v, t]) => `<label><input type="radio" name="cparte" value="${v}" ${v === x.parte ? 'checked' : ''}>${v === 1 && !deMi() ? 'Su ración' : t}</label>`).join('')}</fieldset><div id="cn">${resumen(x.n.map(v => v * x.parte))}</div>${x.cap ? '<p class="suave">Es un capricho: sale entero y lo demás se aligera para compensarlo.</p>' : ''}`, `<button type="button" class="b sec" data-a="cplato" data-m="${m}">Ver el plato</button><button type="button" class="b" data-x="pon">Guardar</button>`);
     panel.querySelectorAll('[name=cparte]').forEach(b => { b.onchange = () => { $('#cn', panel).innerHTML = resumen(x.n.map(v => v * b.value)); }; });
     $('[data-x=pon]', panel).onclick = () => { const v = +panel.querySelector('[name=cparte]:checked').value, q = quien(), d = f; cierra(); cambia(() => K.ponParte(q, d, m, { q: v }), 'Ración guardada'); };
   }

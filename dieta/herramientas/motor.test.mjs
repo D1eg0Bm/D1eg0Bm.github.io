@@ -310,13 +310,25 @@ test('los caprichos respetan los gustos, lo de fuera y lo marcado', () => {
   const fuera = Object.fromEntries(['4N', '5C', '5N', '6C', '6N'].map(k => [k, 1])); assert.ok(!capr(M.planificar(nuevo(), cat, L, { fuera })).some(x => M.compartido(x.m)));
   const e = nuevo(); for (const r of RECETAS) if (r.cap) M.marcar(yo(e), r.id, -1); assert.deepEqual(capr(M.planificar(e, cat, L)), []);
 });
-test('un capricho no se recorta ni recorta el resto del día, y no lleva fruta detrás', () => {
-  const e = nuevo(), s = planifica(e), q = yo(e), { i, m, r } = capr(s).find(x => M.compartido(x.m)), h = M.huecoDe(s, i, m);
+test('un capricho sale entero, lo demás se aligera para compensarlo y no lleva fruta detrás', () => {
+  const e = nuevo({ sexo: 'm', peso: 62, altura: 166 }), s = planifica(e), q = yo(e), { i, m, r } = capr(s).find(x => M.compartido(x.m)), h = M.huecoDe(s, i, m);
   const fija = M.raciones(POR_ID[r], {}); for (const k in fija) if (A[k].ud) assert.equal(h.por[q.id][k], fija[k]);
   M.cambiar(e, cat, s, 2, 'C', 'p-pizza-jamon'); const x = M.macros(e, s, q, 2); assert.deepEqual(s.dias[2].C.ing, { pizzaJamon: 400 }); assert.equal(s.dias[2].C.postre, null);
-  assert.ok(Math.abs(x.total[0] / x.meta.kcal - 1) < .06 && x.meta.kcal < M.objetivos(q.perfil).kcal * .75);
+  const sin = x.comidas.reduce((t, c) => t + (M.esCapricho(c.h) ? 0 : c.n[0]), 0), eran = ['D', 'M', 'N'].reduce((t, m) => t + M.objetivoHueco(q.perfil, 2, m).kcal, 0);
+  assert.ok(Math.abs(x.total[0] / x.meta.kcal - 1) < .06 && Math.abs(eran - sin - (M.nutre(s.dias[2].C.ing)[0] - M.objetivoHueco(q.perfil, 2, 'C').kcal)) < eran * .05, `${sin} ${eran}`); assert.ok(x.total[1] > M.objetivos(q.perfil).prot * .88);
   assert.equal(M.lista(e, cat, s).find(z => z.k === 'pizzaJamon').n, 1); // una pizza por persona, no dos
   M.cambiar(e, cat, s, 2, 'C', 'pollo-arroz'); assert.ok(s.dias[2].C.postre);
+});
+test('con caprichos y todo, la semana no se pasa de su tope', () => {
+  for (const l of [L, '2027-04-12', '2027-10-11']) for (const extra of [{}, { objetivo: 'perder' }]) {
+    const e = nuevo(extra), s = M.planificar(e, cat, l), q = yo(e), o = M.objetivos(q.perfil), c = M.compensa(s, q), t = s.dias.reduce((t, _, i) => t + M.macros(e, s, q, i).total[0], 0) / 7; assert.ok(capr(s).length === 2);
+    assert.ok(t < o.kcal * 1.005 && t > o.kcal * .96, `${l} ${t} ${o.kcal}`); assert.ok(c.every(x => x.quita <= x.casa * .3 + 1e-6 && (x.cap || x.quita <= x.casa * .06 + 1e-6)));
+    const topes = s.dias.reduce((t, _, i) => t + M.topeDia(s, q, i).kcal, 0) / 7; assert.ok(Math.abs(topes - o.kcal) < 1);
+  }
+});
+test('un capricho puesto con la compra hecha también se compensa ese día', () => {
+  const e = nuevo({ sexo: 'm', peso: 62, altura: 166 }), s = planifica(e), q = yo(e); e.semanas[L] = s; M.comprado(e, cat, s, M.lista(e, cat, s).filter(x => x.id), L); const antes = M.macros(e, s, q, 2).comidas; M.cambiar(e, cat, s, 2, 'N', 'p-pizza-jamon'); const x = M.macros(e, s, q, 2);
+  const de = cs => cs.filter(c => c.m !== 'N').reduce((t, c) => t + c.n[0], 0); assert.ok(de(x.comidas) < de(antes) * .92, `${de(x.comidas)} ${de(antes)}`);
 });
 test('al cambiar un plato normal, los caprichos no salen los primeros; al cambiar un capricho, sí', () => {
   const e = nuevo(), s = M.planificar(e, cat, L), { i, m } = capr(s).find(x => M.compartido(x.m));
@@ -329,7 +341,7 @@ test('en varias semanas seguidas casi no se repiten platos', () => {
 });
 test('los macros de cada día suman lo de sus comidas y van con el objetivo', () => {
   const e = nuevo(), s = planifica(e), q = yo(e);
-  for (let i = 0; i < 7; i++) { const { comidas, meta, total } = M.macros(e, s, q, i); assert.equal(comidas.length, 4); for (let j = 0; j < 4; j++) assert.ok(Math.abs(comidas.reduce((t, c) => t + (M.esCapricho(c.h) ? 0 : c.n?.[j] || 0), 0) - total[j]) < 1e-6); assert.ok(Math.abs(total[0] / meta.kcal - 1) < .06); }
+  for (let i = 0; i < 7; i++) { const { comidas, meta, total } = M.macros(e, s, q, i); assert.equal(comidas.length, 4); for (let j = 0; j < 4; j++) assert.ok(Math.abs(comidas.reduce((t, c) => t + (c.n?.[j] || 0), 0) - total[j]) < 1e-6); assert.ok(Math.abs(total[0] / meta.kcal - 1) < .06); }
   s.dias[2].C.fuera = true; assert.equal(M.macros(e, s, q, 2).comidas[1].n, null);
 });
 test('los precios se ponen al día sin perder los de la zona ni creerse disparates', () => {

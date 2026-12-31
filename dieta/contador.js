@@ -7,7 +7,7 @@ import * as M from './motor.js';
 import { ALIMENTOS } from './datos/alimentos.js';
 import { RECETAS, POR_ID } from './datos/recetas.js';
 import { FUERA } from './datos/fuera.js';
-import { objetivoDia, mideGasto } from './nutricion.js';
+import { mideGasto } from './nutricion.js';
 const limita = (x, a, b) => Math.max(a, Math.min(b, x)), num = (x, a, b, d) => { x = Number(x); return Number.isFinite(x) && x >= a && x <= b ? x : d; };
 const F = /^\d{4}-\d\d-\d\d$/;
 export const GUARDA = 70; // días de diario que se conservan
@@ -33,26 +33,24 @@ export const suma = x => x.n.map(v => v * x.q);
 export function cuenta(e, q, f, hoy) {
   const l = M.lunesDe(f), sem = e.semanas[l], i = M.entre(l, f), d = q.diario?.[f] || {}, xs = Object.entries(d.x || {}).map(([id, x]) => ({ id, ...x })).sort((a, b) => a.h - b.h);
   const menu = sem ? M.macros(e, sem, q, i).comidas : M.MOMENTOS.map(m => ({ m, h: null, n: null }));
-  const o = objetivoDia(q.perfil, i), meta = { kcal: o.kcal, prot: o.prot, hid: o.hid, grasa: o.grasa };
-  const t = { comido: CERO(), queda: CERO(), capricho: 0 };
+  const o = M.topeDia(sem, q, i), meta = { kcal: o.kcal, prot: o.prot, hid: o.hid, grasa: o.grasa };
+  const t = { comido: CERO(), queda: CERO() };
   const comidas = menu.map(({ m, h, n }) => {
     const z = d[m] || {}, parte = z.q ?? 1, cap = !!n && M.esCapricho(h), hecho = !!n && (h.hecho || z.c || f < hoy) ? true : false, extra = xs.filter(x => x.m === m);
-    if (n) {
-      if (cap) { if (parte) { const p = M.objetivoHueco(q.perfil, i, m); for (const k in meta) meta[k] -= p[k]; if (hecho) t.capricho += n[0] * parte; } }
-      else if (hecho) t.comido = mas(t.comido, n, parte); else t.queda = mas(t.queda, n, parte);
-    }
+    if (n) { if (hecho) t.comido = mas(t.comido, n, parte); else t.queda = mas(t.queda, n, parte); }
     for (const x of extra) t.comido = mas(t.comido, x.n, x.q);
     return { m, h: n ? h : null, fuera: !n && !!h, n: n && n.slice(0, 4), parte, hecho, cap, xs: extra, nada: !n && !!z.c };
   });
   // Está completo si se sabe qué se ha comido en el desayuno, la comida y la cena
   const ok = !d.no && comidas.every(c => c.m === 'M' || c.n || c.xs.length || c.nada);
-  return { f, comidas, meta, ...t, no: !!d.no, ok, faltan: comidas.filter(c => c.m !== 'M' && !c.n && !c.xs.length && !c.nada).map(c => c.m) };
+  return { f, comidas, meta, ...t, cede: o.cede, sube: o.sube, sobra: o.sobra, no: !!d.no, ok, faltan: comidas.filter(c => c.m !== 'M' && !c.n && !c.xs.length && !c.nada).map(c => c.m) };
 }
 // Si con lo que queda del menú uno se pasa, qué parte de cada plato hay que servirse para no pasarse. Los caprichos no se tocan
 export function reajuste(c) {
   const quedan = c.comidas.filter(x => x.n && !x.cap && !x.hecho); if (!quedan.length) return null;
-  const entero = quedan.reduce((t, x) => t + x.n[0], 0), cabe = c.meta.kcal - c.comido[0], f = limita(Math.floor(cabe / entero * 20 + .2) / 20, .5, 1);
-  const ahora = c.queda[0], p = quedan[0].parte, sobra = ahora > cabe * 1.01;
+  // Los caprichos salen enteros y lo que no se ha podido compensar ya está contado: por eso no se pide recortar más
+  const golosa = c.comidas.reduce((t, x) => t + (x.cap && !x.hecho ? x.n[0] * x.parte : 0), 0), entero = quedan.reduce((t, x) => t + x.n[0], 0), cabe = c.meta.kcal + c.sobra - c.comido[0] - golosa, f = limita(Math.floor(cabe / entero * 20 + .2) / 20, .5, 1);
+  const ahora = c.queda[0] - golosa, p = quedan[0].parte, sobra = ahora > cabe * 1.01;
   // Si ya cabe todo, solo se avisa cuando se había recortado y ahora se puede comer más
   if (sobra ? quedan.every(x => x.parte <= f) : !(p < 1 && p >= .5 && quedan.every(x => x.parte === p) && f >= p + .1)) return null;
   return { f, ms: quedan.map(x => x.m), pasa: Math.max(0, ahora - cabe), queda: entero * f - cabe };
@@ -73,8 +71,8 @@ export function apunta(q, f, x, u = M.idNueva()) {
 export function quita(q, f, u) { const d = q.diario?.[f]; if (!d?.x?.[u]) return; delete d.x[u]; limpiaDia(q, f); }
 export function falta(q, f, si) { const d = dia(q, f); if (si) d.no = 1; else delete d.no; limpiaDia(q, f); }
 
-// Los días que ya han pasado, para medir el gasto: aquí sí cuentan los caprichos, porque el cuerpo los cuenta
-export const diasComidos = (e, q, hoy, n = 28) => Array.from({ length: n }, (_, i) => { const c = cuenta(e, q, M.sumaDias(hoy, i - n), hoy); return { f: c.f, kcal: c.comido[0] + c.capricho, ok: c.ok, c }; });
+// Los días que ya han pasado, para medir el gasto
+export const diasComidos = (e, q, hoy, n = 28) => Array.from({ length: n }, (_, i) => { const c = cuenta(e, q, M.sumaDias(hoy, i - n), hoy); return { f: c.f, kcal: c.comido[0], ok: c.ok, c }; });
 export const revision = (e, q, hoy) => mideGasto(q.perfil, diasComidos(e, q, hoy), hoy);
 
 // ——— Buscar qué se ha comido

@@ -65,11 +65,10 @@ test('lo que a uno «no le gusta» sale solo cuando come fuera; si le gusta, cua
 test('a cada uno le cuadra cada día, pase lo que pase con el menú', () => {
   const peor = { k: 0, menos: 1, mas: 1, grasa: 0 }; let dias = 0, justos = 0;
   const mira = (e, s, que, mk, mp) => { for (const q of e.personas) for (let i = 0; i < 7; i++) {
-    const meta = M.metaDia(e, s, q, i); if (!meta.kcal) continue;
-    const n = M.MOMENTOS.flatMap(m => { const h = M.compartido(m) ? s.dias[i][m] : s.dias[i][m][q.id]; return h.r && !h.fuera && !M.esCapricho(h) ? M.reparto(e, h, m, q.id).filter(x => x.p.id === q.id).map(x => M.nutre(x.ing)) : []; }).reduce((a, b) => a.map((x, j) => x + b[j]));
-    const k = n[0] / meta.kcal, p = n[1] / meta.prot; dias++; if (Math.abs(p - 1) <= .06) justos++;
+    const { meta: m0, total: n } = M.macros(e, s, q, i), sobra = M.topeDia(s, q, i).sobra, meta = { ...m0, kcal: m0.kcal + sobra }; if (!meta.kcal) continue; // con los caprichos dentro
+    const k = n[0] / meta.kcal, p = n[1] / meta.prot; if (!M.compensa(s, q)[i].cap) { dias++; if (Math.abs(p - 1) <= .06) justos++; }
     peor.k = Math.max(peor.k, Math.abs(k - 1)); peor.menos = Math.min(peor.menos, p); peor.mas = Math.max(peor.mas, p); peor.grasa = Math.max(peor.grasa, n[3] * 9 / n[0]);
-    assert.ok(Math.abs(k - 1) < mk && Math.abs(p - 1) < mp, `${que}, ${q.nombre} día ${i}: energía ${k.toFixed(2)}, proteína ${p.toFixed(2)}`);
+    assert.ok(Math.abs(k - 1) < mk && 1 - p < mp + (M.compensa(s, q)[i].cap ? .06 : 0) && p - 1 < mp + (M.compensa(s, q)[i].cap ? .2 : 0), `${que}, ${q.nombre} día ${i}: energía ${k.toFixed(2)}, proteína ${p.toFixed(2)}`);
   } for (const x of M.activos(s)) for (const por of [x.h.ing, ...Object.values(x.h.por)]) for (const k in por) assert.ok(por[k] > 0, `${que}: ${x.h.r} ${k} ${por[k]}`); };
   for (const l of ['2027-01-11', '2027-07-12']) {
     const e = casa(), s = M.planificar(e, cat, l); e.semanas[l] = s; mira(e, s, 'plan', .06, .16);
@@ -78,7 +77,7 @@ test('a cada uno le cuadra cada día, pase lo que pase con el menú', () => {
     M.comprado(e, cat, s, M.lista(e, cat, s).filter(x => x.id), l); mira(e, s, 'comprado', .06, .16);
     M.cambiar(e, cat, s, 1, 'C', (M.alternativas(e, cat, s, 1, 'C').find(a => !a.faltan.length) || M.alternativas(e, cat, s, 1, 'C')[0]).r.id); mira(e, s, 'cambio ya comprado', .1, .25);
   }
-  console.log('    peor día: energía ±' + (peor.k * 100).toFixed(1) + ' %, proteína', peor.menos.toFixed(2), 'a', peor.mas.toFixed(2), '· grasa máxima', peor.grasa.toFixed(2), '· proteína a menos del 6 %:', justos, 'de', dias, 'días');
+  console.log('    peor día: energía ±' + (peor.k * 100).toFixed(1) + ' %, proteína', peor.menos.toFixed(2), 'a', peor.mas.toFixed(2), '· grasa máxima', peor.grasa.toFixed(2), '· proteína a menos del 6 %:', justos, 'de', dias, 'días sin capricho');
   assert.ok(justos / dias > .85);
 });
 test('mejor el plato que gusta a todos que el que le encanta a uno, sin forzar', () => {

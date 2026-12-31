@@ -36,10 +36,13 @@ test('si te pasas, el resto del día se ajusta y no se pasa del tope', () => {
   for (const m of r.ms) K.ponParte(q, f, m, { q: r.f }); c = K.cuenta(e, q, f, f); assert.ok(c.comido[0] + c.queda[0] <= c.meta.kcal * 1.012, `${c.comido[0] + c.queda[0]} ${c.meta.kcal}`); assert.equal(K.reajuste(c), null);
   for (const u in q.diario[f].x) K.quita(q, f, u); r = K.reajuste(K.cuenta(e, q, f, f)); assert.equal(r.f, 1); assert.equal(r.pasa, 0);
 });
-test('el capricho va aparte, pero cuenta para medir el gasto', () => {
-  const e = casa(), q = e.personas[0], s = e.semanas[L]; M.cambiar(e, cat, s, 3, 'C', 'p-pizza-jamon'); const f = M.sumaDias(L, 3), c = K.cuenta(e, q, f, M.sumaDias(f, 1));
-  assert.ok(c.capricho > 700 && c.comido[0] <= c.meta.kcal * 1.01 && c.meta.kcal < N.objetivoDia(q.perfil, 3).kcal * .8);
-  cerca(K.diasComidos(e, q, M.sumaDias(f, 1), 1)[0].kcal, c.comido[0] + c.capricho);
+test('el capricho cuenta, y no se pide recortar más de lo que ya se ha recortado', () => {
+  const e = casa(), s = e.semanas[L]; M.cambiar(e, cat, s, 3, 'C', 'p-pizza-jamon'); const f = M.sumaDias(L, 3);
+  for (const q of e.personas) {
+    const c = K.cuenta(e, q, f, f); assert.ok(c.queda[0] <= c.meta.kcal * 1.04 + c.sobra, `${c.queda[0]} ${c.meta.kcal}`); assert.ok((K.reajuste(c)?.f ?? 1) >= .9); assert.ok(c.comidas[1].cap && c.comidas[1].n[0] > 700);
+    const d = K.cuenta(e, q, f, M.sumaDias(f, 1)); cerca(K.diasComidos(e, q, M.sumaDias(f, 1), 1)[0].kcal, d.comido[0]); assert.ok(d.comido[0] > 1500);
+  }
+  const q = e.personas[0]; K.apunta(q, f, { m: 'M', t: 'Helado', n: [400, 5, 32, 14] }); assert.ok(K.reajuste(K.cuenta(e, q, f, f)).f < 1);
 });
 test('el gasto medido se acerca al de verdad, sin saltos y sin inventar', () => {
   const simula = (real, dias, ruido = .6) => { const p = P(), come = 2000; let kg = 78, a = 7; const az = () => (a = a * 16807 % 2147483647) / 2147483647 - .5, c = []; for (let i = 0; i < dias; i++) { const f = M.sumaDias(L, i); p.pesos.push({ f, kg: Math.round((kg + az() * 2 * ruido) * 10) / 10 }); c.push({ f, kcal: come + az() * 200, ok: true }); kg += (come - real) / N.KG; } return [p, c]; };

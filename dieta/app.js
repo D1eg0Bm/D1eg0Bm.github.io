@@ -51,7 +51,7 @@ const elige = (x, ops, d) => ops.includes(x) ? x : d;
 function limpiaPerfil(p) {
   if (!p || typeof p !== 'object') return null;
   const entrenos = [0, 1, 2, 3, 4, 5, 6].map(i => p.entrenos?.[i] ? 1 : 0), sexo = elige(p.sexo, ['h', 'm', 'x'], 'x');
-  if (p.simple) return { simple: elige(p.simple, ['p', 'n', 'g'], 'n'), sexo, edad: num(p.edad, 14, 100, 40), actividad: elige(p.actividad, ['poca', 'media', 'alta'], 'media'), entrenos, pesos: [] };
+  if (p.simple) return { simple: elige(p.simple, ['p', 'n', 'g'], 'n'), sexo, edad: num(p.edad, 14, 100, 40), actividad: elige(p.actividad, ['poca', 'media', 'alta'], 'media'), entrenos, pesos: [], ...(tiene(DIETAS, p.dieta) ? { dieta: p.dieta } : {}) };
   return { sexo, edad: num(p.edad, 14, 100, 30), altura: num(p.altura, 120, 230, 170), peso: num(p.peso, 35, 250, 70), objetivo: elige(p.objetivo, ['perder', 'mantener', 'ganar', 'recomponer'], 'mantener'), actividad: elige(p.actividad, ['poca', 'media', 'alta'], 'media'), entrenos, pesos: (Array.isArray(p.pesos) ? p.pesos : []).filter(x => F.test(x?.f) && num(x.kg, 35, 250, 0)).slice(-200),
     // Lo que se pregunta para afinar: el ritmo, los entrenos, la dieta, la grasa corporal y el gasto ya medido
     ...(['suave', 'medio', 'rapido'].includes(p.ritmo) ? { ritmo: p.ritmo } : {}), ...(['fuerza', 'mixto', 'cardio'].includes(p.tipo) ? { tipo: p.tipo } : {}), ...(MINUTOS.includes(p.minutos) ? { minutos: p.minutos } : {}), ...(tiene(DIETAS, p.dieta) ? { dieta: p.dieta } : {}), ...(num(p.grasa, 3, 60, 0) ? { grasa: Number(p.grasa) } : {}),
@@ -338,7 +338,7 @@ function vPerfil() {
   ${o.avisos.map(a => `<p class="nota-b">${esc(a)}</p>`).join('')}
   <section>${familia() ? `<h2>${esc(nombre(q))}</h2>` : ''}<ul class="filas">
   <li><button type="button" class="fila" data-a="datos"><span><b>${resumenDatos(p)}</b><small>${p.simple ? 'Pon tu peso y tu altura para tener tu propio objetivo' : Math.abs(dif) >= .1 ? `${dif > 0 ? 'Has subido' : 'Has bajado'} ${Math.abs(dif).toLocaleString('es-ES', { maximumFractionDigits: 1 })} kg desde el ${dm(p.pesos[0].f)}` : 'Toca para cambiar tus datos'}</small></span>${ico('sigue')}</button></li>
-  ${p.simple ? '' : `<li><button type="button" class="fila" data-a="objetivo"><span><b>${OBJ[p.objetivo]}</b><small>Dieta ${minus(DIETAS[p.dieta || 'equilibrada'][0])}. ${n === 0 ? 'Sin entrenos' : n === 1 ? '1 entreno a la semana' : `${n} entrenos a la semana`}</small></span>${ico('sigue')}</button></li>`}
+  ${p.simple ? `<li><button type="button" class="fila" data-a="objetivo"><span><b>Dieta ${minus(DIETAS[p.dieta || 'equilibrada'][0])}</b><small>Toca para cambiarla</small></span>${ico('sigue')}</button></li>` : `<li><button type="button" class="fila" data-a="objetivo"><span><b>${OBJ[p.objetivo]}</b><small>Dieta ${minus(DIETAS[p.dieta || 'equilibrada'][0])}. ${n === 0 ? 'Sin entrenos' : n === 1 ? '1 entreno a la semana' : `${n} entrenos a la semana`}</small></span>${ico('sigue')}</button></li>`}
   <li><button type="button" class="fila" data-a="contador"><span><b>${miles(o.kcal)} kcal al día</b><small>${miles(o.prot)} g de proteína, ${miles(o.hid)} de hidratos y ${miles(o.grasa)} de grasa</small></span>${ico('sigue')}</button></li>
   <li><button type="button" class="fila" data-a="gustos"><span><b>Mis gustos</b><small>${cuantos(q, 4)} que te encantan y ${cuantos(q, 0)} que no comes</small></span>${ico('sigue')}</button></li>
   <li><button type="button" class="fila" data-a="probar"><span><b>¿Qué platos te gustan?</b><small>${marcados(q) ? `${marcados(q)} marcados, ${sinMarcar(q)} por marcar` : `${sinMarcar(q, true)} nuevos por marcar`}</small></span>${ico('sigue')}</button></li>
@@ -347,7 +347,7 @@ function vPerfil() {
   <ul class="filas">${otros.map(x => `<li><button type="button" class="fila" data-a="persona" data-q="${x.id}">${cara(x)}<span><b>${esc(nombre(x))}</b><small>${textoHorario(x)}</small></span>${ico('sigue')}</button></li>`).join('')}
   <li><button type="button" class="fila" data-a="nueva"><span class="redondo">${ico('mas')}</span><span><b>Añadir a alguien</b><small>Para repartir las raciones en casa</small></span></button></li></ul>
   ${nube?.fila() || ''}</section>
-  <section><h2>En qué se basa el menú</h2><p>Las cantidades salen del peso, el objetivo, la dieta y los entrenos de cada uno. Las calorías son un tope y la proteína, un mínimo; en hidratos y grasa hay algo de margen de un día a otro.</p><p>Una vez por semana sale un capricho salado y otro dulce. No recortan los demás platos: están para disfrutarlos. En el contador salen aparte.</p>
+  <section><h2>En qué se basa el menú</h2><p>Las cantidades salen del peso, el objetivo, la dieta y los entrenos de cada uno. Las calorías son un tope y la proteína, un mínimo; en hidratos y grasa hay algo de margen de un día a otro.</p><p>Una vez por semana sale un capricho salado y otro dulce. Salen enteros, para disfrutarlos. Para compensarlos, el resto de ese día es más ligero (hasta un 30 % menos) y, si hace falta, los demás días bajan como mucho un 6 %. Se quitan hidratos y grasa, y se guarda la proteína todo lo posible.</p>
   <details class="plega"><summary>Ver criterios y fuentes</summary><div>
   <p>Proteína: si entrenas dos días o más, 2 g por kilo para perder grasa, 1,8 para ganar músculo y 1,7 para mantenerte. Por encima de 1,6 g ya no se gana más músculo (<a href="https://pubmed.ncbi.nlm.nih.gov/28698222/" target="_blank" rel="noopener">Morton y otros, 2018</a>), pero al recortar calorías conviene algo más: de 2,3 a 3,1 g por kilo de masa magra en deportistas (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4033492" target="_blank" rel="noopener">Helms y otros, 2014</a>). Si no entrenas, entre 1,3 y 1,6 g.</p>
   <p>Grasa e hidratos: la grasa se lleva un 25, un 30 o un 36 % de la energía, según la dieta, y los hidratos el resto. Con pocas o con muchas grasas se pierde más o menos lo mismo si las calorías son iguales (<a href="https://pubmed.ncbi.nlm.nih.gov/28630601/" target="_blank" rel="noopener">Sociedad Internacional de Nutrición Deportiva, 2017</a>). Los días que entrenas suben los hidratos.</p>
@@ -370,7 +370,7 @@ function pPersona(id) {
   abre(nombre(x), `<ul class="filas">
     ${suya ? `<li class="fila"><span><b>Usa MyDiet en su móvil</b><small>Sus datos y sus gustos los cambia desde allí</small></span></li>` : `
     <li><button type="button" class="fila" data-a="datos" data-q="${id}"><span><b>${resumenDatos(p)}</b><small>${p.simple ? 'Sin peso: la ración sale de la edad y el sexo' : 'Toca para cambiar sus datos'}</small></span>${ico('sigue')}</button></li>
-    ${p.simple ? '' : `<li><button type="button" class="fila" data-a="objetivo" data-q="${id}"><span><b>${objTexto(p)}</b><small>${ACT[p.actividad]}</small></span>${ico('sigue')}</button></li>`}
+    ${p.simple ? `<li><button type="button" class="fila" data-a="objetivo" data-q="${id}"><span><b>Dieta ${minus(DIETAS[p.dieta || 'equilibrada'][0])}</b><small>Toca para cambiarla</small></span>${ico('sigue')}</button></li>` : `<li><button type="button" class="fila" data-a="objetivo" data-q="${id}"><span><b>${objTexto(p)}</b><small>Dieta ${minus(DIETAS[p.dieta || 'equilibrada'][0])}</small></span>${ico('sigue')}</button></li>`}
     <li><button type="button" class="fila" data-a="gustos" data-q="${id}"><span><b>Sus gustos</b><small>${cuantos(x, 4) + cuantos(x, 3) ? `${cuantos(x, 4) + cuantos(x, 3)} que le gustan` : 'Ninguno marcado'}${cuantos(x, 0) ? ` y ${cuantos(x, 0)} que no come` : ''}</small></span>${ico('sigue')}</button></li>`}
     <li><button type="button" class="fila" data-a="horario" data-q="${id}"><span><b>Cuándo come fuera</b><small>${textoHorario(x)}</small></span>${ico('sigue')}</button></li></ul>
     ${suya ? '' : `<div class="botones" style="margin-top:12px"><button type="button" class="b tx peligro" data-a="quitar" data-q="${id}">Quitar de la familia</button></div>`}`);
@@ -466,15 +466,15 @@ const filaMacros = (i, l) => `<button type="button" class="fila suelta" data-a="
 const miles = x => Math.round(x).toLocaleString('es-ES', { useGrouping: 'always' });
 function pMacros(l, dia, q) {
   const s = semana(l); if (!s) return cierra();
-  const p = persona(q) || yo(), { comidas, meta, total: [kcal, prot, hid, grasa] } = M.macros(e, s, p, dia), cuentan = comidas.filter(c => c.n && !M.esCapricho(c.h)), hay = cuentan.length > 0, conCapricho = comidas.some(c => c.n && M.esCapricho(c.h)), energia = 4 * prot + 4 * hid + 9 * grasa || 1, fuera = comidas.filter(c => !c.n).map(c => minus(M.NOMBRE_MOMENTO[c.m]));
+  const p = persona(q) || yo(), { comidas, meta, total: [kcal, prot, hid, grasa] } = M.macros(e, s, p, dia), hay = comidas.some(c => c.n), conCapricho = comidas.some(c => c.n && M.esCapricho(c.h)), energia = 4 * prot + 4 * hid + 9 * grasa || 1, fuera = comidas.filter(c => !c.n).map(c => minus(M.NOMBRE_MOMENTO[c.m]));
   const bot = (d, si, t, mas = '') => `<button type="button" data-a="macros" data-l="${l}" ${d} aria-pressed="${si}"${mas}>${t}</button>`;
   const barraM = (n, g, de, k) => `<li><div><b>${n}</b><span>${miles(g)} de ${miles(de)} g</span></div><div class="progreso" aria-hidden="true"><i style="transform:scaleX(${Math.min(1, g / de).toFixed(3)})"></i></div><small>${Math.round(100 * k * g / energia)} % de la energía</small></li>`;
   abre('Calorías y macros', `
     ${familia() ? `<div class="op" role="group" aria-label="Persona">${e.personas.map(x => bot(`data-i="${dia}" data-q="${x.id}"`, x === p, esc(nombre(x)))).join('')}</div>` : ''}
     <div class="op diasm" role="group" aria-label="Día">${M.DIAS.map((n, i) => bot(`data-i="${i}" data-q="${p.id}"`, i === dia, 'LMXJVSD'[i], ` aria-label="${n}"`)).join('')}</div>
-    ${hay ? `<p class="kcal"><b>${miles(kcal)}</b> kcal<small>De ${miles(meta.kcal)} que ${p.id === yo().id ? 'te' : 'le'} tocan ${comidas.every(c => c.n) ? 'ese día' : 'en casa ese día'}${conCapricho ? ', sin contar el capricho' : ''}</small></p>
+    ${hay ? `<p class="kcal"><b>${miles(kcal)}</b> kcal<small>De ${miles(meta.kcal)} que ${p.id === yo().id ? 'te' : 'le'} tocan ${comidas.every(c => c.n) ? 'ese día' : 'en casa ese día'}${conCapricho ? ', con el resto más ligero por el capricho' : ''}</small></p>
     <ul class="macros">${barraM('Proteína', prot, meta.prot, 4)}${barraM('Hidratos', hid, meta.hid, 4)}${barraM('Grasa', grasa, meta.grasa, 9)}</ul>
-    <section><h3>Por comidas</h3><ul class="filas">${comidas.filter(c => c.n).map(({ m, h, n }) => `<li class="fila">${dibuja(h, MINI)}<span><b>${esc(M.nombrePlato(h))}</b>${M.esCapricho(h) ? `<small>${M.NOMBRE_MOMENTO[m]}. Es un capricho: no cuenta</small>` : `<small>${M.NOMBRE_MOMENTO[m]}, ${miles(n[0])} kcal</small><small>${Math.round(n[1])} g de proteína, ${Math.round(n[2])} de hidratos y ${Math.round(n[3])} de grasa</small>`}</span></li>`).join('')}</ul></section>
+    <section><h3>Por comidas</h3><ul class="filas">${comidas.filter(c => c.n).map(({ m, h, n }) => `<li class="fila">${dibuja(h, MINI)}<span><b>${esc(M.nombrePlato(h))}</b><small>${M.NOMBRE_MOMENTO[m]}${cap(h)}, ${miles(n[0])} kcal</small><small>${Math.round(n[1])} g de proteína, ${Math.round(n[2])} de hidratos y ${Math.round(n[3])} de grasa</small></span></li>`).join('')}</ul></section>
     ${fuera.length ? `<p class="suave">No cuenta ${esc(junta(fuera))}: ese día no ${p.id === yo().id ? 'comes' : 'come'} eso en casa.</p>` : ''}` : `<p class="suave">Ese día no ${p.id === yo().id ? 'comes' : 'come'} nada de este menú en casa.</p>`}
     <p class="suave peq">Son valores aproximados, calculados con la ración de cada uno. No cuentan la sal, las especias ni lo que se come fuera: eso se apunta en el contador.</p>`, '', () => pMacros(l, dia, q));
 }
@@ -579,9 +579,10 @@ const fNombre = (v, propio) => `<div class="campo"><label for="fnombre">${propio
 const fDatos = (p, conSimple, propio = true) => `${conSimple ? `<fieldset class="op alto modo"><legend>¿Cómo ${propio ? 'calculamos tu ración' : 'calculamos su ración'}?</legend><label><input type="radio" name="modo" value="" ${p.simple ? '' : 'checked'}>Con peso y altura<small>Más exacta, y con objetivo: perder grasa, ganar músculo o mantener${propio ? 'te' : 'se'}</small></label>${[['p', 'Para quien come poco'], ['n', 'Lo habitual para la edad y el sexo'], ['g', 'Para quien come mucho o se mueve mucho']].map(([v, t]) => `<label><input type="radio" name="modo" value="${v}" ${p.simple === v ? 'checked' : ''}>Ración ${RACION[v]}, sin pesar<small>${t}</small></label>`).join('')}</fieldset>` : ''}
 <fieldset class="op"><legend>Sexo</legend>${[['h', 'Hombre'], ['m', 'Mujer'], ['x', 'Prefiero no decirlo']].map(([v, n]) => `<label><input type="radio" name="sexo" value="${v}" required ${p.sexo === v ? 'checked' : ''}>${n}</label>`).join('')}</fieldset>
 <div class="campos">${[['edad', 'Edad', 'años', 'numeric'], ['altura', 'Altura', 'cm', 'numeric'], ['peso', 'Peso', 'kg', 'decimal']].map(([k, n, u, im]) => `<div class="campo ${k === 'edad' ? '' : 'exacto'}"><label for="f${k}">${n}</label><span class="u"><input id="f${k}" name="${k}" inputmode="${im}" autocomplete="off" enterkeyhint="next" value="${p[k] ? String(p[k]).replace('.', ',') : ''}"><i>${u}</i></span></div>`).join('')}</div><p class="error" id="ferr" role="alert"></p>`;
-const fObjetivo = (p, propio = true) => `<fieldset class="op alto"><legend>¿Qué ${propio ? 'buscas' : 'busca'}?</legend>${Object.entries(OBJ).map(([v, n]) => `<label><input type="radio" name="objetivo" value="${v}" ${p.objetivo === v ? 'checked' : ''}>${v === 'mantener' && !propio ? 'Mantenerse' : n}</label>`).join('')}</fieldset>
+const fDieta = (p, propio) => `<fieldset class="op alto"><legend>¿Qué dieta ${propio ? 'prefieres' : 'prefiere'}?</legend>${Object.entries(DIETAS).map(([v, [n, t]]) => `<label><input type="radio" name="dieta" value="${v}" ${(p.dieta || 'equilibrada') === v ? 'checked' : ''}>${n}<small>${t}</small></label>`).join('')}</fieldset><p class="suave nota-dieta">Con las mismas calorías y proteína, las tres funcionan igual para perder grasa: elige la que ${propio ? 'te' : 'le'} cueste menos seguir.</p>`;
+const fObjetivo = (p, propio = true) => p.simple ? `${fDieta(p, propio)}<div class="previa" id="previa" aria-live="polite">${previa(p)}</div>` : `<fieldset class="op alto"><legend>¿Qué ${propio ? 'buscas' : 'busca'}?</legend>${Object.entries(OBJ).map(([v, n]) => `<label><input type="radio" name="objetivo" value="${v}" ${p.objetivo === v ? 'checked' : ''}>${v === 'mantener' && !propio ? 'Mantenerse' : n}</label>`).join('')}</fieldset>
 ${['perder', 'ganar'].map(o => `<fieldset class="op alto ritmo-${o}"><legend>¿A qué ritmo?</legend>${[['suave', 'Despacio'], ['medio', 'Normal'], ['rapido', 'Rápido']].map(([v, n]) => `<label><input type="radio" name="ritmo-${o}" value="${v}" ${(p.ritmo || 'medio') === v ? 'checked' : ''}>${n}<small>${textoRitmo(o, v, p.peso)}${v === 'suave' ? o === 'perder' ? '. Lo que mejor cuida el músculo' : '. Lo que menos grasa añade' : ''}</small></label>`).join('')}</fieldset>`).join('')}
-<fieldset class="op alto"><legend>¿Qué dieta ${propio ? 'prefieres' : 'prefiere'}?</legend>${Object.entries(DIETAS).map(([v, [n, t]]) => `<label><input type="radio" name="dieta" value="${v}" ${(p.dieta || 'equilibrada') === v ? 'checked' : ''}>${n}<small>${t}</small></label>`).join('')}</fieldset><p class="suave nota-dieta">Con las mismas calorías y proteína, las tres funcionan igual para perder grasa: elige la que ${propio ? 'te' : 'le'} cueste menos seguir.</p>
+${fDieta(p, propio)}
 <fieldset class="op alto"><legend>Sin contar los entrenos, ${propio ? 'tu' : 'su'} día a día</legend>${Object.entries(ACT).map(([v, n]) => `<label><input type="radio" name="actividad" value="${v}" ${p.actividad === v ? 'checked' : ''}>${propio ? n : n.replace('Me muevo', 'Se mueve')}</label>`).join('')}</fieldset>${dEntrenos(p.entrenos, propio ? undefined : '¿Qué días entrena?')}
 <fieldset class="op siEntrena"><legend>¿Qué ${propio ? 'entrenas' : 'entrena'}?</legend>${[['fuerza', 'Fuerza'], ['mixto', 'Fuerza y cardio'], ['cardio', 'Cardio o deporte']].map(([v, n]) => `<label><input type="radio" name="tipo" value="${v}" ${(p.tipo || 'fuerza') === v ? 'checked' : ''}>${n}</label>`).join('')}</fieldset>
 <fieldset class="op siEntrena"><legend>¿Cuánto dura cada entreno?</legend>${MINUTOS.map(v => `<label><input type="radio" name="minutos" value="${v}" ${(p.minutos || 60) === v ? 'checked' : ''}>${v < 60 ? `${v} min` : v === 60 ? '1 hora' : v === 90 ? 'Hora y media' : '2 horas'}</label>`).join('')}</fieldset>
@@ -626,17 +627,17 @@ function leeDatos(f) {
 function aplicaDatos(x, r) {
   const p = x.perfil || {}, en = p.entrenos || [0, 0, 0, 0, 0, 0, 0];
   if (r.nombre != null) x.nombre = r.nombre;
-  if (r.simple) x.perfil = { simple: r.simple, sexo: r.sexo, edad: r.edad, actividad: p.actividad || 'media', entrenos: en, pesos: [] };
+  if (r.simple) x.perfil = { simple: r.simple, sexo: r.sexo, edad: r.edad, actividad: p.actividad || 'media', entrenos: en, pesos: [], ...(p.dieta ? { dieta: p.dieta } : {}) };
   else { x.perfil = { sexo: r.sexo, edad: r.edad, altura: r.altura, peso: r.peso, objetivo: p.objetivo || 'mantener', actividad: p.actividad || 'media', entrenos: en, pesos: p.pesos || [], ...Object.fromEntries(['ritmo', 'tipo', 'minutos', 'dieta', 'grasa', 'gasto', 'revisa'].filter(k => p[k]).map(k => [k, p[k]])) }; if (r.peso !== p.peso || !x.perfil.pesos.length) apuntaPeso(x.perfil); }
 }
 function apuntaPeso(p) { const f = hoy(), u = p.pesos.at(-1); if (u?.f === f) u.kg = p.peso; else if (!u || u.kg !== p.peso) p.pesos.push({ f, kg: p.peso }); }
 const leeObj = f => {
-  const d = new FormData(f), objetivo = d.get('objetivo'), grasa = Number(String(d.get('grasa') ?? '').replace(',', '.')) || 0;
+  const d = new FormData(f), objetivo = d.get('objetivo'); if (!objetivo) return { dieta: d.get('dieta') || 'equilibrada' }; const grasa = Number(String(d.get('grasa') ?? '').replace(',', '.')) || 0;
   return { objetivo, actividad: d.get('actividad'), entrenos: M.DIAS.map((_, i) => d.has('e' + i) ? 1 : 0), ritmo: d.get(objetivo === 'ganar' ? 'ritmo-ganar' : 'ritmo-perder') || 'medio', tipo: d.get('tipo') || 'fuerza', minutos: +d.get('minutos') || 60, dieta: d.get('dieta') || 'equilibrada', grasa: grasa >= 3 && grasa <= 60 ? grasa : 0 };
 };
-const malObj = f => { const v = String(new FormData(f).get('grasa') ?? '').trim(), n = Number(v.replace(',', '.')), mal = v !== '' && !(n >= 3 && n <= 60); $('#gerr', f).textContent = mal ? 'Escribe un porcentaje entre 3 y 60, o déjalo vacío.' : ''; if (mal) { f.elements.grasa.closest('details').open = true; f.elements.grasa.focus(); } return mal; };
+const malObj = f => { if (!f.elements.grasa) return false; const v = String(new FormData(f).get('grasa') ?? '').trim(), n = Number(v.replace(',', '.')), mal = v !== '' && !(n >= 3 && n <= 60); $('#gerr', f).textContent = mal ? 'Escribe un porcentaje entre 3 y 60, o déjalo vacío.' : ''; if (mal) { f.elements.grasa.closest('details').open = true; f.elements.grasa.focus(); } return mal; };
 // Los números, según se va eligiendo
-const previa = p => { const o = M.objetivos(p), g = Math.round(Math.abs(o.ritmo) * 100) * 10; return `<p class="kcal"><small>Cada día, de media</small><b>${miles(o.kcal)}</b> kcal</p><p>${miles(o.prot)} g de proteína, ${miles(o.hid)} de hidratos y ${miles(o.grasa)} de grasa.</p><p class="suave">${g < 20 ? 'Para mantener el peso' : `Para ${o.ritmo < 0 ? 'bajar' : 'subir'} unos ${miles(g)} g a la semana`}. Las calorías son un tope.</p>${o.avisos.map(a => `<p><b>${esc(a)}</b></p>`).join('')}`; };
+const previa = p => { const o = M.objetivos(p), g = Math.round(Math.abs(o.ritmo) * 100) * 10; return `<p class="kcal"><small>Cada día, de media</small><b>${miles(o.kcal)}</b> kcal</p><p>${miles(o.prot)} g de proteína, ${miles(o.hid)} de hidratos y ${miles(o.grasa)} de grasa.</p><p class="suave">${p.simple ? 'Las calorías no cambian, solo el reparto' : g < 20 ? 'Para mantener el peso' : `Para ${o.ritmo < 0 ? 'bajar' : 'subir'} unos ${miles(g)} g a la semana`}. Las calorías son un tope.</p>${o.avisos.map(a => `<p><b>${esc(a)}</b></p>`).join('')}`; };
 const verPrevia = ev => { const f = ev.target.form, c = f && $('#previa', f); if (!c) return; const p = f.id === 'fobj' ? persona(f.dataset.q)?.perfil : alta.perfil; if (p) c.innerHTML = previa({ ...p, ...leeObj(f) }); };
 document.addEventListener('input', verPrevia);
 // Al cambiar el perfil se recalculan las raciones que aún no están compradas
@@ -649,7 +650,7 @@ function vAlta() {
   const entra = e.personas.length > 0, boton = (t, atras) => `<div class="botones"><button class="b" type="submit">${t}</button>${atras ? '<button class="b tx" type="button" data-a="altaatras">Atrás</button>' : ''}</div>`;
   app.innerHTML = [
     `<header class="alta">${marca}<h1>${entra ? 'Tus datos' : 'Tu menú y tu compra, resueltos'}</h1><p class="min">${entra ? 'Con ellos sale tu ración de cada plato. Tu familia también puede verlos.' : 'Dinos cómo eres y qué te gusta. Cada domingo tendrás la semana lista.'}</p></header><form id="falta" novalidate style="display:grid;gap:22px">${fNombre(alta.nombre, true)}${fDatos(alta.perfil, entra)}${boton('Continuar')}</form>${entra ? '' : nube?.entrada() || ''}`,
-    `<header><h1>Tu objetivo</h1><p class="suave">De aquí salen las calorías, la proteína, los hidratos y la grasa de cada día. El menú ya viene contado.</p></header><form id="falta" novalidate style="display:grid;gap:26px">${fObjetivo(alta.perfil)}${boton('Continuar', 1)}</form>`,
+    `<header><h1>${alta.perfil.simple ? 'Tu dieta' : 'Tu objetivo'}</h1><p class="suave">De aquí salen las calorías, la proteína, los hidratos y la grasa de cada día. El menú ya viene contado.</p></header><form id="falta" novalidate style="display:grid;gap:26px">${fObjetivo(alta.perfil)}${boton('Continuar', 1)}</form>`,
     `<header><h1>Tus gustos</h1><p class="suave">Marca lo que te encanta y lo que no quieres ver. El resto se queda en «Normal» y lo puedes cambiar cuando quieras.</p>${explicaGustos(true)}</header><form id="falta" class="fg">${fGustos(alta)}${boton(entra ? 'Entrar' : 'Crear mi primer menú', 1)}</form>`][pasoAlta];
   scrollTo(0, 0);
 }
@@ -784,13 +785,13 @@ const A = {
   },
   anadir: pDespensa, otro: d => pOtro(+d.i),
   datos: d => { const x = persona(d.q) || yo(), propio = x.id === yo().id; abre(propio ? 'Tus datos' : `Datos de ${nombre(x)}`, `<form id="fdatos" data-q="${x.id}" novalidate style="display:grid;gap:22px">${familia() || x.nombre ? fNombre(x.nombre, propio) : ''}${fDatos(x.perfil, familia() || x.perfil.simple, propio)}</form>`, '<button type="submit" form="fdatos" class="b">Guardar</button>'); },
-  objetivo: d => { const x = persona(d.q) || yo(), propio = x.id === yo().id; abre(propio ? 'Tu objetivo' : `Objetivo de ${nombre(x)}`, `<form id="fobj" data-q="${x.id}" style="display:grid;gap:26px">${fObjetivo(x.perfil, propio)}</form>`, '<button type="submit" form="fobj" class="b">Guardar</button>'); },
+  objetivo: d => { const x = persona(d.q) || yo(), propio = x.id === yo().id; abre(x.perfil.simple ? propio ? 'Tu dieta' : `Dieta de ${nombre(x)}` : propio ? 'Tu objetivo' : `Objetivo de ${nombre(x)}`, `<form id="fobj" data-q="${x.id}" style="display:grid;gap:26px">${fObjetivo(x.perfil, propio)}</form>`, '<button type="submit" form="fobj" class="b">Guardar</button>'); },
   probar: () => { cierra(); probar.abre(); ir('probar'); $('h1', app).focus({ preventScroll: true }); },
   gustos: d => { const x = persona(d.q) || yo(), propio = x.id === yo().id; abre(propio ? 'Mis gustos' : `Gustos de ${nombre(x)}`, `<p class="suave">Cuentan a partir del próximo menú. Para aplicarlos ya, replanifica la semana.</p>${explicaGustos(propio)}${fGustos(x)}`, propio ? '<button type="button" class="b" data-a="probar">Seguir con los platos</button>' : '<button type="button" class="b" data-a="cerrar">Hecho</button>'); },
   copia: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(e)], { type: 'application/json' })); a.download = `mydiet-${hoy()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
   importar: () => $('#fich').click(),
   borrar: () => { abre('Borrar todo', `<p>${nube?.activa() ? 'Este móvil sale de la familia y se borra todo lo que hay en él. Lo compartido sigue en los móviles de los demás.' : 'Se borran tu perfil, tus gustos, los menús y la despensa de este dispositivo. No se puede recuperar sin una copia.'}</p>`, '<button type="button" class="b sec" data-a="cerrar">Cancelar</button><button type="button" class="b" data-x="si" style="background:var(--mal);color:var(--fondo)">Borrar todo</button>'); $('[data-x=si]', panel).onclick = async () => { await nube?.salir(); localStorage.removeItem(CLAVE); localStorage.removeItem(YO); location.reload(); }; },
-  altaatras: () => { if (pasoAlta === 1) Object.assign(alta.perfil, leeObj($('#falta'))); pasoAlta = pasoAlta === 2 && alta.perfil.simple ? 0 : pasoAlta - 1; vAlta(); },
+  altaatras: () => { if (pasoAlta === 1) Object.assign(alta.perfil, leeObj($('#falta'))); pasoAlta--; vAlta(); },
   cierracocina: () => { cocina.close(); acabaCocina(); }, antes: () => { ck.i--; pCocina(); }, despues: () => { ck.i++; pCocina(); },
   crono: d => { if (ck.cr[ck.i] && Date.now() < ck.cr[ck.i].fin) { delete ck.cr[ck.i]; } else ck.cr[ck.i] = { fin: Date.now() + d.min * 6e4 }; tictac(); apuntaCocina(); },
   fincocina: () => {
@@ -821,7 +822,7 @@ document.addEventListener('change', ev => {
 document.addEventListener('submit', async ev => {
   ev.preventDefault(); const f = ev.target; if (haciendo) return;
   if (f.id === 'falta') {
-    if (pasoAlta === 0) { const r = leeDatos(f); if (!r) return; aplicaDatos(alta, r); pasoAlta = alta.perfil.simple ? 2 : 1; return vAlta(); }
+    if (pasoAlta === 0) { const r = leeDatos(f); if (!r) return; aplicaDatos(alta, r); pasoAlta = 1; return vAlta(); }
     if (pasoAlta === 1) { if (malObj(f)) return; Object.assign(alta.perfil, leeObj(f)); pasoAlta = 2; return vAlta(); }
     const x = alta, entra = e.personas.length > 0;
     if (entra) { // en una familia que ya usa la app: entra en los menús desde hoy
@@ -843,7 +844,7 @@ document.addEventListener('submit', async ev => {
     const v = version; guarda(); cierra(); semVista = l; ir('semana'); aviso('Menú listo, con su lista de la compra', 'Deshacer', () => deshaz(antes, v)); return;
   }
   if (f.id === 'fdatos') { const x = persona(f.dataset.q), r = leeDatos(f); if (!x || !r) return; const era = !!x.perfil.simple; cierra(); cambia(() => { aplicaDatos(x, r); recalcula(); }, 'Datos guardados y raciones ajustadas'); if (era && !r.simple) A.objetivo({ q: x.id }); }
-  if (f.id === 'fobj') { const x = persona(f.dataset.q), r = leeObj(f); if (!x || malObj(f)) return; cierra(); cambia(() => { Object.assign(x.perfil, r); recalcula(); }, 'Objetivo guardado y raciones ajustadas'); }
+  if (f.id === 'fobj') { const x = persona(f.dataset.q), r = leeObj(f); if (!x || malObj(f)) return; cierra(); cambia(() => { Object.assign(x.perfil, r); recalcula(); }, `${x.perfil.simple ? 'Dieta guardada' : 'Objetivo guardado'} y raciones ajustadas`); }
   if (f.id === 'fhorario') {
     const x = persona(f.dataset.q); if (!x) return; const fu = leeHorario(new FormData(f)), antes = x.fuera; cierra();
     // Solo cambia lo que ha cambiado: lo que se haya tocado a mano otros días se respeta
@@ -852,7 +853,7 @@ document.addEventListener('submit', async ev => {
   if (f.id === 'fnueva') {
     const r = leeDatos(f); if (!r) return; const x = M.nuevaPersona(); aplicaDatos(x, r); cierra();
     cambia(() => { e.personas.push(x); for (const [l, s] of Object.entries(e.semanas)) if (l >= lunesHoy()) M.sumarPersona(e, cat, s, x, l === lunesHoy() ? diaHoy() : 0); }, `${nombre(x)} ya cuenta en los menús`);
-    if (!r.simple) A.objetivo({ q: x.id }); else pPersona(x.id);
+    A.objetivo({ q: x.id });
   }
   if (f.id === 'fanade') {
     const d = new FormData(f), k = d.get('k'), id = f.dataset.id, n = +d.get('n');
