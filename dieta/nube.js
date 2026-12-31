@@ -6,9 +6,10 @@
 //   familias/{fid}                  miembros (uid de cada móvil), quien (uid → persona), codigo
 //   familias/{fid}/personas/{id}    perfil, gustos, notas y horario de cada uno
 //   familias/{fid}/semanas/{lunes}  la semana, con los días en d0…d6 para poder cambiar un solo plato
-//   familias/{fid}/casa/{despensa|compras|ajustes}
+//   familias/{fid}/casa/{despensa|compras|ajustes}   despensa y lista van por claves sueltas, no en listas
 //   invitaciones/{codigo}           fid: con el código se entra en la familia
 import CONFIG from './nube-config.js';
+import { claveExtra } from './motor.js';
 
 const LOCAL = 'mydiet.familia', BASE = 'mydiet.base';
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -29,13 +30,17 @@ export const leeCodigo = txt => {
   return String(txt || '').split(/[^\p{L}\d]+/u).filter(x => /^[A-HJ-NP-Z2-9]{6}$/.test(x)).pop() || '';
 };
 
+const porClave = xs => Object.fromEntries(xs.map(x => [claveExtra(x), x]));
+// Lo que guardaban las versiones de antes: listas enteras en vez de cosas sueltas
+export const deAntes = r => ({ 'casa/despensa': !!r['casa/despensa'] && !r['casa/despensa'].lotes, 'casa/compras': !!r['casa/compras'] && !r['casa/compras'].cosas });
 // El estado de la app repartido en documentos, y al revés
 export function docsDe(e) {
   const d = {};
   for (const p of e.personas) d['personas/' + p.id] = p;
   for (const [l, s] of Object.entries(e.semanas)) { const { dias, ...resto } = s; d['semanas/' + l] = { ...resto, ...Object.fromEntries(dias.map((x, i) => ['d' + i, x])) }; }
-  d['casa/despensa'] = { stock: e.stock, ...(e.otros?.length ? { otros: e.otros } : {}) };
-  d['casa/compras'] = { extra: e.extra };
+  // Cada cosa por su clave, no en una lista: si dos añaden algo a la vez, entran las dos
+  d['casa/despensa'] = { lotes: Object.fromEntries(e.stock.map(({ u, ...l }) => [u, l])), cosas: porClave(e.otros || []) };
+  d['casa/compras'] = { cosas: porClave(e.extra) };
   d['casa/ajustes'] = { ultima: e.ultima, orden: e.personas.map(p => p.id) };
   return JSON.parse(JSON.stringify(d));
 }
@@ -44,7 +49,8 @@ export function estadoDe(r) {
   const personas = Object.entries(r).filter(([k]) => k.startsWith('personas/')).map(([, v]) => v).sort((a, b) => pos(a.id) - pos(b.id));
   const semanas = {};
   for (const [k, v] of Object.entries(r)) if (k.startsWith('semanas/')) { const { d0, d1, d2, d3, d4, d5, d6, ...resto } = v; semanas[k.slice(8)] = { ...resto, dias: [d0, d1, d2, d3, d4, d5, d6] }; }
-  return { v: 2, personas, semanas, stock: r['casa/despensa']?.stock || [], otros: r['casa/despensa']?.otros || [], extra: r['casa/compras']?.extra || [], ultima: r['casa/ajustes']?.ultima ?? null };
+  const d = r['casa/despensa'] || {}, c = r['casa/compras'] || {};
+  return { v: 2, personas, semanas, stock: d.lotes ? Object.entries(d.lotes).map(([u, l]) => ({ ...l, u })) : d.stock || [], otros: d.lotes ? Object.values(d.cosas || {}) : d.otros || [], extra: c.cosas ? Object.values(c.cosas) : c.extra || [], ultima: r['casa/ajustes']?.ultima ?? null };
 }
 // Lo que cambia de un documento a otro, campo a campo: así dos personas pueden tocar platos distintos a la vez
 export function cambios(a, b, pre = [], out = []) {
@@ -63,9 +69,11 @@ export function creaNube(api) {
   if (!CONFIG) return null;
   const { emulador, ...opciones } = CONFIG;
   let fb = null, db = null, uid = null, conectando = null;
-  let fam = lee(LOCAL), base = lee(BASE) || {}, fiable = !!lee(BASE), remoto = {}, meta = null, quitar = [], porSubir = false;
+  let fam = lee(LOCAL), base = lee(BASE) || {}, fiable = !!base['casa/despensa']?.lotes, // lo de versiones de antes no sirve para comparar
+    remoto = {}, meta = null, quitar = [], porSubir = false;
   let listo = false, pendiente = false, esperando = null, previo = null, t = 0;
-  const vistos = new Set(), servidos = new Set();
+  const vistos = new Set(), servidos = new Set(); // servidos: lo que ya ha confirmado el servidor, no solo la copia de este móvil
+  let tareaDia = null, tDia = 0, vencido = false;
 
   function conecta() {
     return conectando ||= (async () => {
@@ -88,16 +96,19 @@ export function creaNube(api) {
     if (!fam) return;
     if (!db) { porSubir = true; return; }
     if (!fiable) return; // aún no se sabe qué hay en la familia: manda lo que llegue de allí
-    const nuevo = docsDe(e), b = fb.writeBatch(db); let n = 0;
+    const nuevo = docsDe(e), ops = [];
     for (const [p, d] of Object.entries(nuevo)) {
-      if (!base[p]) { b.set(ref(p), d); n++; continue; }
+      if (!base[p]) { ops.push(b => b.set(ref(p), d)); continue; }
       const c = cambios(base[p], d); if (!c.length) continue;
       const [[k0, v0], ...resto] = c.map(([k, v]) => [new fb.FieldPath(...k), v === BORRA ? fb.deleteField() : v]);
-      b.update(ref(p), k0, v0, ...resto.flat()); n++;
+      ops.push(b => b.update(ref(p), k0, v0, ...resto.flat()));
     }
-    for (const p in base) if (!nuevo[p]) { b.delete(ref(p)); n++; }
+    for (const p in base) if (!nuevo[p]) ops.push(b => b.delete(ref(p)));
     base = nuevo; guardaLocal(BASE, base);
-    if (n) return b.commit().catch(falla);
+    if (!ops.length) return;
+    const manda = xs => { const b = fb.writeBatch(db); xs.forEach(f => f(b)); return b.commit(); };
+    // Si otro móvil acaba de borrar algo de lo que cambia (una semana vieja, una persona), lo demás se guarda igual
+    return manda(ops).catch(err => err?.code === 'not-found' && ops.length > 1 ? Promise.all(ops.map(f => manda([f]).catch(x => { if (x?.code !== 'not-found') throw x; }))) : err?.code === 'not-found' ? null : Promise.reject(err)).catch(falla);
   }
   function falla(err) {
     console.error(err);
@@ -113,23 +124,45 @@ export function creaNube(api) {
   function escucha() {
     quitar.forEach(f => f()); quitar = []; listo = false; vistos.clear(); servidos.clear(); remoto = {};
     const fr = famRef();
-    const marca = (k, s) => { vistos.add(k); if (!s.metadata.fromCache) servidos.add(k); if (vistos.size === 4) { listo = true; programa(); } };
-    quitar.push(fb.onSnapshot(fr, s => { meta = s.data() || null; marca('familia', s); }, falla));
-    for (const c of ['personas', 'semanas', 'casa']) quitar.push(fb.onSnapshot(fb.collection(fr, c), s => {
-      for (const ch of s.docChanges()) { const p = c + '/' + ch.doc.id; if (ch.type === 'removed') delete remoto[p]; else remoto[p] = ch.doc.data(); }
-      marca(c, s);
+    const marca = (k, s, cambia) => {
+      const antes = vistos.size + servidos.size; vistos.add(k); if (s.metadata.fromCache) servidos.delete(k); else servidos.add(k);
+      if (vistos.size === 4 && (cambia || antes !== vistos.size + servidos.size)) { listo = true; programa(); }
+    };
+    const todo = { includeMetadataChanges: true }; // para saber cuándo lo confirma el servidor
+    quitar.push(fb.onSnapshot(fr, todo, s => { meta = s.data() || null; marca('familia', s, true); }, falla));
+    for (const c of ['personas', 'semanas', 'casa']) quitar.push(fb.onSnapshot(fb.collection(fr, c), todo, s => {
+      const cs = s.docChanges();
+      for (const ch of cs) { const p = c + '/' + ch.doc.id; if (ch.type === 'removed') delete remoto[p]; else remoto[p] = ch.doc.data(); }
+      marca(c, s, cs.length > 0);
     }, falla));
   }
-  const programa = () => { clearTimeout(t); t = setTimeout(aplica, 40); };
+  const programa = () => { clearTimeout(t); t = setTimeout(() => { t = 0; aplica(); }, 40); };
   // Lo que llega de la familia entra en la app; si hay un panel abierto, espera a que se cierre
   function aplica() {
     if (!listo) return;
     if (esperando) { if (servidos.size === 4) { const f = esperando; esperando = null; f(); } return; }
     if (api.ocupado()) { pendiente = true; return; }
     pendiente = false;
-    const r = estadoDe(remoto); if (!r.personas.length) return;
-    if (api.pon(r)) { base = docsDe(api.estado()); fiable = true; guardaLocal(BASE, base); }
+    const r = estadoDe(remoto), fresco = servidos.size === 4, viejo = deAntes(remoto); if (!r.personas.length) return;
+    const pasar = viejo['casa/despensa'] || viejo['casa/compras'];
+    if (pasar && !fresco) return; // la despensa y la lista de versiones de antes se pasan con lo último, no con una copia
+    if (!api.pon(r)) return;
+    base = docsDe(api.estado());
+    if (pasar) for (const p in viejo) if (viejo[p]) base[p] = Object.fromEntries(Object.entries(base[p]).filter(([, v]) => Object.keys(v).length).map(([k]) => [k, {}]));
+    fiable = true; guardaLocal(BASE, base);
+    if (api.compon() || pasar) sube(api.estado()); // dos cambios a la vez: las cantidades se vuelven a calcular
+    if (tareaDia && (fresco || vencido)) haceDia(fresco);
   }
+  // Lo que se hace solo al cambiar de día (descontar lo comido) espera a tener lo último de la familia: con datos de ayer, pisaría lo que hayan tocado los demás.
+  // Si no hay conexión, se hace solo en este móvil y se repite al volver
+  function haceDia(fresco) { clearTimeout(tDia); const f = tareaDia; if (fresco) { tareaDia = null; vencido = false; } f(fresco); }
+  function alDia(f) {
+    tareaDia = f; vencido = false; clearTimeout(tDia);
+    if (listo && servidos.size === 4 && !pendiente && !t) return haceDia(true);
+    tDia = setTimeout(() => { if (tareaDia && !api.ocupado()) { vencido = true; haceDia(false); } }, 6000);
+  }
+  // Al volver a la app después de un rato, se pregunta otra vez al servidor
+  function despierta() { if (db && fam && fiable && !esperando) escucha(); }
 
   async function inicia() {
     if (!fam) return;
@@ -180,7 +213,7 @@ export function creaNube(api) {
   const comoEntrar = c => `Para entrar en nuestra familia de MyDiet: abre https://d1eg0bm.github.io/dieta/ en el móvil, añádela a la pantalla de inicio, ábrela desde ahí y toca «Tengo un código». El código es ${c}.`;
   function panel() {
     if (fam) return abre('Tu familia', `<p>Código para entrar</p><p class="codigo" aria-label="${fam.codigo.split('').join(' ')}">${esc(fam.codigo)}</p><p class="suave">Quien quiera entrar tiene que abrir MyDiet en su móvil, añadirla a la pantalla de inicio, abrirla desde ahí y tocar «Tengo un código».</p><div class="botones" style="margin-top:16px"><button type="button" class="b" data-n="invitar">Enviar el código</button></div><div class="botones" style="margin-top:8px"><button type="button" class="b tx peligro" data-n="salir">Sacar este móvil de la familia</button></div>`);
-    abre('Usar MyDiet en familia', `<p>Cada uno tiene su perfil, sus gustos y sus desayunos y meriendas. Comida, cena, lista de la compra y despensa son de todos. Lo que cambia uno lo ven los demás al momento, cada uno en su móvil.</p><p class="suave">Los datos de cada uno no salen en los móviles de los demás.</p>`, `<button type="button" class="b sec" data-n="unirme">Tengo un código</button><button type="button" class="b" data-n="crear">Dar un código</button>`);
+    abre('Usar MyDiet en familia', `<p>Cada uno tiene su perfil, sus gustos y sus desayunos y meriendas. Comida, cena, lista de la compra y despensa son de todos. Lo que cambia uno lo ven los demás al momento, cada uno en su móvil.</p><p class="suave">Tu familia podrá ver tus datos (edad, altura, peso, objetivo y gustos): hacen falta en todos los móviles para calcular la ración de cada uno.</p>`, `<button type="button" class="b sec" data-n="unirme">Tengo un código</button><button type="button" class="b" data-n="crear">Dar un código</button>`);
   }
   function pUnirse() {
     const hay = api.estado().personas.length > 0;
@@ -245,7 +278,7 @@ export function creaNube(api) {
   addEventListener('online', () => api.pinta()); addEventListener('offline', () => api.pinta());
 
   return {
-    activa: () => !!fam, ligadas, fila, entrada, sube, soy, salir, inicia,
+    activa: () => !!fam, ligadas, fila, entrada, sube, soy, salir, inicia, alDia, despierta,
     eligiendo: () => panelEleccion,
     // «¿Quién eres?» no se puede saltar: sin elegir, este móvil no sabe de quién es cada ración
     alCerrar() { if (panelEleccion) { panelEleccion = false; return pQuienEres(); } if (pendiente) programa(); }

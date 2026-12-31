@@ -110,7 +110,7 @@ export const gusto = (p, k) => p.gustos[k] ?? 2;
 // r.sab: sabores de sus básicos (picante, curry, cilantro…), que también se preguntan
 // r.con: lo que lleva dentro un plato preparado. No se pesa ni se puede cambiar, pero cuenta para los gustos
 const lleva = r => r.con || [];
-export function permitida(p, r, subs = {}) { return ingredientes(r, subs).every(i => gusto(p, i.k) > 0) && r.sab.every(k => gusto(p, k) > 0) && lleva(r).every(k => gusto(p, k) > 0) && (p.notas[r.id] ?? 0) > -3; }
+export function permitida(p, r, subs = {}) { return ingredientes(r, subs).every(i => gusto(p, i.k) > 0) && r.sab.every(k => gusto(p, subs?.[k] || k) > 0) && lleva(r).every(k => gusto(p, k) > 0) && (p.notas[r.id] ?? 0) > -3; }
 // La fruta de temporada solo se vende unos meses: fuera de ellos, sus platos no salen
 export const enTemporada = (k, lunes) => { const t = ALIMENTOS[k].temp, mes = +lunes.slice(5, 7); return !t || (mes >= t[0] && mes <= t[1]); };
 const toca = (r, lunes) => r.ing.every(i => enTemporada(i.k, lunes));
@@ -161,6 +161,10 @@ const encomun = (cuantos, total) => total > 1 ? 5 * (cuantos / total) ** 2 : 2.5
 // Y cada vez que se repite lo mismo en la semana suma menos, para que no salga siempre lo mismo
 const REPITE = [1, .8, .4];
 const PROTE = 80; // cuánto pesa que la comida y la cena de un día sumen la proteína justa
+// Variedad: cuánto cuesta repetir un plato según hace cuántas semanas salió (la última, la penúltima…). Si a alguien le encanta, la mitad
+const HACE = [9, 6, 4, 2.5, 1.5, 1];
+// Cada semana entran dos o tres platos sin probar que encajan con los gustos de los que comen
+const NUEVOS = [2, 3];
 const EPOCA = 2; // cuánto pesa que un plato apetezca en esa época del año: inclina, no manda
 const grupos = Object.fromEntries(RECETAS.map(r => {
   const s = new Set(r.ing.filter(i => i.g >= 40).map(i => ALIMENTOS[i.k].g));
@@ -176,7 +180,7 @@ const semillaDe = s => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16
 export function coste(e, cat, asig, ctx) {
   let c = 0;
   const veces = {}, dias = {}, nec = {}, prota = {}, t = { pescado: 0, azul: 0, legumbre: 0, roja: 0, huevo: 0, prep: 0 };
-  const delDia = {}, malos = {}, vistos = {}, prote = {};
+  const delDia = {}, malos = {}, vistos = {}, prote = {}; let nuevos = 0;
   for (const { r, dia, m, est, quien, aus } of asig) {
     let g = 0, si = 0;
     for (const id of quien) { g += ctx.pref[id][r.id]; if (ctx.gusta[id].has(r.id)) si++; if (ctx.malo[id].has(r.id)) malos[id] = (malos[id] || 0) + 1; }
@@ -191,7 +195,8 @@ export function coste(e, cat, asig, ctx) {
       if (ctx.modo === 'disfrutar') c -= r.estilo.includes('D') || r.estilo.includes('E') ? 2.2 : 0;
       else c += (dia > 4 && ctx.modo === 'normal' && (r.estilo.includes('D') || r.estilo.includes('E')) ? -1.5 : 0) + (ctx.modo === 'barata' ? .06 : .035) * Math.max(0, r.min - (dia > 4 ? 50 : 25));
     }
-    if (ctx.previos?.has(r.id)) c += 1.2;
+    c += ctx.previos?.get(r.id) || 0;
+    if (ctx.nuevos?.has(r.id)) nuevos++;
     veces[r.id] = (veces[r.id] || 0) + 1;
     (dias[r.id] ??= []).push(dia);
     for (const k in t) if (k !== 'prep') t[k] += grupos[r.id][k];
@@ -210,6 +215,7 @@ export function coste(e, cat, asig, ctx) {
     for (let i = 1; i < d.length; i++) c += d[i] === d[i - 1] ? 45 : d[i] - d[i - 1] === 1 ? 3 : 0;
   }
   const f = asig.length / 14;
+  if (ctx.nuevos?.size) c += 6 * Math.max(0, Math.round(NUEVOS[0] * f) - nuevos) + 12 * Math.max(0, nuevos - Math.ceil(NUEVOS[1] * f));
   c += 7 * Math.max(0, 3 * f - t.pescado) + 9 * Math.max(0, 1.6 * f - t.azul) + 4.5 * Math.max(0, 4 * f - t.legumbre);
   c += 6 * Math.max(0, t.roja - 2 * f - .5) + 4 * Math.max(0, t.huevo - 3) + (ctx.quierePrep ? 0 : 3.5 * t.prep) + 8 * Math.max(0, t.prep - 2);
   for (const k in prota) c += 5 * Math.max(0, prota[k] - (k === 'pollo' ? 4 : k === 'atun' ? 2 : 3));
@@ -232,15 +238,33 @@ export function coste(e, cat, asig, ctx) {
 
 // Cantidades de una ración media de cada plato, para calcular envases y sobras al planificar
 const racionesMedias = (perfil, subs) => { const o = objetivos(perfil), m = { kcal: o.kcal * .315, prot: o.prot * .34 }; return Object.fromEntries(RECETAS.filter(r => r.m.includes('C') || r.m.includes('N')).map(r => [r.id, raciones(r, m, subs[r.id])])); };
+// Calorías y macros de una persona en un día: lo que come en casa, lo que le toca y cada comida por separado
+export function macros(e, sem, q, dia) {
+  const comidas = MOMENTOS.map(m => { const h = huecoDe(sem, dia, m, q.id), x = h?.r && !h.fuera ? reparto(e, h, m, q.id).find(z => z.p.id === q.id) : null; return { m, h, n: x && nutre(x.ing) }; });
+  return { comidas, meta: metaDia(e, sem, q, dia), total: comidas.reduce((t, c) => c.n ? t.map((v, i) => v + c.n[i]) : t, [0, 0, 0, 0, 0]) };
+}
 // Lo principal del plato que más gusta en casa: es lo que se cuenta como repetido
 const estrella = (ps, r) => { let k = r.id, m = -1; for (const i of r.ing) if (i.r) { const g = ps.reduce((t, p) => t + gusto(p, i.k), 0) + (i.r === 'p' ? .5 : 0); if (g > m) { m = g; k = i.k; } } return k; };
+// Lo que depende solo de los gustos y los perfiles se guarda: cambia poco y se usa en cada cálculo
+let fijo = { clave: '' };
 const contexto = (e, extra) => {
+  const clave = extra.lunes + JSON.stringify(e.personas.map(({ id, gustos, notas, perfil: { pesos, ...p } }) => [id, gustos, notas, p]));
+  if (fijo.clave !== clave) fijo = { clave, ...delosGustos(e, extra) };
+  return { ...extra, ...fijo, stock: stockTotal(e) };
+};
+const delosGustos = (e, extra) => {
   const ps = e.personas, subs = Object.fromEntries(RECETAS.map(r => [r.id, arreglo(ps, r, extra.lunes) || {}]));
   const rac = Object.fromEntries(ps.map(p => [p.id, racionesMedias(p.perfil, subs)]));
   const prote = Object.fromEntries(ps.map(p => { const meta = objetivos(p.perfil).prot * .34; return [p.id, Object.fromEntries(Object.entries(rac[p.id]).map(([id, ing]) => [id, nutre(ing)[1] / meta]))]; }));
   // Al cuadrar el día, los platos con mucha proteína llevan menos: se cuenta ya así para no comprar de más
   for (const p of ps) for (const r of RECETAS) { const x = prote[p.id][r.id], q = rac[p.id][r.id]; if (x > 1.05) for (const i of ingredientes(r, subs[r.id])) if (i.r === 'p' && q[i.k]) q[i.k] *= Math.max(.6, 1 / x); }
-  return { ...extra, prota: Object.fromEntries(RECETAS.map(r => [r.id, estrella(ps, r)])), epoca: Object.fromEntries(RECETAS.map(r => [r.id, apetece(r, extra.lunes)])), gusta: Object.fromEntries(ps.map(p => [p.id, new Set(RECETAS.filter(r => legusta(p, r)).map(r => r.id))])), ings: Object.fromEntries(RECETAS.map(r => [r.id, ingredientes(r, subs[r.id])])), stock: stockTotal(e), malo: Object.fromEntries(ps.map(p => [p.id, new Set(RECETAS.filter(r => disgusta(p, r)).map(r => r.id))])), molesta: Object.fromEntries(ps.map(p => [p.id, new Set(RECETAS.filter(r => molesta(p, r)).map(r => r.id))])), rac, prote, pref: Object.fromEntries(ps.map(p => [p.id, Object.fromEntries(RECETAS.map(r => [r.id, preferencia(p, r)]))])) };
+  return { prota: Object.fromEntries(RECETAS.map(r => [r.id, estrella(ps, r)])), epoca: Object.fromEntries(RECETAS.map(r => [r.id, apetece(r, extra.lunes)])), gusta: Object.fromEntries(ps.map(p => [p.id, new Set(RECETAS.filter(r => legusta(p, r)).map(r => r.id))])), ings: Object.fromEntries(RECETAS.map(r => [r.id, ingredientes(r, subs[r.id])])), malo: Object.fromEntries(ps.map(p => [p.id, new Set(RECETAS.filter(r => disgusta(p, r)).map(r => r.id))])), molesta: Object.fromEntries(ps.map(p => [p.id, new Set(RECETAS.filter(r => molesta(p, r)).map(r => r.id))])), rac, prote, pref: Object.fromEntries(ps.map(p => [p.id, Object.fromEntries(RECETAS.map(r => [r.id, preferencia(p, r)]))])) };
+};
+// Lo que ya se ha comido estas semanas, y cuánto pesa no repetirlo
+const previosDe = (e, lunes) => {
+  const t = new Map();
+  HACE.forEach((c, i) => { for (const d of e.semanas[sumaDias(lunes, -7 * (i + 1))]?.dias || []) for (const m of ['C', 'N']) { const r = d[m].r; if (r && !d[m].fuera && !t.has(r)) t.set(r, e.personas.some(p => (p.notas[r] ?? 0) >= 2.5) ? c / 2 : c); } });
+  return t;
 };
 const precio = (cat, r) => r.ing.reduce((t, i) => { const p = cat.productos[cat.porAlimento[i.k][0]]; return t + p.p * i.g / p.g; }, 0);
 // ——— Familia: cada persona con su perfil, sus gustos y cuándo suele comer fuera
@@ -273,7 +297,7 @@ export function planificar(e, cat, lunes, opc = {}) {
   const inicio = opc.inicio || 0, modo = opc.modo || 'normal', ps = e.personas, ids = ps.map(p => p.id);
   if (!ps.length) throw new Error('sin-personas');
   const rnd = azar(semillaDe(lunes) + (opc.vuelta || 0) * 7919);
-  const ctx = contexto(e, { lunes, modo, inicio, quierePrep: !!opc.quierePrep, previos: new Set(Object.values(e.semanas[sumaDias(lunes, -7)]?.dias || []).flatMap(d => [d.C.r, d.N.r])) });
+  const ctx = contexto(e, { lunes, modo, inicio, quierePrep: !!opc.quierePrep, previos: previosDe(e, lunes), nuevos: new Set() });
   const sem = { lunes, inicio, modo, quierePrep: !!opc.quierePrep, vuelta: opc.vuelta || 0, dias: [], compra: { elegidos: {}, nohay: {}, marcados: {}, veces: 0 } };
   for (let i = 0; i < 7; i++) {
     const d = {};
@@ -285,11 +309,15 @@ export function planificar(e, cat, lunes, opc = {}) {
   }
   // Platos que pueden comer todos los que están, cambiando si hace falta algún acompañante
   const pools = new Map();
+  // De los platos que nadie ha marcado, unos pocos que encajan: nada que no guste a alguien, de la época y, si hay gustos marcados, con lo que gusta
+  const suerte = new Map(RECETAS.map(r => [r.id, rnd()])), todosCasa = r => ps.every(p => porProbar(p, r) && (p.notas[r.id] ?? 0) === 0 && !molesta(p, r)) && !ctx.previos.has(r.id);
+  const punto = r => ps.reduce((t, p) => t + ctx.pref[p.id][r.id], 0) / ps.length + encomun(ps.filter(p => ctx.gusta[p.id].has(r.id)).length, ps.length) / 2 + EPOCA * ctx.epoca[r.id] + suerte.get(r.id) * 3;
+  const porEstrenar = xs => { const ns = xs.filter(todosCasa).map(r => [r, punto(r)]).sort((a, b) => b[1] - a[1]).slice(0, 16).map(x => x[0]); for (const r of ns) ctx.nuevos.add(r.id); return ns; };
   const poolDe = (m, quien) => {
     const k = m + quien.join(','); if (pools.has(k)) return pools.get(k);
     const xs = RECETAS.filter(r => !r.cap && r.m.includes(m) && toca(r, lunes) && sirve(quien.map(id => personaDe(e, id)), r, lunes));
     const ya = xs.filter(r => quien.some(id => !porProbar(personaDe(e, id), r)));
-    const pool = ya.length >= 10 ? ya : xs; pool.set = new Set(pool.map(r => r.id)); pools.set(k, pool); return pool;
+    const pool = ya.length >= 10 ? [...ya, ...porEstrenar(xs)] : xs; pool.set = new Set(pool.map(r => r.id)); pools.set(k, pool); return pool;
   };
   const libres = [];
   sem.dias.forEach((d, dia) => ['C', 'N'].forEach(m => { if (!d[m].fuera) libres.push(sitio(e, d[m], dia, m, null)); }));
@@ -404,6 +432,31 @@ export function quitarPersona(e, cat, sem, id, desde = 0) {
     for (const m of ['C', 'N']) { const h = d[m]; if (h.hecho || i < desde) continue; delete h.no[id]; delete h.por[id]; if (h.r && !h.fuera) { if (comen(e, h, m).length) racionaHueco(e, sem, h, i, m); else h.fuera = true; } }
   });
   if (!sem.compra.veces) ajustar(e, cat, sem, desde);
+}
+
+// ——— Cambios a la vez desde dos móviles
+// La huella resume para qué platos, personas y perfiles se calcularon las cantidades. Si llega una semana mezclada de dos cambios
+// simultáneos, la huella no coincide y se recalcula: como el cálculo es el mismo en todos los móviles, todos llegan al mismo resultado.
+// El primer carácter es la versión: con otra versión de la app no se compara.
+export function huella(e, sem) {
+  const orden = o => Object.entries(o || {}).sort((a, b) => alfa(a[0], b[0])), gente = [...e.personas].sort((a, b) => alfa(a.id, b.id));
+  return '1' + (semillaDe(JSON.stringify([
+    gente.map(({ id, perfil: p }) => p.simple ? [id, p.simple, p.sexo, p.edad] : [id, p.sexo, p.edad, p.altura, p.peso, p.objetivo, p.actividad, (p.entrenos || []).join('')]),
+    todos(sem).filter(x => !x.h.hecho).map(({ h, dia, m, p }) => [dia, m, p, h.r, h.fuera ? 1 : 0, h.postre, orden(h.subs), Object.keys(h.no || {}).filter(id => personaDe(e, id)).sort()]).sort((a, b) => alfa(a.join(), b.join())),
+    orden(sem.compra.elegidos)
+  ])) >>> 0).toString(36);
+}
+export const mezclada = (e, sem) => !!sem.huella && sem.huella[0] === '1' && sem.huella !== huella(e, sem);
+// Lo que se cocina tiene que ser la suma de lo que le toca a cada uno
+export function suma(e, h, m, p) {
+  const gente = comen(e, h, m, p).map(q => q.id), t = sumaIng(Object.values(h.por)), ks = new Set([...Object.keys(t), ...Object.keys(h.base), ...Object.keys(h.ing)]);
+  return gente.length === Object.keys(h.por).length && gente.every(id => h.por[id]) && [...ks].every(k => h.ing[k] > 0 && Math.abs((t[k] || 0) - (h.base[k] || 0)) < .5);
+}
+export function recomponer(e, cat, sem, desde = 0) {
+  const quedan = () => activos(sem).filter(x => x.dia >= desde);
+  if (!sem.compra.veces) for (const { h, dia, m, p } of quedan()) if (compartido(m) && !comen(e, h, m).every(q => permitida(q, POR_ID[h.r], h.subs)) && !reparar(e, sem, h, dia, m)) { const a = alternativas(e, cat, sem, dia, m, h.est)[0] || alternativas(e, cat, sem, dia, m)[0]; if (a) { h.r = a.r.id; h.subs = a.subs; } }
+  if (!sem.compra.veces) return ajustar(e, cat, sem, desde);
+  for (const { h, dia, m, p } of quedan()) if (!suma(e, h, m, p)) racionaHueco(e, sem, h, dia, m, p);
 }
 
 // Vuelve a mirar los acompañantes de un hueco según quién come. Devuelve si el plato les sirve
@@ -525,7 +578,16 @@ export function lista(e, cat, sem) {
 }
 
 // ——— Despensa
-export function guardar(e, k, g, dia, id) { const a = ALIMENTOS[k]; e.stock.push({ k, g, cad: sumaDias(dia, a.vida), cong: a.pasillo === 7, ...(id ? { id } : {}) }); }
+// Cada lote lleva su clave (u): así, en familia, dos personas pueden tocar la despensa a la vez sin pisarse
+const claveLibre = (e, u) => { while (e.stock.some(l => l.u === u)) u += 'b'; return u; };
+export function guardar(e, k, g, dia, id, u = idNueva()) { const a = ALIMENTOS[k]; e.stock.push({ u: claveLibre(e, u), k, g, cad: sumaDias(dia, a.vida), cong: a.pasillo === 7, ...(id ? { id } : {}) }); }
+// Los lotes y lo añadido a mano, siempre en el mismo orden en todos los móviles
+export const claveExtra = x => x.id ? 'p:' + x.id : 't:' + x.t.toLowerCase();
+const alfa = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+export function ordenar(e) {
+  e.stock.sort((a, b) => alfa(a.cad, b.cad) || alfa(a.u, b.u));
+  for (const xs of [e.extra, e.otros]) xs.sort((a, b) => (a.h || 0) - (b.h || 0) || alfa(claveExtra(a), claveExtra(b)));
+}
 export function consumir(e, k, g) {
   const lotes = e.stock.filter(l => l.k === k).sort((a, b) => a.cad.localeCompare(b.cad));
   for (const l of lotes) { const q = Math.min(l.g, g); l.g -= q; g -= q; if (g <= 0) break; }
@@ -534,7 +596,7 @@ export function consumir(e, k, g) {
 export function comprado(e, cat, sem, items, dia) { // items: [{k, id, n}]
   for (const { k, id, n } of items) {
     const p = cat.productos[id]; if (!p || !(n > 0)) continue;
-    guardar(e, k, n * gramos(cat, k, id), dia);
+    guardar(e, k, n * gramos(cat, k, id), dia, undefined, `c${sem.lunes}-${sem.compra.veces}-${k}`); // la misma clave si dos móviles guardan a la vez la misma compra
     delete sem.compra.marcados[k];
   }
   sem.compra.veces++;
@@ -549,7 +611,7 @@ export function leerExtra(cat, xs, max = 60) {
   return (Array.isArray(xs) ? xs : []).slice(0, max).map(x => {
     const id = typeof x?.id === 'string' && Object.hasOwn(cat.productos, x.id) ? x.id : '';
     const de = [...new Set(Array.isArray(x?.de) ? x.de : [])].filter(p => typeof p === 'string' && /^[a-z0-9]{2,12}$/.test(p)).slice(0, 12);
-    return { t: id ? cat.productos[id].n : String(x?.t ?? '').replace(/\s+/g, ' ').trim().slice(0, 60), id, n: Number.isInteger(x?.n) ? limita(x.n, 1, 20) : 1, ya: x?.ya ? 1 : 0, ...(de.length ? { de } : {}) };
+    return { t: id ? cat.productos[id].n : String(x?.t ?? '').replace(/\s+/g, ' ').trim().slice(0, 60), id, n: Number.isInteger(x?.n) ? limita(x.n, 1, 20) : 1, ya: x?.ya ? 1 : 0, ...(de.length ? { de } : {}), ...(x?.h > 0 && x.h < 1e14 ? { h: +x.h } : {}) };
   }).filter(x => x.t);
 }
 export const mismoExtra = (a, b) => a.id || b.id ? a.id === b.id : a.t.toLowerCase() === b.t.toLowerCase();
@@ -558,10 +620,11 @@ export function anadirExtra(e, cat, x) { // si ya estaba, uno más
   const [y] = leerExtra(cat, [x]); if (!y) return null;
   const ya = e.extra.find(z => mismoExtra(z, y)); if (ya) { ya.n = Math.min(20, ya.n + y.n); ya.ya = 0; sumaDe(ya, y); return ya; }
   if (e.extra.length >= 60) return null;
+  y.h = Date.now(); // cuándo se añadió: marca el orden
   e.extra.push(y); return y;
 }
 export function comprarExtra(e, cat, xs, dia) { // la comida que la app sabe cocinar pasa a la despensa; lo demás solo sale de la lista
-  for (const x of xs) { const k = x.id && alimentoDe(cat, x.id); if (k) guardar(e, k, x.n * gramos(cat, k, x.id), dia); }
+  for (const x of xs) { const k = x.id && alimentoDe(cat, x.id); if (k) guardar(e, k, x.n * gramos(cat, k, x.id), dia, undefined, `e${dia}-${x.id}`); }
   e.extra = e.extra.filter(y => !xs.some(x => mismoExtra(x, y)));
 }
 // ——— Toda la comida de la tienda (datos/tienda.json) se suma al catálogo. Solo los productos de porAlimento tienen nota y ficha completa
@@ -622,7 +685,7 @@ export function intercambiar(e, cat, sem, k, id, quien) {
   (c.omitidos ??= {})[k] = 1; delete c.marcados[k]; return 'aparte';
 }
 export function cambiarExtra(e, cat, i, id) {
-  const [x] = e.extra.splice(i, 1), y = { t: cat.productos[id].n, id, n: x.n, ya: 0, ...(x.de ? { de: x.de } : {}) }, ya = e.extra.find(z => mismoExtra(z, y));
+  const [x] = e.extra.splice(i, 1), y = { t: cat.productos[id].n, id, n: x.n, ya: 0, ...(x.de ? { de: x.de } : {}), ...(x.h ? { h: x.h } : {}) }, ya = e.extra.find(z => mismoExtra(z, y));
   if (ya) { ya.n = Math.min(20, ya.n + y.n); ya.ya = 0; sumaDe(ya, y); } else e.extra.splice(i, 0, y);
 }
 export function congelar(e, k, g) {
@@ -630,15 +693,17 @@ export function congelar(e, k, g) {
   let hecho = 0;
   for (const l of e.stock.filter(l => l.k === k && !l.cong).sort((a, b) => b.cad.localeCompare(a.cad))) {
     const q = Math.min(l.g, g - hecho); if (q <= 2) break;
-    l.g -= q; hecho += q; e.stock.push({ k, g: q, cad: sumaDias(l.cad, 90), cong: true });
+    l.g -= q; hecho += q; e.stock.push({ u: claveLibre(e, l.u + 'f'), k, g: q, cad: sumaDias(l.cad, 90), cong: true });
   }
   e.stock = e.stock.filter(l => l.g > 2);
   return hecho;
 }
-export function cocinado(e, sem, dia, m, p) { const h = huecoDe(sem, dia, m, p); if (!h || h.hecho || h.fuera || !h.r) return; for (const [k, g] of Object.entries(h.ing)) consumir(e, k, g); h.hecho = 1; }
-// Da por comidos los días que ya han pasado y los descuenta de la despensa
+export function cocinado(e, sem, dia, m, p) { const h = huecoDe(sem, dia, m, p); if (!h || h.hecho || h.fuera || !h.r) return false; for (const [k, g] of Object.entries(h.ing)) consumir(e, k, g); h.hecho = 1; return true; }
+// Da por comidos los días que ya han pasado y los descuenta de la despensa. Devuelve si ha cambiado algo
 export function ponerAlDia(e, hoy) {
-  for (const sem of Object.values(e.semanas)) for (const x of todos(sem)) if (sumaDias(sem.lunes, x.dia) < hoy) cocinado(e, sem, x.dia, x.m, x.p);
+  let algo = false;
+  for (const l of Object.keys(e.semanas).sort()) for (const x of todos(e.semanas[l])) if (sumaDias(l, x.dia) < hoy && cocinado(e, e.semanas[l], x.dia, x.m, x.p)) algo = true;
+  return algo;
 }
 export const libre = (e, sem, salvo) => { const st = stockTotal(e), n = sem ? necesidades(sem, 'ing', salvo) : {}; const t = {}; for (const k in st) { const q = st[k] - (n[k] || 0); if (q > 2) t[k] = q; } return t; };
 
@@ -649,7 +714,7 @@ export function alternativas(e, cat, sem, dia, m, est = '', p = null) {
   const quien = gente.length ? gente : e.personas, arregla = r => arreglo(quien, r, sem.lunes, { dias: compartido(m) ? dia - sem.inicio : 0, hay: enCasa(e) }), goloso = r => r.cap ? POR_ID[h.r]?.cap ? -8 : 12 : 0, va = r => r.m.includes(m) && r.id !== h.r && toca(r, sem.lunes) && (!est || r.estilo.includes(est)) && sirve(quien, r, sem.lunes);
   if (compartido(m)) {
     const otros = activos(sem).filter(x => x.h !== h && compartido(x.m)).map(x => ({ ...sitio(e, x.h, x.dia, x.m, null), r: POR_ID[x.h.r] }));
-    const ctx = contexto(e, { modo: sem.modo, inicio: sem.inicio, lunes: sem.lunes, quierePrep: sem.quierePrep }), yo = sitio(e, { ...h, fuera: false }, dia, m, null);
+    const ctx = contexto(e, { modo: sem.modo, inicio: sem.inicio, lunes: sem.lunes, quierePrep: sem.quierePrep, previos: previosDe(e, sem.lunes) }), yo = sitio(e, { ...h, fuera: false }, dia, m, null);
     if (!yo.quien.length) yo.quien = quien.map(q => q.id);
     return RECETAS.filter(va).map(r => {
         const subs = arregla(r);

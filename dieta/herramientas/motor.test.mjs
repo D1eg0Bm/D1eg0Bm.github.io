@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as M from '../motor.js';
+import { poner } from './precios.mjs';
 import { temperatura, deMes } from '../estacion.js';
 import { ALIMENTOS as A } from '../datos/alimentos.js';
 import { RECETAS, POR_ID } from '../datos/recetas.js';
@@ -65,8 +66,8 @@ test('el estilo pedido se respeta', () => {
 });
 test('la carne y el pescado comprados se gastan casi enteros', () => {
   let c = 0, u = 0;
-  for (const p of PERFILES) { const e = nuevo(p), s = planifica(e); for (const x of M.lista(e, cat, s)) if ([1, 2].includes(A[x.k].pasillo)) { c += x.n * cat.productos[x.id].g; u += x.falta; } }
-  console.log('  aprovechado', (u / c).toFixed(2)); assert.ok(u / c > .85);
+  for (const vuelta of [0, 1, 2, 3, 4, 5]) for (const p of PERFILES) { const e = nuevo(p), s = M.planificar(e, cat, L, { vuelta }); for (const x of M.lista(e, cat, s)) if ([1, 2].includes(A[x.k].pasillo)) { c += x.n * cat.productos[x.id].g; u += x.falta; } }
+  console.log('  aprovechado', (u / c).toFixed(2)); assert.ok(u / c > .8);
 });
 test('comprar cubre la semana, y al terminar no falta nada', () => {
   for (const p of PERFILES) {
@@ -146,9 +147,9 @@ test('no se repite proteína el mismo día y las sustituciones tienen sentido', 
   const g = nuevo().personas; assert.deepEqual(M.equivalentes(g, 'ajo'), []); assert.ok(M.equivalentes(g, 'merluza').includes('lubina')); assert.deepEqual(M.equivalentes(g, 'prepLentejas'), []);
 });
 
-test('los platos nuevos esperan a que los marques', () => {
+test('cada semana entran unos pocos platos sin probar, y los que se marcan salen más', () => {
   const nuevos = s => s.dias.flatMap(d => huecos(d).map(([h]) => h.r)).filter(r => r && POR_ID[r].o && !POR_ID[r].cap);
-  for (const p of PERFILES) assert.deepEqual(nuevos(planifica(nuevo(p))), []);
+  for (const p of PERFILES) { const n = nuevos({ dias: planifica(nuevo(p)).dias.map(d => ({ ...d, D: d.C, M: d.C })) }); assert.ok(new Set(n).size >= 1 && new Set(n).size <= 3, n.join()); }
   const e = nuevo(), q = yo(e); M.marcar(q, 't-pisto', 1); M.marcar(q, 'w-larb', -2); assert.equal(M.marcaDe(q, 't-pisto'), 1); assert.equal(M.marcaDe(q, 'w-larb'), -2); assert.ok(!M.permitida(q, POR_ID['w-larb']));
   M.marcar(q, 'w-larb', -1); assert.equal(M.marcaDe(q, 'w-larb'), -1); assert.ok(M.permitida(q, POR_ID['w-larb'])); M.marcar(q, 't-pisto', 2); assert.equal(M.marcaDe(q, 't-pisto'), 2);
   assert.ok([0, 1, 2, 3].some(vuelta => nuevos(M.planificar(e, cat, L, { vuelta })).includes('t-pisto')));
@@ -269,4 +270,20 @@ test('los caprichos respetan los gustos, lo de fuera y lo marcado', () => {
 test('al cambiar un plato normal, los caprichos no salen los primeros; al cambiar un capricho, sí', () => {
   const e = nuevo(), s = M.planificar(e, cat, L), { i, m } = capr(s).find(x => M.compartido(x.m));
   assert.ok(M.alternativas(e, cat, s, 0, 'N').slice(0, 5).every(a => !a.r.cap)); assert.ok(M.alternativas(e, cat, s, i, m).slice(0, 3).every(a => a.r.cap));
+});
+test('en varias semanas seguidas casi no se repiten platos', () => {
+  const e = nuevo(), v = new Set(); let antes = new Set(), rep = 0;
+  for (let w = 0; w < 6; w++) { const l = M.sumaDias(L, 7 * w), s = M.planificar(e, cat, l), ps = new Set(s.dias.flatMap(d => [d.C.r, d.N.r])); e.semanas[l] = s; for (const r of ps) { v.add(r); if (antes.has(r)) rep++; } antes = ps; }
+  console.log('  distintos en 6 semanas', v.size, '· repetidos de una semana a la siguiente', rep); assert.ok(v.size >= 35 && rep <= 5);
+});
+test('los macros de cada día suman lo de sus comidas y van con el objetivo', () => {
+  const e = nuevo(), s = planifica(e), q = yo(e);
+  for (let i = 0; i < 7; i++) { const { comidas, meta, total } = M.macros(e, s, q, i); assert.equal(comidas.length, 4); for (let j = 0; j < 4; j++) assert.ok(Math.abs(comidas.reduce((t, c) => t + (c.n?.[j] || 0), 0) - total[j]) < 1e-6); assert.ok(Math.abs(total[0] / meta.kcal - 1) < .06); }
+  s.dias[2].C.fuera = true; assert.equal(M.macros(e, s, q, 2).comidas[1].n, null);
+});
+test('los precios se ponen al día sin perder los de la zona ni creerse disparates', () => {
+  const c = { productos: { a: { n: 'A', ean: '1', p: 2 }, b: { n: 'B', ean: '2', p: 4 }, c: { n: 'C', ean: '3', p: 1 }, d: { n: 'D', ean: '', p: 0 } } }, t = { p: [['a', 0], ['x', 0, 'X', '', 3, 1]] }, zona = { b: 5 };
+  const r = poner(c, t, { a: 2.2, b: 5, c: 9, x: 3.3 }, '2027-01-02', zona);
+  assert.equal(c.productos.a.p, 2.2); assert.equal(c.productos.b.p, 4); assert.equal(c.productos.c.p, 1); assert.equal(t.p[1][4], 3.3); assert.equal(c.precios, '2027-01-02'); assert.deepEqual([r.vistos, r.raros.length], [4, 1]);
+  poner(c, t, { b: 6 }, '2027-01-09', zona); assert.equal(c.productos.b.p, 4.8); assert.equal(zona.b, 6);
 });

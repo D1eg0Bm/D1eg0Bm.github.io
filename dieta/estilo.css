@@ -237,10 +237,15 @@ details.plega+details.plega{border-top:1px solid var(--linea)}
 form:has(.como input[value=""]:checked) .cuanto{display:none}
 form:has(.modo input:not([value=""]):checked) .exacto{display:none}
 .leyenda{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:4px;color:var(--suave);font-size:15px}.leyenda b{color:var(--tinta)}
-.servir{margin-top:22px}.servir h2{font-size:22px}.servir .suave{color:inherit;opacity:.88}.servir .cu li{align-items:center}
+.servir{margin-top:22px}.servir h2{font-size:22px}#cocina .suave{color:inherit;opacity:.88}.servir .cu li{align-items:center}
 .dicho:empty{display:none}.dicho{font-weight:600;color:var(--tinta)}
 .dos .redondo.mas{box-shadow:0 0 0 3px var(--sup),0 0 0 5px currentColor}.dos .si.mas{color:var(--accion)}.dos .si.mas .ico{color:var(--accion-t)}.dos .no.mas{color:var(--mal)}.dos .no.mas .ico{color:var(--fondo)}
 .familia{margin-top:12px;display:flex}
-.codigo{font-size:40px;font-weight:700;letter-spacing:.12em;margin:4px 0 10px;font-variant-numeric:tabular-nums}
+p.codigo{font-size:40px;font-weight:700;letter-spacing:.12em;margin:4px 0 10px;font-variant-numeric:tabular-nums}
 .cod{text-transform:uppercase;letter-spacing:.12em;font-size:22px!important;font-weight:600}
 .entrada{margin-top:36px;padding-top:24px;border-top:1px solid var(--linea);display:grid;gap:8px;justify-items:start}.entrada h2{font-size:20px}
+/* Calorías y macros */
+.op.diasm{flex-wrap:nowrap}.op.diasm button{flex:1;justify-content:center;padding:8px 0;min-width:0}@media(max-width:350px){.op.diasm{gap:5px}}
+.kcal{margin:0;font-size:18px}.kcal b{font-size:40px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.kcal small{display:block;font-size:15px;color:var(--suave)}
+.macros{list-style:none;padding:0;margin:0;display:grid;gap:16px}.macros li>div:first-child{display:flex;justify-content:space-between;margin-bottom:6px;font-variant-numeric:tabular-nums}.macros small{display:block;margin-top:4px;font-size:15px;color:var(--suave)}
+#otrosplatos[aria-busy]{min-height:420px}.espera{min-height:min(400px,50dvh)}[aria-busy=true].b{opacity:.75}

@@ -13,7 +13,7 @@
     var antes = 0; try { antes = +sessionStorage.getItem(CLAVE) || 0; } catch (e) { antes = forzar ? 0 : Date.now(); }
     if (!forzar && Date.now() - antes < 60000) return avisa();
     try { sessionStorage.setItem(CLAVE, Date.now()); } catch (e) {}
-    var fs = ['arranque.js', 'app.js', 'lista.js', 'probar.js', 'tienda.js', 'comun.js', 'dibujo.js', 'motor.js', 'cambios.js', 'estacion.js', 'estilo.css', 'datos/alimentos.js', 'datos/recetas.js', 'datos/ampliacion.js', 'datos/fotos.js', 'datos/catalogo.json', 'datos/tienda.json'];
+    var fs = ['arranque.js', 'app.js', 'lista.js', 'probar.js', 'tienda.js', 'comun.js', 'dibujo.js', 'motor.js', 'calculo.js', 'cambios.js', 'estacion.js', 'estilo.css', 'datos/alimentos.js', 'datos/recetas.js', 'datos/ampliacion.js', 'datos/fotos.js', 'datos/catalogo.json', 'datos/tienda.json'];
     Promise.all(fs.map(function (f) { return fetch(f, { cache: 'reload' }); })).then(function () { location.reload(); }, avisa);
   }
   addEventListener('error', function (ev) { if (ev.message || (ev.target && ev.target.tagName === 'SCRIPT')) setTimeout(repara, 50); }, true);

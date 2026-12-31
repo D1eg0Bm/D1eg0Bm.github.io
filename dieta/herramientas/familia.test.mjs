@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as M from '../motor.js';
 import { POR_ID } from '../datos/recetas.js';
+import { docsDe, estadoDe, cambios, deAntes } from '../nube.js';
 const cat = JSON.parse(readFileSync(new URL('../datos/catalogo.json', import.meta.url)));
 const L = '2026-12-28';
 const sem0 = [0, 0, 0, 0, 0, 0, 0];
@@ -159,4 +160,26 @@ test('en la despensa, cada producto se corresponde con el alimento del menú que
   assert.deepEqual(como({ id: id('Galletas María') }), []); assert.deepEqual(como({ t: 'Papel higiénico' }), []); assert.deepEqual(como({ t: 'arroz' })[0], { k: 'arroz', si: true });
   assert.ok(como({ id: id('Garbanzo Hacendado') }).some(x => x.k === 'garbanzo' && !x.si)); // parecido, pero no igual: se pregunta
   assert.ok(!como({ t: 'arroz con leche' })[0].si);
+});
+
+test('despensa y lista se comparten cosa a cosa: dos móviles a la vez no se pisan', () => {
+  const e = casa(); M.guardar(e, 'arroz', 1000, L); M.anadirExtra(e, cat, { t: 'Pilas' }); M.ordenar(e);
+  const base = docsDe(e), a = JSON.parse(JSON.stringify(e)), b = JSON.parse(JSON.stringify(e));
+  assert.deepEqual(estadoDe(base).stock, e.stock); assert.deepEqual(estadoDe(base).extra, e.extra);
+  M.guardar(a, 'lenteja', 500, L); M.anadirExtra(a, cat, { t: 'Agua' }); M.consumir(b, 'arroz', 200); M.anadirExtra(b, cat, { t: 'Champú' });
+  const junto = JSON.parse(JSON.stringify(base)); // lo que hace Firestore con los cambios de los dos
+  for (const x of [a, b]) for (const d of Object.keys(base)) for (const [k, v] of cambios(base[d], docsDe(x)[d])) { let o = junto[d]; k.slice(0, -1).forEach(c => { o = o[c]; }); if (typeof v === 'symbol') delete o[k.at(-1)]; else o[k.at(-1)] = v; }
+  const r = estadoDe(junto); assert.deepEqual(M.stockTotal(r), { arroz: 800, lenteja: 500 }); assert.deepEqual(r.extra.map(x => x.t).sort(), ['Agua', 'Champú', 'Pilas']);
+  assert.equal(deAntes(base)['casa/despensa'], false); assert.equal(deAntes({ 'casa/despensa': { stock: [] } })['casa/despensa'], true);
+});
+
+test('dos cambios de plato a la vez: las cantidades se recalculan igual en todos los móviles', () => {
+  const e = casa(), s = M.planificar(e, cat, L); s.huella = M.huella(e, s); e.semanas[L] = s;
+  const copia = () => JSON.parse(JSON.stringify(e)), a = copia(), b = copia(), ref = x => x.semanas[L];
+  M.cambiar(a, cat, ref(a), 1, 'C', M.alternativas(a, cat, ref(a), 1, 'C')[0].r.id); M.cambiar(b, cat, ref(b), 4, 'N', M.alternativas(b, cat, ref(b), 4, 'N')[0].r.id);
+  for (const x of [a, b]) ref(x).huella = M.huella(x, ref(x));
+  const x = JSON.parse(JSON.stringify(a)); ref(x).dias[4].N = ref(b).dias[4].N; assert.ok(M.mezclada(x, ref(x))); assert.ok(!M.mezclada(a, ref(a)));
+  const y = JSON.parse(JSON.stringify(b)); ref(y).dias[1].C = ref(a).dias[1].C;
+  for (const z of [x, y]) { M.recomponer(z, cat, ref(z)); for (const { h, dia, m, p } of M.activos(ref(z))) assert.ok(M.suma(z, h, m, p)); }
+  assert.deepEqual(ref(x).dias, ref(y).dias);
 });
