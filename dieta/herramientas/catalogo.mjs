@@ -1,5 +1,6 @@
 // Genera datos/catalogo.json con productos reales de Mercadona y su nota de calidad.
 // Uso: MERCADONA_ALMACEN=<código> node dieta/herramientas/catalogo.mjs
+// Con SOLO_NUEVOS=1 respeta las fichas que ya hay en catalogo.json y solo añade las que faltan, con el precio de tienda.json.
 // El almacén depende de tu zona. Va en una variable para no publicarlo en el repositorio.
 // Fuentes: tienda.mercadona.es (vía no oficial) y world.openfoodfacts.org (licencia ODbL).
 import { execFile } from 'node:child_process';
@@ -16,7 +17,9 @@ const pide = url => new Promise(r => execFile('curl', ['-sS', '-m', '25', '--ret
 }));
 const limpia = s => (s || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 
-const ids = [...new Set(Object.values(ALIMENTOS).flatMap(a => a.ids))];
+const lee = f => JSON.parse(readFileSync(new URL(`../datos/${f}.json`, import.meta.url)));
+const hechos = process.env.SOLO_NUEVOS ? lee('catalogo') : { productos: {}, fecha: '' }, precioDe = process.env.SOLO_NUEVOS ? Object.fromEntries(lee('tienda').p.filter(x => x.length > 4).map(x => [x[0], x[4]])) : {};
+const ids = [...new Set(Object.values(ALIMENTOS).filter(a => !a.temp).flatMap(a => a.ids))].filter(id => !hechos.productos[id]);
 for (let i = 0; i < ids.length; i += 5) {
   await Promise.all(ids.slice(i, i + 5).map(async id => {
     if (!cache['m' + id]) cache['m' + id] = await pide(`https://tienda.mercadona.es/api/products/${id}/?lang=es&wh=${wh}`);
@@ -112,20 +115,25 @@ export function valora(m, off, a) {
 const productos = {}, porAlimento = {}, avisos = [];
 for (const [k, a] of Object.entries(ALIMENTOS)) {
   const lista = [];
+  if (a.temp) { // fruta de temporada: la tienda online no la enseña todo el año, así que la ficha es orientativa y sin precio
+    const [id] = a.ids; productos[id] = { n: a.nombre, ean: '', p: 0, g: a.pieza, t: a.pieza, l: 0, cg: 0, pz: 1, uds: 0, un: '', esc: 0, img: '', nota: 81, partes: [36, 35, 6, 4], mas: ['Fruta de temporada'], menos: [], datos: 'estimados', origen: '' };
+    porAlimento[k] = [id]; continue;
+  }
   for (const id of a.ids) {
+    if (hechos.productos[id]) { productos[id] = hechos.productos[id]; lista.push(id); continue; }
     const m = cache['m' + id];
     if (!m?.display_name) { avisos.push(`${k}: ${id} no disponible`); continue; }
-    const pi = m.price_instructions, precio = +pi.unit_price;
+    const pi = m.price_instructions, precio = precioDe[id] ?? +pi.unit_price;
     let g = pi.drained_weight || pi.unit_size;
     if (!g && +pi.reference_price && ['kg', 'L', 'l'].includes(pi.reference_format)) g = precio / +pi.reference_price;
-    if (pi.size_format === 'ud') g = a.ud ? pi.unit_size * a.ud : k === 'lechuga' ? { 69122: 300, 69121: 600, 69581: 400 }[id] : 0;
+    if (pi.size_format === 'ud') g = a.ud ? pi.unit_size * a.ud : { 69122: 300, 69121: 600, 69581: 400, 69139: 300, 68233: 500, 69585: 450 }[id] || 0;
     else g = g * 1000;
     if (!g) { avisos.push(`${k}: ${id} sin tamaño`); continue; }
     const cg = /congelad/i.test(m.display_name) ? 1 : 0;
-    const total = Math.round(g);
+    const total = g < 1 ? +g.toFixed(1) : Math.round(g);
     if (pi.size_format !== 'ud' && !cg) g *= a.util || 1;
     if (a.ud && a.pasillo === 0 && !pi.total_units && g > a.ud * .5 && g < a.ud * 2) g = a.ud; // una pieza suelta es una pieza
-    g = Math.round(g);
+    g = Math.max(1, Math.round(g));
     const val = valora(m, cache['o' + m.ean], a);
     const uds = pi.size_format === 'ud' ? pi.unit_size : pi.total_units || 0;
     productos[id] = {
@@ -135,9 +143,9 @@ for (const [k, a] of Object.entries(ALIMENTOS)) {
     lista.push(id);
   }
   lista.sort((x, y) => (a.pasillo === 7 ? 0 : productos[x].cg - productos[y].cg) || productos[y].nota - productos[x].nota || productos[x].p / productos[x].g - productos[y].p / productos[y].g);
-  if (!lista.length) avisos.push(`${k}: SIN PRODUCTOS`);
+  if (!lista.length && !a.temp) avisos.push(`${k}: SIN PRODUCTOS`);
   porAlimento[k] = lista;
 }
-writeFileSync(new URL('../datos/catalogo.json', import.meta.url), JSON.stringify({ fecha: new Date().toISOString().slice(0, 10), porAlimento, productos }));
+writeFileSync(new URL('../datos/catalogo.json', import.meta.url), JSON.stringify({ fecha: hechos.fecha || new Date().toISOString().slice(0, 10), porAlimento, productos }));
 for (const [k, l] of Object.entries(porAlimento)) console.log(k.padEnd(13), l.map(i => `${productos[i].nota}${{ completos: '', estimados: '~', parciales: '?' }[productos[i].datos]} ${productos[i].n} ${productos[i].g}g ${productos[i].p}€`).join(' | '));
 console.log(avisos.join('\n'));

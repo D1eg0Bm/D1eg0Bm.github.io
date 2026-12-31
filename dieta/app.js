@@ -407,7 +407,7 @@ function pProducto(k, l) {
   }
   const otros = cat.porAlimento[k].filter(id => id !== x.id), veto = s.compra.nohay[k] || [], usos = M.activos(s).filter(q => q.h.ing[k]);
   const max = [45, 35, 10, 10], nom = ['Perfil nutricional', 'Ingredientes y procesado', 'Micronutrientes', 'Origen y etiqueta'];
-  abre(P.n, `${foto(P, k, 'grande')}<p style="text-align:center"><b style="font-size:20px">${formato(k, P, x.n)}</b><br><span class="suave">${eur(x.coste)}${x.n > 1 ? ` (${eur(P.p)} cada uno)` : ''}</span></p><div class="botones centro"><button type="button" class="b sec" data-a="cambiar" data-k="${k}" data-l="${l}">${ico('cambia')}Cambiar por otro</button></div>${codigo(P)}
+  abre(P.n, `${foto(P, k, 'grande')}<p style="text-align:center"><b style="font-size:20px">${formato(k, P, x.n)}</b><br><span class="suave">${eur(x.coste)}${x.n > 1 && P.p ? ` (${eur(P.p)} cada uno)` : ''}</span></p><div class="botones centro"><button type="button" class="b sec" data-a="cambiar" data-k="${k}" data-l="${l}">${ico('cambia')}Cambiar por otro</button></div>${codigo(P)}
   ${P.nota ? `<section><h3>Por qué este</h3><p>${P.nota} puntos sobre 100${x.id === cat.porAlimento[k][0] && otros.length ? `, el mejor de los ${otros.length + 1} que comparamos` : ''}.${P.datos === 'estimados' ? ' La nutrición se estima: es un alimento sin transformar y no varía apenas entre marcas.' : P.datos === 'parciales' ? ' Faltan datos nutricionales fiables, así que la nota pesa más los ingredientes.' : ''}</p>
   <ul class="razones" style="margin:10px 0">${P.mas.map(t => `<li>${ico('ok')}${esc(t)}</li>`).join('')}${P.menos.map(t => `<li class="no">${ico('cerrar')}${esc(t)}</li>`).join('')}</ul>
   <ul class="puntos">${P.partes.map((v, i) => `<li><span>${nom[i]}</span><span>${v} de ${max[i]}</span><div class="progreso"><i style="transform:scaleX(${v / max[i]})"></i></div></li>`).join('')}</ul></section>` : `<section><h3>Lo has elegido tú</h3><p>En lugar de ${esc(cat.productos[cat.porAlimento[k][0]].n)}. De este producto no hay nota de calidad. En los platos sigue saliendo como ${esc(minus(a.nombre))}.</p></section>`}
@@ -460,12 +460,33 @@ const fDatos = (p, conSimple, propio = true) => `${conSimple ? `<fieldset class=
 <div class="campos">${[['edad', 'Edad', 'años', 'numeric'], ['altura', 'Altura', 'cm', 'numeric'], ['peso', 'Peso', 'kg', 'decimal']].map(([k, n, u, im]) => `<div class="campo ${k === 'edad' ? '' : 'exacto'}"><label for="f${k}">${n}</label><span class="u"><input id="f${k}" name="${k}" inputmode="${im}" autocomplete="off" enterkeyhint="next" value="${p[k] ? String(p[k]).replace('.', ',') : ''}"><i>${u}</i></span></div>`).join('')}</div><p class="error" id="ferr" role="alert"></p>`;
 const fObjetivo = (p, propio = true) => `<fieldset class="op alto"><legend>¿Qué ${propio ? 'buscas' : 'busca'}?</legend>${Object.entries(OBJ).map(([v, n]) => `<label><input type="radio" name="objetivo" value="${v}" ${p.objetivo === v ? 'checked' : ''}>${v === 'mantener' && !propio ? 'Mantenerse' : n}</label>`).join('')}</fieldset>
 <fieldset class="op alto"><legend>Sin contar los entrenos, ${propio ? 'tu' : 'su'} día a día</legend>${Object.entries(ACT).map(([v, n]) => `<label><input type="radio" name="actividad" value="${v}" ${p.actividad === v ? 'checked' : ''}>${propio ? n : n.replace('Me muevo', 'Se mueve')}</label>`).join('')}</fieldset>${dEntrenos(p.entrenos, propio ? undefined : '¿Qué días entrena?')}`;
-const GRUPOS = [['Carne y pescado', a => a.pasillo === 1 || a.pasillo === 2 || ['blanco', 'conserva', 'marisco'].includes(a.g)], ['Huevos, lácteos y embutido', a => a.pasillo === 3 || a.pasillo === 4], ['Verduras', a => ['verdura', 'hoja', 'tuberculo', 'sofrito', 'ajo', 'limon', 'grasa'].includes(a.g)], ['Fruta y frutos secos', a => ['fruta', 'fruto', 'datil'].includes(a.g)], ['Cereales, pan y legumbres', a => ['cereal', 'avena', 'pan', 'legumbre', 'sojatex'].includes(a.g)], ['Platos preparados', a => a.g === 'preparado'], ['Salsas, semillas y otros', () => true]];
+const de = (...gs) => a => gs.includes(a.g);
+const GRUPOS = [['Carne', a => a.pasillo === 1], ['Pescado y marisco', a => a.pasillo === 2 || de('blanco', 'azul', 'conserva', 'marisco', 'alga')(a)], ['Embutido y fiambre', de('fiambre', 'curado', 'chorizo', 'panceta', 'embutido', 'sobrasada', 'pate')],
+  ['Quesos', a => a.pasillo === 3], ['Huevos, lácteos y bebidas vegetales', de('huevo', 'claras', 'codorniz', 'yogur', 'cuajada', 'leche', 'nata', 'mantequilla')], ['Legumbres y proteína vegetal', de('legumbre', 'vegetal', 'sojatex', 'altramuz', 'burgerveg')],
+  ['Verduras y hortalizas', de('verdura', 'hoja', 'tuberculo', 'sofrito', 'ajo', 'ajete', 'grasa', 'apio', 'rabanito', 'endivia', 'padron', 'mazorca', 'machoplatano', 'haba', 'esparragoblanco', 'palmito', 'chucrut')], ['Fruta', de('fruta', 'granada', 'limon', 'datil', 'pasa')],
+  ['Frutos secos y semillas', a => de('fruto', 'semilla', 'chia', 'castana')(a) && a.nombre !== 'Chocolate negro'], ['Arroz, pasta y cereales', de('cereal', 'rellena', 'avena', 'copos', 'polenta', 'harina', 'harinagarbanzo')], ['Pan y masas', a => a.pasillo === 5],
+  ['Especias, hierbas y sabores', a => a.sabor], ['Salsas y para untar', de('aceite', 'aceitecoco', 'soja', 'coco', 'caldo', 'tomatetri', 'tomatefrito', 'tomateseco', 'pesto', 'salsamexicana', 'mayonesa', 'ketchup', 'barbacoa', 'teriyaki', 'guacamole', 'tzatziki', 'aceituna', 'mermelada', 'miel')], ['Platos preparados', a => a.g === 'preparado'], ['Dulces y otros', () => true]];
+// Cada alimento, en el primer grupo que le va, por orden alfabético
+const EN_GRUPO = (() => { const ya = new Set(); return GRUPOS.map(([, f]) => Object.keys(ALIMENTOS).filter(k => !ya.has(k) && f(ALIMENTOS[k]) && ya.add(k)).sort((a, b) => ALIMENTOS[a].nombre.localeCompare(ALIMENTOS[b].nombre, 'es'))); })();
 // Cinco niveles. «Nunca» no sale cuando esa persona come en casa; «Poco», como mucho una vez a la semana.
 const NIV = ['Nunca', 'Poco', 'Normal', 'Me gusta', 'Mucho'];
 let editando = null; // de quién son los gustos que se están marcando
 const explicaGustos = propio => `<ul class="leyenda"><li><b>Nunca</b>: ${propio ? 'no lo comes' : 'no lo come'}. No sale cuando ${propio ? 'comes' : 'come'} en casa.</li><li><b>Poco</b>: no ${propio ? 'te' : 'le'} gusta. ${familia() ? `Sale para los demás los días que ${propio ? 'comes' : 'come'} fuera` : 'Sale como mucho una vez a la semana'}.</li><li><b>Mucho</b>: ${propio ? 'te' : 'le'} encanta. Sale más a menudo.</li></ul>`;
-const fGustos = q => { editando = q; const ya = new Set(); return GRUPOS.map(([n, f], i) => `<details class="grupo" ${i ? '' : 'open'}><summary>${n}</summary>${Object.entries(ALIMENTOS).filter(([k, a]) => !ya.has(k) && f(a) && ya.add(k)).map(([k, a]) => `<fieldset class="gusto"><legend class="oculto">${esc(a.nombre)}</legend>${fi(k)}<b aria-hidden="true">${esc(a.nombre)}</b><div class="niv">${NIV.map((t, v) => `<label class="n${v}"><input type="radio" name="g-${k}" data-c="gusto" data-k="${k}" value="${v}" ${(q.gustos[k] ?? 2) === v ? 'checked' : ''}>${t}</label>`).join('')}</div></fieldset>`).join('')}</details>`).join(''); };
+// Son más de 300: cada grupo se dibuja al abrirlo, y el buscador va directo
+const fGusto = (q, k) => { const n = esc(ALIMENTOS[k].nombre); return `<fieldset class="gusto"><legend class="oculto">${n}</legend>${fi(k)}<b aria-hidden="true">${n}</b><div class="niv">${NIV.map((t, v) => `<label class="n${v}"><input type="radio" name="g-${k}" data-c="gusto" data-k="${k}" value="${v}" ${(q.gustos[k] ?? 2) === v ? 'checked' : ''}>${t}</label>`).join('')}</div></fieldset>`; };
+const marcadosEn = (q, i) => { const n = EN_GRUPO[i].filter(k => q.gustos[k] !== undefined).length; return n ? `${n} de ${EN_GRUPO[i].length} marcados` : `${EN_GRUPO[i].length} alimentos`; };
+const fGustos = q => { editando = q; return `<div class="campo"><label for="qgusto">Busca un alimento</label><input id="qgusto" type="search" maxlength="40" autocomplete="off" enterkeyhint="search" placeholder="Por ejemplo, garbanzos"></div><div id="rgusto" aria-live="polite"></div><div id="ggustos">${GRUPOS.map(([n], i) => `<details class="grupo" data-g="${i}"><summary><span>${n}<small>${marcadosEn(q, i)}</small></span></summary><div></div></details>`).join('')}</div>`; };
+document.addEventListener('toggle', ev => { // al abrir se dibuja con lo último; al cerrar se vacía
+  const t = ev.target; if (!t.matches?.('details[data-g]') || !editando) return;
+  t.lastElementChild.innerHTML = t.open ? EN_GRUPO[t.dataset.g].map(k => fGusto(editando, k)).join('') : '';
+}, true);
+const cuentaGustos = () => document.querySelectorAll('details[data-g]').forEach(x => { $('small', x).textContent = marcadosEn(editando, x.dataset.g); });
+document.addEventListener('input', ev => {
+  if (ev.target.id !== 'qgusto') return;
+  const v = ev.target.value.trim(), xs = v ? M.buscaAlimentos(v) : [];
+  document.querySelectorAll('details[data-g]').forEach(x => { x.open = false; }); $('#ggustos').hidden = !!v;
+  $('#rgusto').innerHTML = !v ? '' : xs.length ? xs.map(k => fGusto(editando, k)).join('') : '<p class="suave">No hay ningún alimento con ese nombre. Prueba con otra palabra.</p>';
+});
 function leeDatos(f) {
   const d = new FormData(f), n = k => Number(String(d.get(k) ?? '').replace(',', '.')), simple = d.get('modo') || '';
   const r = { sexo: d.get('sexo'), edad: Math.round(n('edad')), altura: Math.round(n('altura')), peso: Math.round(n('peso') * 10) / 10 };
@@ -618,7 +639,7 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('change', ev => {
   const t = ev.target, d = t.dataset;
-  if (d.c === 'gusto' && editando) { const v = +t.value; if (v === 2) delete editando.gustos[d.k]; else editando.gustos[d.k] = v; if (e.personas.includes(editando)) guarda(); }
+  if (d.c === 'gusto' && editando) { const v = +t.value; if (v === 2) delete editando.gustos[d.k]; else editando.gustos[d.k] = v; cuentaGustos(); if (e.personas.includes(editando)) guarda(); }
   if (d.c === 'nota') { const v = +t.value, r = POR_ID[d.r]; cambia(() => M.marcar(yo(), d.r, v), `${r.nombre}: ${M.PLATO[v].toLowerCase()}`); }
   if (d.c === 'marca' || d.c === 'marcax') { if (d.c === 'marcax') e.extra[d.i].ya = t.checked ? 1 : 0; else { const c = semana(d.l).compra; if (t.checked) c.marcados[d.k] = 1; else delete c.marcados[d.k]; } guarda(); t.closest('.item').classList.toggle('ya', t.checked); const todos = app.querySelectorAll('.tic input'), n = [...todos].filter(x => x.checked).length, pr = $('.progreso', app); pr?.setAttribute('aria-valuenow', n); if (pr) $('#cuantos').textContent = `${n} de ${todos.length} cogidos`; if (pr) pr.firstElementChild.style.transform = `scaleX(${n / todos.length})`; }
   if (d.c === 'estilo') {

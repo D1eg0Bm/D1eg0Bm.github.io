@@ -131,7 +131,7 @@ dialog{border:0;padding:0;color:inherit;background:var(--fondo);width:100%;max-w
 .cuando::first-letter{text-transform:uppercase}
 .grupo{border-top:2px solid var(--linea)}.grupo:last-of-type{border-bottom:2px solid var(--linea)}
 .grupo summary{font-size:19px;font-weight:700;min-height:60px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.grupo summary::-webkit-details-marker{display:none}
+#rgusto:not(:empty),#ggustos{margin-top:16px}.grupo summary small{display:block;font-size:15px;font-weight:500;color:var(--suave)}.grupo summary::-webkit-details-marker{display:none}
 .grupo summary::after{content:"";width:10px;height:10px;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-3px,-3px);margin-right:8px;transition:transform 160ms var(--sale)}
 .grupo[open] summary::after{transform:rotate(225deg) translate(-3px,-3px)}
 .fg>.botones{position:sticky;bottom:0;background:var(--fondo);padding:14px 0 calc(14px + env(safe-area-inset-bottom,0px))}

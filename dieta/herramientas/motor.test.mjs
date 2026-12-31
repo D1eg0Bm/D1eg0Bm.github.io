@@ -19,7 +19,8 @@ const PERFILES = [{}, { sexo: 'm', peso: 55, altura: 162, objetivo: 'perder', ac
 test('todos los alimentos tienen producto y todas las recetas son válidas', () => {
   for (const k in A) assert.ok(cat.porAlimento[k]?.length, k);
   for (const r of RECETAS) for (const i of r.ing) assert.ok(A[i.k], r.id + i.k);
-  for (const p of Object.values(cat.productos)) assert.ok(p.g > 0 && p.p > 0 && p.nota >= 0 && p.nota <= 100 && p.ean, p.n);
+  const temp = new Set(Object.values(A).flatMap(a => a.temp ? a.ids : [])); // la fruta de temporada va sin precio ni código
+  for (const [id, p] of Object.entries(cat.productos)) if (!temp.has(id)) assert.ok(p.g > 0 && p.p > 0 && p.nota >= 0 && p.nota <= 100 && p.ean, p.n);
 });
 test('la semana tiene 7 comidas y 7 cenas, con desayunos y meriendas repetidos', () => {
   for (const p of PERFILES) for (const modo of ['barata', 'normal', 'disfrutar']) {
@@ -186,4 +187,27 @@ test('toda la tienda: se busca, se cambia y viaja en el enlace', () => {
   // Algo que no tiene nada que ver: ocupa su sitio y los platos siguen igual
   const c = pide(k => k !== a.k && k !== b.k && k !== k2 && M.lista(e, T, s).some(x => x.k === k)), agua = M.buscarProductos(T, 'agua mineral')[0].id, platos = JSON.stringify(s.dias);
   assert.equal(M.intercambiar(e, T, s, c.k, agua), 'aparte'); assert.ok(!M.lista(e, T, s).some(x => x.k === c.k)); assert.equal(e.extra[0].id, agua); assert.equal(JSON.stringify(s.dias), platos);
+});
+test('la fruta de temporada solo sale en sus meses', () => {
+  const e = nuevo(); for (const r of RECETAS) if (r.ing.some(i => A[i.k].temp)) M.marcar(yo(e), r.id, 2);
+  for (const k in A) if (A[k].temp) yo(e).gustos[k] = 4;
+  const de = s => new Set(s.dias.flatMap(d => huecos(d).flatMap(([h]) => Object.keys(h.ing))).filter(k => A[k].temp));
+  assert.equal(de(M.planificar(e, cat, L)).size, 0);
+  const julio = de(M.planificar(e, cat, '2027-07-05')); assert.ok(julio.size > 0);
+  const s = M.planificar(e, cat, L); assert.ok(M.alternativas(e, cat, s, 0, 'N').every(x => x.r.ing.every(i => !A[i.k].temp)));
+});
+test('los sabores de los básicos también cuentan', () => {
+  const p = yo(nuevo({}, { curry: 0, picante: 1 })), con = k => RECETAS.filter(r => r.sab.includes(k));
+  for (const k in A) if (A[k].sabor) assert.ok(con(k).length, k);
+  assert.ok(con('curry').every(r => !M.permitida(p, r))); assert.ok(con('picante').every(r => M.molesta(p, r)));
+  const r = con('cilantro')[0], q = yo(nuevo()), antes = M.preferencia(q, r); q.gustos.cilantro = 4; assert.ok(M.preferencia(q, r) > antes);
+});
+test('cada alimento de los gustos sirve para algo y se encuentra por su nombre', () => {
+  const usado = new Set(RECETAS.flatMap(r => [...r.ing.map(i => i.k), ...r.sab])); assert.deepEqual(Object.keys(A).filter(k => !usado.has(k)), []);
+  for (const k in A) assert.ok(M.buscaAlimentos(A[k].nombre).includes(k), k);
+  for (const [q, k] of [['batata', 'boniato'], ['nectarina', 'melocoton'], ['GARBANZOS', 'garbanzo'], ['pez espada', 'emperador'], ['champi', 'champinon']]) assert.ok(M.buscaAlimentos(q).includes(k), q);
+  assert.deepEqual(M.buscaAlimentos('xyz'), []);
+});
+test('la fruta que te encanta también sale de postre', () => {
+  const s = M.planificar(nuevo({}, { uva: 4, mandarina: 0, manzana: 0, naranja: 0 }), cat, L); assert.ok(s.dias.some(d => d.C.postre === 'uva'));
 });

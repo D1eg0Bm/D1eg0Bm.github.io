@@ -4,7 +4,8 @@ import { bocado, barras } from './dibujo.js';
 import { FOTOS } from './datos/fotos.js';
 import { unir } from './motor.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-export const eur = x => x.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+// La fruta de temporada no tiene precio en la tienda online
+export const eur = x => x ? x.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' }) : 'Sin precio';
 export const minus = s => s[0].toLowerCase() + s.slice(1);
 export const kilos = (g, l) => g >= 1000 ? `${(g / 1000).toLocaleString('es-ES', { maximumFractionDigits: 2 })} ${l ? 'l' : 'kg'}` : `${g < 10 ? String(+g.toFixed(1)).replace('.', ',') : Math.round(g)} ${l ? 'ml' : 'g'}`;
 export function formato(k, p, n) { // «2 envases de 400 g»

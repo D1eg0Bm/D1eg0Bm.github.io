@@ -43,6 +43,7 @@ export function objetivoHueco(perfil, dia, m) {
 }
 
 // ——— Raciones
+const racionFruta = k => ALIMENTOS[k].postre || ALIMENTOS[k].ud || 100;
 export const nutre = ing => { const t = [0, 0, 0, 0, 0]; for (const [k, g] of Object.entries(ing)) ALIMENTOS[k].n.forEach((v, j) => t[j] += v * g / 100); return t; };
 const redondea = (k, g) => {
   const a = ALIMENTOS[k];
@@ -61,12 +62,12 @@ export function ingredientes(receta, subs = {}) {
 }
 export function raciones(receta, meta, subs, postre) {
   const ing = ingredientes(receta, subs);
-  const ref = ing.reduce((t, i) => t + ALIMENTOS[i.k].n[0] * i.g / 100, 0) + (postre ? ALIMENTOS[postre].n[0] * ALIMENTOS[postre].ud / 100 : 0);
+  const ref = ing.reduce((t, i) => t + ALIMENTOS[i.k].n[0] * i.g / 100, 0) + (postre ? ALIMENTOS[postre].n[0] * racionFruta(postre) / 100 : 0);
   const todo = limita(meta.kcal / ref, .65, 1.5); // el plato entero crece o mengua contigo
   for (const i of ing) if (!i.r) i.g *= todo;
   const suma = r => ing.filter(i => i.r === r).reduce((t, i) => [t[0] + ALIMENTOS[i.k].n[0] * i.g / 100, t[1] + ALIMENTOS[i.k].n[1] * i.g / 100], [0, 0]);
   const F = suma(''), P = suma('p'), C = suma('c');
-  if (postre) { const a = ALIMENTOS[postre]; F[0] += a.n[0] * a.ud / 100; }
+  if (postre) { const a = ALIMENTOS[postre]; F[0] += a.n[0] * racionFruta(postre) / 100; }
   let a = 1, b = 1;
   for (let n = 0; n < 12; n++) {
     if (P[1]) a = limita((meta.prot - F[1] - C[1] * b) / P[1], .8, 1.8);
@@ -76,7 +77,7 @@ export function raciones(receta, meta, subs, postre) {
   if (P[0] && Math.abs(queda) > meta.kcal * .03) a = limita(a + queda / P[0], .55, 1.9);
   const out = {};
   for (const i of ing) out[i.k] = (out[i.k] || 0) + redondea(i.k, i.g * (i.r === 'p' ? a : i.r === 'c' ? b : 1));
-  if (postre) out[postre] = (out[postre] || 0) + ALIMENTOS[postre].ud;
+  if (postre) out[postre] = (out[postre] || 0) + racionFruta(postre);
   return out;
 }
 
@@ -104,16 +105,21 @@ const perecedero = k => ALIMENTOS[k].vida <= 14;
 export const NIVELES = ['No lo como', 'No me gusta', 'Normal', 'Me gusta', 'Me encanta'];
 const PESO_GUSTO = [-9, -1.6, 0, .8, 1.6];
 export const gusto = (p, k) => p.gustos[k] ?? 2;
-export function permitida(p, r, subs = {}) { return ingredientes(r, subs).every(i => gusto(p, i.k) > 0) && (p.notas[r.id] ?? 0) > -3; }
+// r.sab: sabores de sus básicos (picante, curry, cilantro…), que también se preguntan
+export function permitida(p, r, subs = {}) { return ingredientes(r, subs).every(i => gusto(p, i.k) > 0) && r.sab.every(k => gusto(p, k) > 0) && (p.notas[r.id] ?? 0) > -3; }
+// La fruta de temporada solo se vende unos meses: fuera de ellos, sus platos no salen
+export const enTemporada = (k, lunes) => { const t = ALIMENTOS[k].temp, mes = +lunes.slice(5, 7); return !t || (mes >= t[0] && mes <= t[1]); };
+const toca = (r, lunes) => r.ing.every(i => enTemporada(i.k, lunes));
 // Los platos nuevos no entran solos en el menú hasta que alguien dice que le gustan
 export const porProbar = (p, r) => !!r.o && !((p.notas[r.id] ?? 0) > 0);
 // «No me gusta»: el plato está marcado así o lleva como principal algo que no le gusta. Sale como mucho una vez a la semana.
 // Algo del plato no le gusta, aunque sea un ingrediente secundario
-export const molesta = (p, r) => (p.notas[r.id] ?? 0) <= -2 || r.ing.some(i => gusto(p, i.k) === 1);
+export const molesta = (p, r) => (p.notas[r.id] ?? 0) <= -2 || r.ing.some(i => gusto(p, i.k) === 1) || r.sab.some(k => gusto(p, k) === 1);
 export const disgusta = (p, r) => (p.notas[r.id] ?? 0) <= -2 || r.ing.some(i => i.r && gusto(p, i.k) === 1);
 export function preferencia(p, r) {
   let t = 0, n = 0;
   for (const i of r.ing) { const w = i.r ? 2 : i.g >= 50 ? 1 : .3; t += w * PESO_GUSTO[gusto(p, i.k)]; n += w; }
+  for (const k of r.sab) t += .5 * PESO_GUSTO[gusto(p, k)];
   return t / n * 3.4 + (p.notas[r.id] ?? 0) * 1.5;
 }
 const grupos = Object.fromEntries(RECETAS.map(r => {
@@ -232,7 +238,7 @@ export function planificar(e, cat, lunes, opc = {}) {
   const pools = new Map();
   const poolDe = (m, quien) => {
     const k = m + quien.join(','); if (pools.has(k)) return pools.get(k);
-    const xs = RECETAS.filter(r => r.m.includes(m) && quien.every(id => vale[id].has(r.id)));
+    const xs = RECETAS.filter(r => r.m.includes(m) && toca(r, lunes) && quien.every(id => vale[id].has(r.id)));
     const ya = xs.filter(r => quien.some(id => !porProbar(personaDe(e, id), r)));
     const pool = ya.length >= 10 ? ya : xs; pool.set = new Set(pool.map(r => r.id)); pools.set(k, pool); return pool;
   };
@@ -265,17 +271,20 @@ export function planificar(e, cat, lunes, opc = {}) {
   // Desayunos y meriendas: cada uno los suyos, dos de cada, repetidos
   for (const p of ps) suyos(cat, sem, p, rnd);
   // Fruta de postre en la comida: la que más gusta en casa. Se la pone cada uno al que le gusta.
-  const frutas = ['mandarina', 'manzana', 'naranja', 'kiwi', 'pera', 'platano'].filter(k => ps.some(p => gusto(p, k) > 0)).map(k => [k, ps.reduce((t, p) => t + gusto(p, k), 0) / ps.length + rnd()]).sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 2);
+  // Las seis de siempre, y además cualquier otra que se haya marcado como que gusta (y esté en temporada)
+  const media2 = k => ps.reduce((t, p) => t + gusto(p, k), 0) / ps.length;
+  const frutas = Object.keys(ALIMENTOS).filter(k => ALIMENTOS[k].postre && enTemporada(k, lunes) && ps.some(p => gusto(p, k) > 0) && (DE_SIEMPRE.includes(k) || media2(k) > 2)).map(k => [k, media2(k) + rnd()]).sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 2);
   if (frutas.length) sem.dias.forEach((d, i) => { if (!d.C.fuera) d.C.postre = (i % 2 && frutas[1] && ALIMENTOS[frutas[1]].vida >= i - inicio) ? frutas[1] : frutas.find(k => ALIMENTOS[k].vida >= i - inicio) || null; });
   racionar(e, sem);
   ajustar(e, cat, sem);
   return sem;
 }
 
+const DE_SIEMPRE = ['mandarina', 'manzana', 'naranja', 'kiwi', 'pera', 'platano'];
 function suyos(cat, sem, p, rnd, desde = 0) {
   const { modo, inicio } = sem;
   for (const m of ['D', 'M']) {
-    const xs = RECETAS.filter(r => r.m.includes(m) && permitida(p, r)), ya = xs.filter(r => !porProbar(p, r)), pool = ya.length >= 2 ? ya : xs;
+    const xs = RECETAS.filter(r => r.m.includes(m) && toca(r, sem.lunes) && permitida(p, r)), ya = xs.filter(r => !porProbar(p, r)), pool = ya.length >= 2 ? ya : xs;
     if (!pool.length) throw new Error('sin-platos');
     const dias = [0, 1, 2, 3, 4, 5, 6].filter(i => i >= desde && !sem.dias[i][m][p.id].fuera && !sem.dias[i][m][p.id].hecho); let best = null, bc = Infinity;
     const mitad = Math.ceil(dias.length / 2);
@@ -427,6 +436,11 @@ export function buscarProductos(cat, q) {
     return [{ id: x.id, k: x.k, i: x.i, o: o + (entera.test(x.n) ? 0 : x.n.startsWith(' ' + ps[0]) ? 55 : 60) + x.r }];
   }).sort((a, b) => a.o - b.o || a.i - b.i);
 }
+// Alimentos por nombre, para los gustos: cada palabra escrita tiene que empezar alguna del nombre o de sus formas de llamarlo
+const APODOS = { pollo: 'ave', picada: 'carne picada', calamar: 'chipirones', gambas: 'marisco', boniato: 'batata', judia: 'judias habichuelas', platano: 'banana', aguacate: 'palta', caqui: 'kaki persimon', melocoton: 'nectarina paraguayo', panceta: 'beicon tocino', bacon: 'beicon', york: 'jamon york', batido: 'quark skyr', cacahueteent: 'mani', tofu: 'soja vegano', seitan: 'vegano', lubina: 'pescado blanco', maiz: 'elote', nata: 'crema', alubia: 'judias blancas fabes', alubiaroja: 'judias pintas frijoles', parmesano: 'manchego parmesano grana', emperador: 'pez espada', picante: 'guindilla cayena chile', bebidasoja: 'leche de soja', bebidaavena: 'leche de avena', bebidaalmendra: 'leche de almendras', hierbabuena: 'menta', tomatetri: 'tomate en lata' };
+const DE_TODOS = { queso: 'queso', cottage: 'queso', burrata: 'queso', untar: 'queso', fundir: 'queso', quesoazul: 'queso', mascarpone: 'queso', magra: 'carne', roja: 'carne', blanco: 'pescado', azul: 'pescado azul', conserva: 'pescado lata', marisco: 'marisco', legumbre: 'legumbre', fruto: 'fruto seco', semilla: 'semillas', pan: 'pan', leche: 'leche', yogur: 'yogur' };
+const NOMBRES = Object.entries(ALIMENTOS).map(([k, a]) => [k, ' ' + llano(`${a.nombre} ${APODOS[k] || ''} ${DE_TODOS[a.g] || ''}`)]);
+export const buscaAlimentos = q => { const ps = palabras(q); return ps.length ? NOMBRES.filter(([, n]) => ps.every(p => n.includes(' ' + p))).sort((a, b) => b[1].startsWith(' ' + ps[0]) - a[1].startsWith(' ' + ps[0]) || a[1].localeCompare(b[1])).map(([k]) => k) : []; };
 // Con qué alimentos del menú se corresponde un producto { id } o un texto { t }, del más parecido al menos. «si»: el nombre coincide del todo
 const palabras = s => llano(s).split(/[^a-z0-9]+/).filter(w => w && !['de', 'del', 'la', 'el', 'con', 'en', 'y', 'o'].includes(w)).map(w => w.length > 3 ? w.replace(/([^aeiou])es$|([aeiou])s$/, '$1$2') : w);
 export function comoAlimento(cat, { id, t }) {
@@ -481,7 +495,7 @@ export function alternativas(e, cat, sem, dia, m, est = '', p = null) {
     const otros = activos(sem).filter(x => x.h !== h && compartido(x.m)).map(x => ({ ...sitio(e, x.h, x.dia, x.m, null), r: POR_ID[x.h.r] }));
     const ctx = contexto(e, { modo: sem.modo, inicio: sem.inicio, quierePrep: sem.quierePrep }), yo = sitio(e, { ...h, fuera: false }, dia, m, null);
     if (!yo.quien.length) yo.quien = quien.map(q => q.id);
-    return RECETAS.filter(r => r.m.includes(m) && r.id !== h.r && quien.every(q => permitida(q, r)) && (!est || r.estilo.includes(est)))
+    return RECETAS.filter(r => r.m.includes(m) && r.id !== h.r && toca(r, sem.lunes) && quien.every(q => permitida(q, r)) && (!est || r.estilo.includes(est)))
       .map(r => {
         const faltan = comprada ? faltanPara(e, sem, sumaIng(quien.map(q => raciones(r, objetivoHueco(q.perfil, dia, m), {}, h.postre && gusto(q, h.postre) > 0 ? h.postre : null))), h) : [];
         const c = coste(e, cat, [...otros, { ...yo, r }], ctx);
@@ -489,7 +503,7 @@ export function alternativas(e, cat, sem, dia, m, est = '', p = null) {
       }).sort((a, b) => a.c - b.c);
   }
   const q = quien[0];
-  return RECETAS.filter(r => r.m.includes(m) && r.id !== h.r && permitida(q, r) && (!est || r.estilo.includes(est)))
+  return RECETAS.filter(r => r.m.includes(m) && r.id !== h.r && toca(r, sem.lunes) && permitida(q, r) && (!est || r.estilo.includes(est)))
     .map(r => {
       const faltan = comprada ? faltanPara(e, sem, raciones(r, objetivoHueco(q.perfil, dia, m), {}, null), h) : [];
       return { r, faltan, c: -preferencia(q, r) + faltan.length * 6 + (porProbar(q, r) ? 3 : 0) };
@@ -511,7 +525,7 @@ export function sustituir(e, cat, sem, dia, m, k, k2, p) {
   if (!sem.compra.veces) ajustar(e, cat, sem);
 }
 // Alimentos por los que se puede cambiar otro: del mismo tipo y que nadie de los que comen tenga en «no lo como»
-export function equivalentes(gente, k, presentes = []) { const g = x => gente.reduce((t, p) => t + gusto(p, x), 0); return ALIMENTOS[k].g === 'preparado' ? [] : Object.keys(ALIMENTOS).filter(x => x !== k && ALIMENTOS[x].g === ALIMENTOS[k].g && gente.every(p => gusto(p, x) > 0) && !presentes.includes(x)).sort((a, b) => g(b) - g(a)); }
+export function equivalentes(gente, k, presentes = []) { const g = x => gente.reduce((t, p) => t + gusto(p, x), 0); return ALIMENTOS[k].g === 'preparado' ? [] : Object.keys(ALIMENTOS).filter(x => x !== k && ALIMENTOS[x].g === ALIMENTOS[k].g && enTemporada(x, iso(new Date())) && gente.every(p => gusto(p, x) > 0) && !presentes.includes(x)).sort((a, b) => g(b) - g(a)); }
 
 // Comer fuera. Antes de comprar, sale de la lista. Después, lo fresco se adelanta a otro hueco y se guarda lo que aguanta.
 // quien: el id de la persona que no come en casa (en comida y cena, si quedan otros, solo cambian las raciones). Sin quien, nadie come en casa.
@@ -538,8 +552,8 @@ export function comerFuera(e, cat, sem, dia, m, hoy, quien) {
       for (const c of ['r', 'subs', 'por', 'base', 'ing']) [cand.h[c], h[c]] = [h[c], cand.h[c]];
       // el postre pertenece a la comida, no al plato
       const quita = x => { for (const q of ['base', 'ing']) for (const k in x[q]) if (!x[q][k]) delete x[q][k]; };
-      if (m === 'C' && cand.m === 'N' && h.postre) { const g = ALIMENTOS[h.postre].ud; for (const q of ['base', 'ing']) { cand.h[q][h.postre] -= g; h[q][h.postre] = (h[q][h.postre] || 0) + g; } }
-      if (m === 'N' && cand.m === 'C' && cand.h.postre) { const g = ALIMENTOS[cand.h.postre].ud; for (const q of ['base', 'ing']) { h[q][cand.h.postre] -= g; cand.h[q][cand.h.postre] = (cand.h[q][cand.h.postre] || 0) + g; } }
+      if (m === 'C' && cand.m === 'N' && h.postre) { const g = racionFruta(h.postre); for (const q of ['base', 'ing']) { cand.h[q][h.postre] -= g; h[q][h.postre] = (h[q][h.postre] || 0) + g; } }
+      if (m === 'N' && cand.m === 'C' && cand.h.postre) { const g = racionFruta(cand.h.postre); for (const q of ['base', 'ing']) { h[q][cand.h.postre] -= g; cand.h[q][cand.h.postre] = (cand.h[q][cand.h.postre] || 0) + g; } }
       else if (m === 'C' && cand.m === 'C' && h.postre !== cand.h.postre) [h.postre, cand.h.postre] = [cand.h.postre, h.postre];
       quita(h); quita(cand.h);
       if (e.personas.length > 1) racionaHueco(e, cand.h, cand.dia, cand.m, null); // otros comensales, otras raciones

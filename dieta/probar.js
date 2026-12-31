@@ -4,10 +4,10 @@ import { ALIMENTOS } from './datos/alimentos.js';
 import { RECETAS, POR_ID, ORIGENES } from './datos/recetas.js';
 import { esc, minus, ico, aviso, fotoPlato } from './comun.js';
 
-const FILTROS = [['', 'Todos'], ...Object.entries(ORIGENES), ['B', 'Los de siempre']];
+const FILTROS = [['', 'Todos'], ...Object.entries(ORIGENES), ['D', 'Desayunos'], ['M', 'Meriendas'], ['B', 'Los de siempre']];
 const de = r => r.o || 'B';
 // No se pregunta por platos que llevan algo que no quieres comer
-const sirve = (e, r) => r.ing.every(i => e.gustos[i.k] !== 0);
+const sirve = (e, r) => r.ing.every(i => e.gustos[i.k] !== 0) && r.sab.every(k => e.gustos[k] !== 0);
 // Los nuevos primero, alternando de dónde vienen para que no salgan todos seguidos del mismo tipo
 const ORDEN = (() => {
   const g = {}; for (const r of RECETAS) (g[de(r)] ??= []).push(r);
@@ -28,7 +28,7 @@ export function creaProbar({ app, estado, guarda, fi, volver }) {
   const $ = s => app.querySelector(s);
   let filtro = '', modo = 'uno', cola = [], hechos = [];
   const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const visibles = () => ORDEN.filter(r => sirve(estado(), r) && (!filtro || de(r) === filtro));
+  const visibles = () => ORDEN.filter(r => sirve(estado(), r) && (!filtro || de(r) === filtro || r.m === filtro));
   const rellena = () => { cola = visibles().filter(r => !M.marcaDe(estado(), r.id)).map(r => r.id); };
   const lista = r => { const n = r.ing.map(i => minus(ALIMENTOS[i.k].nombre)); return n.length > 7 ? `${n.slice(0, 6).join(', ')} y ${n.length - 6} más` : n.join(', '); };
   const cuando = r => ({ CN: 'Comida o cena', C: 'Comida', N: 'Cena', D: 'Desayuno', M: 'Merienda' })[r.m];

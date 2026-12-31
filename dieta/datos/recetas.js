@@ -3,6 +3,9 @@
 // En los pasos, {alimento} se sustituye por la cantidad calculada y [[12]] crea un temporizador de 12 minutos.
 // Estilos: R rápida · F fácil · E elaborada · D para disfrutar
 import ampliacion, { ORIGENES } from './ampliacion.js';
+import masCasa from './mas-casa.js';
+import masMundo from './mas-mundo.js';
+import masDulce from './mas-dulce.js';
 export { ORIGENES };
 const R = (id, nombre, m, estilo, min, ing, pasos, extra = {}) => ({
   id, nombre, m, estilo, min, pasos, ...extra,
@@ -265,6 +268,12 @@ export const RECETAS = [
   R('m-hummus', 'Hummus con zanahoria y pan', 'M', 'R', 5, 'hummus:60:p zanahoria:120 pan:50:c', ['Corta la zanahoria en bastones y sírvela con {hummus} y {pan}.']),
   R('m-fruta', 'Pera con almendras y chocolate negro', 'M', 'R', 2, 'pera:170:c almendra:25:p chocolate:15', ['Sirve la pera con {almendra} y el chocolate.']),
   R('m-licuado', 'Batido de leche, plátano y avena', 'M', 'R', 4, 'leche:300:p platano:110 avena:30:c', ['Tritura todo hasta que quede fino.']),
-  ...ampliacion(R)
+  ...ampliacion(R),
+  ...masCasa(R),
+  ...masMundo(R),
+  ...masDulce(R)
 ];
+// Sabores que se preguntan en los gustos y que en las recetas van en «basicos»
+const SABORES = { picante: /guindilla|picante|cayena/, curry: /curry/, comino: /comino/, curcuma: /cúrcuma/, canela: /canela/, pimenton: /pimentón/, jengibre: /jengibre/, cilantro: /cilantro/, perejil: /perejil/, albahaca: /albahaca/, hierbabuena: /hierbabuena/, eneldo: /eneldo/, oregano: /orégano|tomillo|romero/, mostaza: /mostaza/, vinagre: /vinagre/, vino: /vino (blanco|tinto)/, azafran: /azafrán/, encurtido: /pepinillo|alcaparra/, cafe: /café/ };
+for (const r of RECETAS) r.sab = Object.keys(SABORES).filter(k => SABORES[k].test(r.basicos || ''));
 export const POR_ID = Object.fromEntries(RECETAS.map(r => [r.id, r]));
