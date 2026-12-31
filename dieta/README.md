@@ -17,6 +17,6 @@ En familia, comida y cena son las mismas para todos, con la ración de cada uno.
 - `lista.html`: la lista que se envía. Los productos viajan en el propio enlace.
 - Pruebas: `node --test dieta/herramientas/*.test.mjs`.
 
-Fotos de platos: 207 platos tienen foto creada con IA a partir de los ingredientes de su receta y recortada con `herramientas/plato.py`. El resto, y los que cambian de ingrediente, muestran sus ingredientes. Fotos de productos: tienda online de Mercadona.
+Fotos de platos: 302 platos tienen foto creada con IA a partir de los ingredientes de su receta y recortada con `herramientas/plato.py`. El resto, y los que cambian de ingrediente, muestran sus ingredientes. Fotos de productos: tienda online de Mercadona.
 
 Datos de producto: Mercadona (vía no oficial) y Open Food Facts (ODbL). Tipografía Gabarito (OFL).
