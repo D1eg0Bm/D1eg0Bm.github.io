@@ -1,51 +1,20 @@
-# python3 capas.py [desde hasta [n,n…]]: hace las capas de fotos/capas/ con lo que dice marcas.txt (unos 4 min; necesita opencv y pillow)
+# python3 capas.py [nuevas] [desde hasta [n,n…]] («nuevas»: solo las que faltan): hace las capas de fotos/capas/ con lo que dice marcas.txt (unos 4 min; necesita opencv y pillow)
 import sys,json,os,re
 from motor import *
 from PIL import Image
 LI=json.load(open(S+'platos.json'));OUT=D+'capas/';os.makedirs(OUT,exist_ok=True)
-SUB={k:v.split() for k,v in (l.split(':') for l in '''brocoli: judia esparrago coliflor calabacin zanahoria
-coliflor: brocoli calabacin judia zanahoria
-judia: brocoli esparrago calabacin zanahoria
-esparrago: judia brocoli calabacin champinon
-espinaca: calabacin esparrago brocoli
-repollo: judia brocoli zanahoria espinaca lechuga
-zanahoria: calabacin judia pimrojo pepino tomate cherry
-calabacin: brocoli judia champinon berenjena
-pimverde: calabacin judia champinon zanahoria cherry pepino
-pimrojo: calabacin champinon berenjena pepino cherry zanahoria
-padron: esparrago pimverde
-champinon: calabacin esparrago brocoli berenjena
-setas: champinon calabacin esparrago
-patata: boniato arroz quinoa cuscus
-boniato: patata arroz quinoa
-mazorca: patata boniato
-arroz: quinoa cuscus patata
-cuscus: quinoa arroz patata
-pasta: arroz patata
-lechuga: rucula escarola repollo tomate
-rucula: lechuga escarola
-tomate: pepino zanahoria cherry lechuga
-cherry: pepino zanahoria tomate
-pepino: tomate zanahoria cherry lechuga
-aguacate: tomate pepino cherry
-maiz: zanahoria pepino cherry pimrojo
-rabanito: pepino zanahoria
-lombarda: repollo zanahoria lechuga
-guisante: judia brocoli zanahoria maiz
-mandarina: kiwi manzana fresa
-naranja: mandarina kiwi manzana
-kiwi: mandarina fresa manzana
-manzana: mandarina kiwi
-pera: manzana mandarina kiwi
-fresa: kiwi mandarina manzana
-platano: fresa manzana
-uva: manzana mandarina
-papaya: 
-mango: '''.split('\n'))}
-EXTRA={('lechuga','repollo'),('mandarina','fresa')}
-def crudo(k,c):return bool({'pepino','lechuga','cherry'}&set(c))
-def dibujo(s,de,c,n):
-    if s=='zanahoria' and crudo(de,c):return 'zanahoria_r'
+# Por qué se puede cambiar cada cosa: todo lo que encaja y tiene su pila. Cuál es el mejor en cada plato lo decide cambios.js
+COCIDO='brocoli judia esparrago coliflor calabacin champinon berenjena zanahoria pimrojo pimverde espinaca maiz'.split()
+CRUDO='lechuga rucula escarola tomate cherry pepino zanahoria repollo pimrojo aguacate maiz'.split()
+HIDRATO='arroz quinoa cuscus patata boniato'.split();FRUTA='mandarina kiwi manzana fresa'.split()
+HOJAS='rucula escarola repollo pepino zanahoria'.split();ENCIMA='pepino zanahoria cherry tomate maiz aguacate pimrojo'.split()   # ensaladas: la hoja y lo de encima
+PALITOS={'m-hummus','mm-guacamole','mm-tzatziki'}   # se mojan: nada de hojas
+AL_HORNO=lambda r:r[:2]=='a-' or r in{'contramuslo-horno','t-ternasco','salmon-horno'}   # ahí no van espinacas: se secan
+CALDO={'w-ramen'}   # en un caldo caliente no va nada crudo
+# lo que se pone sin cocinar (la zanahoria cocinada se podría cambiar por calabaza; la cruda, no)
+def crudo(k,c,r=''):return bool({'pepino','lechuga'}&set(c)) or k in('pepino','lechuga','tomate','cherry','aguacate') or (k=='zanahoria' and 'calabaza' not in c) or (r,k) in{('a-alitas','zanahoria'),('a-gambas-crujientes','repollo')}
+def dibujo(s,de,c,n,r):
+    if s=='zanahoria' and crudo(de,c,r):return 'zanahoria_r'
     if s in('patata','boniato') and re.search('frit|crujient|fish|nugget|Tiras|Flamenq|San Jacobo|San jacobo|Cachopo|empanad',n) and de in('patata','boniato'):return s+'_f'
     return s
 def pol(t,g=False):return [[((193+7*float(a))/10.8,(59+7*float(b))/8.1) for a,b in (p.split(',') for p in q.replace('!','').split())] for q in t.split('/') if ('!' in q)==g]
@@ -59,7 +28,14 @@ def marcas():
 def subs(i,k):
     d=LI[i];c=next((x['c'] for x in d['ks'] if x['k']==k),None)
     if c is None:return []
-    tiene={x['k'] for x in d['ks']}|set(ING[d['id']]);return [(s,dibujo(s,k,c,d['n'])) for s in SUB.get(k,[]) if (s in c or (k,s) in EXTRA) and s not in tiene][:4]
+    tiene={x['k'] for x in d['ks']}|set(ING[d['id']]);r=d['id']
+    if k in FRUTA or k in('naranja','platano','uva','pera'):v=FRUTA
+    elif k in HIDRATO or k in('pasta','mazorca'):v=HIDRATO if set(c)&{'arroz','quinoa'} else ['patata','boniato']   # dentro de un guiso, solo otro tubérculo
+    elif k in('mango','papaya'):v=[]
+    elif r in PALITOS:v=['pepino','pimrojo','zanahoria','cherry']
+    elif crudo(k,c,r) and r not in CALDO:v=CRUDO
+    else:v=COCIDO
+    return [(s,dibujo(s,k,c,d['n'],r)) for s in v if s not in tiene and not (s=='espinaca' and AL_HORNO(r))]
 ING={d['id']:d['ing'] for d in LI}
 def capaencima(i,ms,cosas,gu=()):
     im=lee(i);Z=np.logical_or.reduce([m[0] for m in ms]);q=cv2.dilate(Z.astype(np.uint8),E(9))
@@ -82,6 +58,9 @@ def llena2(m,k,giros):
                 if v>mej[0]:mej=(v,s,g,px*f,py*f,ax,0)
     return mej
 GI={k:(0,30,60,90,120,150) for k in 'judia esparrago patata_f boniato_f zanahoria aguacate pimverde pimrojo'.split()};GG=lambda k:GI.get(k,(0,45,90,135))
+NUEVAS='nuevas' in sys.argv
+if NUEVAS:sys.argv.remove('nuevas')
+falta=lambda n:not NUEVAS or not os.path.exists(OUT+n+'.webp')
 def guarda(n,c):
     c=c.copy();c[c[...,3]<3]=0;Image.fromarray(cv2.cvtColor(c,cv2.COLOR_BGRA2RGBA)).save(OUT+n+'.webp','WEBP',quality=62,alpha_quality=60,method=6);return n
 def hace(t):
@@ -91,14 +70,18 @@ def hace(t):
         ms=[separa(rid,p,gu,ba) for p in ps];ZZ=np.logical_or.reduce([m[0] for m in ms]);ms=[(m[0],m[1]&~ZZ,m[2]) for m in ms];U=(ZZ,np.logical_and.reduce([m[1] for m in ms])&~ZZ,np.logical_or.reduce([m[2] for m in ms]))
     else:ms=[separa(rid,ps[0],gu,ba)];U=ms[0]
     if tipo=='E':
-        for b in [ks[0],'rucula','escarola','repollo']:
+        for b in [ks[0]]+[x for x in HOJAS if x not in ING[rid]]:
+            if not falta(f'{rid}-{ks[0]}-{b}'):continue
             cs=[]
-            for m in ms:v,s,g,x,y,ax,c=llena(m,b,GG(b));cs.append((b,mat(s,g,x,y,ax)))
+            for m in ms:q='zanahoria_r' if b=='zanahoria' else b;v,s,g,x,y,ax,c=llena(m,q,GG(b));cs.append((q,mat(s,g,x,y,ax)))
             o.append(guarda(f'{rid}-{ks[0]}-{b}',capa(rid,U,cs)))
-        k=ks[1];tops=[(k,'zanahoria_r' if k=='zanahoria' else 'cherry' if k=='tomate' and 'pizza' in d['n'].lower()+rid else k)]+[(s,x) for s,x in subs(i,k) if s in('pepino','zanahoria','cherry','tomate')]
-        for s,x in tops:o.append(guarda(f'{rid}-{k}-{s}',capa(rid,U,[],sueltas(U,x),vacia=False)))
+        k=ks[1];tops=[(k,'zanahoria_r' if k=='zanahoria' else 'cherry' if k=='tomate' and 'pizza' in d['n'].lower()+rid else k)]+[(s,'zanahoria_r' if s=='zanahoria' else s) for s in ENCIMA if s not in ING[rid]]
+        for s,x in tops:
+            if not falta(f'{rid}-{k}-{s}'):continue
+            o.append(guarda(f'{rid}-{k}-{s}',capa(rid,U,[],sueltas(U,x),vacia=False)))
     else:
         for s,x in subs(i,ks[0]):
+            if not falta(f'{rid}-{ks[0]}-{s}'):continue
             f=llena2 if tipo=='^' else llena;cs=[]
             for m in ms:v,e,g,px,py,ax,_=f(m,x,GG(x));cs.append((x,mat(e,g,px,py,ax)))
             o.append(guarda(f'{rid}-{ks[0]}-{s}',capaencima(rid,ms,cs,gu) if tipo=='^' else capa(rid,U,cs)))

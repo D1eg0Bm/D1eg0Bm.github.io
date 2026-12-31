@@ -5,7 +5,7 @@ CA={};SN={};DE={};QU={};visto={}
 for i,t,ks,ps,_ in marcas():
     r=LI[i]['id'];v=visto.setdefault(i,set())
     if t=='E':
-        b=[x for x in('rucula','escarola','repollo') if x not in ING[r]];s=[x for x,_ in subs(i,ks[1]) if x in('pepino','zanahoria','cherry','tomate')];z=f"{'+'.join(ks)}:{' '.join(b)}+{' '.join(s)}";v.update(ks)
+        b=[x for x in HOJAS if x not in ING[r]];s=[x for x in ENCIMA if x not in ING[r]];z=f"{'+'.join(ks)}:{' '.join(b)}+{' '.join(s)}";v.update(ks)
     elif t in'=^':
         s=[x for x,_ in subs(i,ks[0])];v.add(ks[0])
         if not s:QU.setdefault(r,[]).append(ks[0]);continue

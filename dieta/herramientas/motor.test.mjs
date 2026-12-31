@@ -265,6 +265,22 @@ test('la foto cambia solo cuando toca', () => {
   const r = POR_ID['pollo-arroz']; assert.deepEqual(capasDe(r), []); assert.deepEqual(capasDe(r, { brocoli: 'judia' }), ['pollo-arroz-brocoli-judia']);
   assert.equal(capasDe(r, { pollo: 'pavo' }), null); // sin capa para eso: se enseñan los ingredientes
 });
+test('entra el mejor acompañante de todos los que encajan, no siempre el mismo', () => {
+  const que = (gustos, id, l = L) => M.arreglo([yo(nuevo({}, gustos))], POR_ID[id], l), sale = (k, l) => new Set(Object.keys(CAPAS).filter(id => POR_ID[id].ing.some(i => i.k === k)).map(id => que({ [k]: 0 }, id, l)?.[k]).filter(Boolean));
+  assert.ok(sale('lechuga').size >= 3); assert.ok(sale('tomate').size >= 5); assert.ok(sale('zanahoria').size >= 4); assert.ok(sale('aguacate').size >= 3);
+  assert.equal(que({ brocoli: 0, coliflor: 4 }, 'pollo-arroz').brocoli, 'coliflor'); // lo que encanta manda
+  assert.equal(que({ lechuga: 0 }, 'p-pizza-jamon').lechuga, 'rucula'); assert.equal(que({ lechuga: 0 }, 'a-taquitos').lechuga, 'repollo'); // y lo que va con el plato
+  const hojas = { lechuga: 0, rucula: 0, escarola: 0, repollo: 0, espinaca: 0 }; for (const id in CAPAS) if (/lechuga/.test(CAPAS[id].replace(/:[^|]*/g, '')) && !DENTRO[id]?.includes('lechuga')) assert.ok(que(hojas, id), id + ' sin hojas');
+});
+test('con el acompañante cambiado, el plato cuadra igual de bien', () => {
+  const p = yo(nuevo()).perfil, falla = (r, m, s) => { const t = M.objetivoHueco(p, 1, m); return Math.abs(M.nutre(M.raciones(r, t, s))[0] / t.kcal - 1); }; let a = 0, b = 0, n = 0, no = 0;
+  for (const id in CAPAS) { const r = POR_ID[id], m = r.m[0], o = falla(r, m, {}); for (const [k, xs] of Object.entries(M.cambiosDe(r))) if (r.ing.some(i => i.k === k)) for (const x of xs) { const f = falla(r, m, { [k]: x }); a += o; b += f; n++; if (f > o + .15) no++; } }
+  assert.ok(n > 1500 && b / n < a / n + .01 && no / n < .01, `${(a / n).toFixed(3)} ${(b / n).toFixed(3)} ${no}/${n}`);
+});
+test('al cambiar judías verdes no queda «brócoli verdes»', () => {
+  assert.equal(M.nombrePlato({ r: 'pavo-boniato', subs: { judia: 'brocoli' } }), 'Pavo con boniato asado y brócoli');
+  assert.ok(!/rúcula (?:en|rallad)|maíz (?:en|crud)/.test(['rucula', 'maiz'].flatMap(x => ['m-hummus', 't2-lomo-embuchado', 'h-alitas', 'v2-huevos-pesto', 'l-nuggets'].flatMap(r => M.pasosPlato({ r, subs: Object.fromEntries(['zanahoria', 'pimrojo', 'tomate'].filter(k => CAPAS[r].includes(k + ':')).map(k => [k, x])) }))).join()));
+});
 test('en familia, el cambio vale para todos los que comen', () => {
   const e = nuevo({}, { brocoli: 0, cebolla: 0, tomate: 1 }), b = { ...M.nuevaPersona('B', perfil()), id: 'b2', gustos: { judia: 0, lechuga: 0, puerro: 1, pimrojo: 0 } }; e.personas.push(b);
   const s = M.planificar(e, cat, L); let n = 0;

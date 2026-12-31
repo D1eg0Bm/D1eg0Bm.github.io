@@ -375,6 +375,67 @@ const cita = (t, k) => t.includes(`{${k}}`) || hay(t, k);
 const PRIMOS = ['tomate cherry tomatetri tomateseco tomatefrito', 'cebolla cebolleta chalota', 'pimrojo pimverde piquillo asado padron', 'champinon setas', 'brocoli coliflor colbruselas', 'espinaca acelga', 'naranja mandarina', 'aceituna aceitunaverde', 'guisante haba', 'nuez almendra avellana pistacho anacardo cacahueteent cacahuete pinon', 'esparrago esparragoblanco'].map(x => x.split(' '));
 export const primos = (a, b) => PRIMOS.some(x => x.includes(a) && x.includes(b));
 
+// ——— Cuál es el mejor acompañante para cada plato
+// Con qué va bien y con qué no («-») cada cosa. Lo que no se nombra, ni suma ni resta
+const PEGA = lee(`
+brocoli: asia ave roja azul queso -desayuno
+judia: blanco azul ave roja asia guiso
+esparrago: azul blanco huevo roja ave -mex
+coliflor: blanco ave india oriente guiso -desayuno -mex
+calabacin: blanco ave huevo ital oriente
+champinon: roja ave huevo ital desayuno -blanco -azul
+berenjena: roja oriente india ital -blanco -desayuno
+zanahoria: ave roja guiso asia frito vegetal -desayuno
+pimrojo: ave roja mex asia frito vegetal
+pimverde: roja mex huevo guiso -azul
+espinaca: huevo azul blanco india guiso desayuno asia
+maiz: mex frito ave -blanco -guiso -ital -desayuno -oriente
+lechuga: frito huevo roja mex ital
+rucula: ital fiambre roja ahumado queso -asia -mex -guiso
+escarola: roja blanco azul huevo fiambre -asia -mex
+tomate: huevo frito azul blanco ital fiambre desayuno oriente -asia
+cherry: huevo ital ahumado queso fiambre desayuno blanco
+pepino: asia azul ahumado oriente india frito
+repollo: asia mex frito -ital -desayuno -blanco
+aguacate: mex huevo azul ahumado asia desayuno -guiso -ital -queso
+arroz: asia india mex blanco guiso
+quinoa: azul ave vegetal oriente blanco
+cuscus: oriente india guiso ave -asia -mex
+patata: roja ave blanco huevo frito -asia -mex
+boniato: ave roja frito mex azul -guiso -asia
+mandarina: desayuno merienda queso
+kiwi: desayuno yogur ahumado
+manzana: queso desayuno fiambre merienda
+fresa: yogur queso merienda chocolate
+`);
+const FAMILIA = { magra: 'ave', alitas: 'ave', pato: 'ave', roja: 'roja', casqueria: 'roja', embutido: 'roja', burger: 'roja frito', blanco: 'blanco', marisco: 'blanco', azul: 'azul', conserva: 'azul', anchoa: 'azul', ahumado: 'ahumado', huevo: 'huevo', claras: 'huevo', vegetal: 'vegetal', legumbre: 'vegetal', burgerveg: 'vegetal frito', fiambre: 'fiambre', yogur: 'yogur', queso: 'queso', cottage: 'queso' };
+const LLEVA = { soja: 'asia', teriyaki: 'asia', noodles: 'asia', ramen: 'asia', jengibre: 'asia', salsamexicana: 'mex', tortillas: 'mex', guacamole: 'mex', curry: 'india', curcuma: 'india', pasta: 'ital', espagueti: 'ital', pesto: 'ital', mozzarella: 'ital', parmesano: 'ital', lasanaHecha: 'ital', canelonHecho: 'ital', rosca: 'ital', roscaLomo: 'ital', harinagarbanzo: 'india', tzatziki: 'oriente', hummus: 'oriente', granada: 'oriente', panrallado: 'frito', copos: 'frito', barbacoa: 'frito', costillaBbq: 'frito roja', nugget: 'frito ave', sanjacobo: 'frito', panperrito: 'frito', burgerpan: 'frito', ketchup: 'frito', empanadilla: 'frito', prepPollo: 'ave', prepCocido: 'guiso', prepCallos: 'guiso', caldo: 'guiso', alubia: 'guiso', garbanzo: 'guiso', chocolate: 'chocolate' };
+const estilos = new Map();
+// De qué va un plato: su proteína, su cocina y si es desayuno o merienda
+export function estiloDe(r) {
+  let s = estilos.get(r.id); if (s) return s;
+  estilos.set(r.id, s = new Set());
+  const mete = x => x && x.split(' ').forEach(y => s.add(y));
+  for (const i of r.ing) { if (i.r === 'p' || ['queso', 'ahumado', 'fiambre'].includes(ALIMENTOS[i.k].g)) mete(FAMILIA[ALIMENTOS[i.k].g]); mete(LLEVA[i.k] || (/^pizza/.test(i.k) ? 'ital' : '')); }
+  r.sab.forEach(k => mete(LLEVA[k]));
+  if (/burrito|\btacos?\b|taquitos|fajitas?|quesadilla|ranchero/i.test(r.nombre)) mete('mex');
+  if (/agridulce|bibimbap|bulgogi|teriyaki|poke|edamame|tailand|vietnam/i.test(r.nombre)) mete('asia');
+  if (!/[CN]/.test(r.m)) mete(r.m.includes('D') ? 'desayuno' : 'merienda');
+  if (s.has('asia')) s.delete('guiso');
+  return s;
+}
+// Lo que le resta a cada cambio: cuanto más bajo, mejor le va al plato. «i» es el puesto en la lista de parecidos
+export function encaje(r, k, x, i) {
+  if (!aUnLado(r.id)[k]) return i * .6;
+  const s = estiloDe(r), si = PEGA[x] || [], bien = si.filter(t => s.has(t)).length, mal = si.filter(t => t[0] === '-' && s.has(t.slice(1))).length;
+  const orden = [CRUDO, COCINADO, APARTE].map(l => (l[k] || []).indexOf(x)).filter(n => n >= 0), lejos = orden.length ? Math.min(...orden, 5) : 5;
+  const a = ALIMENTOS[k], b = ALIMENTOS[x], g = r.ing.find(y => y.k === k), kcal = g && !g.r ? Math.abs(b.n[0] * racion(k, x) - a.n[0]) * g.g / 100 : 0; // que el plato siga pesando lo mismo en el día
+  return lejos * .2 - Math.min(bien, 2) * .8 + mal * 1.6 + kcal / 60;
+}
+// Una hoja, el maíz o el aguacate van en ración más pequeña que un tomate o un pepino
+const RACION = { lechuga: .5, escarola: .5, rucula: .4, aguacate: .5, maiz: .5 };
+export const racion = (de, a) => (RACION[a] || 1) / (RACION[de] || 1);
+
 // Zonas de la foto que se pueden cambiar: [{ k: lo que hay, v: por qué se cambia cada cosa }]
 const zonas = id => (CAPAS[id] || '').split('|').filter(Boolean).map(z => { const [k, v] = z.split(':'); return { k: k.split('+'), v: v.split('+').map(x => x.split(' ')) }; });
 // Si cambia un acompañante que va a un lado, encima de la foto se pone una capa transparente con lo que lleva ahora.
@@ -390,7 +451,8 @@ export function capasDe(r, subs = {}) {
   return r.ing.every(i => !cambia(i.k) || !(i.r || i.g >= 40) || da(i.k)) ? out : null;
 }
 // Lo que va a un lado del plato se cambia por algo que también sale en la foto; lo que va dentro (un guiso, una salsa, el relleno) no se cambia: si no gusta, el plato no sale
-const aUnLado = id => Object.fromEntries(zonas(id).flatMap(({ k, v }) => k.map((x, i) => [x, v[i]])));
+const lados = new Map();
+const aUnLado = id => { let l = lados.get(id); if (!l) lados.set(id, l = Object.fromEntries(zonas(id).flatMap(({ k, v }) => k.map((x, i) => [x, v[i]])))); return l; };
 // Qué se puede cambiar en una receta y por qué: { alimento: [cambios] }
 export function cambiables(r) {
   const out = {}, corte = r.nombre.search(/ con /), cabeza = corte < 0 ? r.nombre : r.nombre.slice(0, corte), fijo = FIJO[r.id] || [], tiene = new Set(r.ing.map(i => i.k)), dentro = (DENTRO[r.id] || '').split(' '), lado = aUnLado(r.id);
@@ -442,9 +504,14 @@ function prepara(k, p, r) {
 // ——— Textos
 const ART = { el: 0, la: 0, los: 0, las: 0, un: 1, una: 1, unos: 1, unas: 1, del: 2, al: 3 };
 const articulo = (a, x) => { const t = ART[a.toLowerCase()], i = (x.p ? 2 : 0) + (x.f ? 1 : 0), el = ['el', 'la', 'los', 'las'][i]; const s = t === 1 ? ['un', 'una', 'unos', 'unas'][i] : t === 2 ? (i ? `de ${el}` : 'del') : t === 3 ? (i ? `a ${el}` : 'al') : el; return /^[A-Z]/.test(a) ? s[0].toUpperCase() + s.slice(1) : s; };
-const PART = '(?:picad|rallad|laminad|cortad|lavad|escurrid|cocid|asad|salad|tostad|trocead|machacad|triturad|aliñad|pelad|partid|desmenuzad|pochad|dorad|fin|crud|tiern|enter|sec|congelad|descongelad|templad|calient|roj|verd)';
+const PART = '(?:saltead|picad|rallad|laminad|cortad|lavad|escurrid|cocid|asad|salad|tostad|trocead|machacad|triturad|aliñad|pelad|partid|desmenuzad|pochad|dorad|fin|crud|tiern|enter|sec|congelad|descongelad|templad|calient|roj|verd)';
 const CORTE = '(?: (?:en|a) (?:ramilletes(?: pequeños)?|cogollos|hojas|láminas(?: finas)?|dados(?: pequeños)?|tiras(?: finas)?|bastones|gajos|rodajas(?: finas)?|cuartos|mitades|trozos|cubos|juliana|cintas|medias lunas|hebras)| panaderas?| a lo pobre| paja)?';
 const acuerda = (adj, x) => adj.replace(/(o|a|os|as)$/, x.p ? (x.f ? 'as' : 'os') : x.f ? 'a' : 'o');
+// Lo que no se corta así: ni la rúcula va en rodajas ni el maíz rallado
+const HOJA = new Set(['lechuga', 'rucula', 'escarola', 'espinaca', 'acelga', 'endivia']), RALLA = new Set(['zanahoria', 'repollo', 'lombarda', 'remolacha', 'calabacin']);
+const ENTERO = new Set(['maiz', 'cherry', 'brocoli', 'coliflor', 'judia', 'esparrago', 'champinon', 'setas', 'guisante']);
+const noVa = (corte, k) => SOLO_SUYO.test(corte) || (!!corte && (HOJA.has(k) || ENTERO.has(k) || (k === 'aguacate' && /tiras|bastones/.test(corte)) || (k === 'tomate' && /tiras|bastones|juliana/.test(corte)) || (k === 'repollo' && !/tiras|juliana/.test(corte))));
+const adjetivos = (adj, k) => { const no = [!RALLA.has(k) && 'rallad', (HOJA.has(k) || ['maiz', 'cherry', 'aguacate'].includes(k)) && 'crud'].filter(Boolean); return no.length ? adj.replace(new RegExp(` (?:y |muy |bien )?(?:${no.join('|')})(?:o|a|os|as)${R}`, 'giu'), '') : adj; };
 const SOLO_SUYO = /ramilletes|cogollos|hojas|hebras|panadera|pobre|paja/; // formas de cortar que solo valen para lo que había
 // Lo que sigue al nombre cambiado y se refiere a él: «hazla», «tapada», «hasta que estén tiernas»
 const pega = (f, p) => (f ? 'a' : 'o') + (p ? 's' : '');
@@ -455,6 +522,7 @@ function concuerda(t, de, a) {
   if (de.p !== a.p) t = a.p ? t.replace(/(hasta que|cuando) (esté|quede|se dore|se ablande|se haga)(?!\p{L})/giu, '$1 $2n') : t.replace(/(hasta que|cuando) (esté|quede|se dore|se ablande|se haga)n(?!\p{L})/giu, '$1 $2');
   return de.p && !a.p ? t.replace(new RegExp(`${L}(crujient)es${R}`, 'giu'), '$1e') : t;
 }
+const largo = re => re.replace(/\(\?[^)]*(?:\([^)]*\)[^)]*)*\)/g, '').length; // lo que se lee, sin las excepciones
 // Cambia en un texto unos alimentos por otros, con su artículo, y acuerda lo que va detrás
 export function reescribe(t, r, subs) {
   const ks = Object.keys(subs).filter(k => F[k] && F[subs[k]]); if (!ks.length) return t;
@@ -462,18 +530,19 @@ export function reescribe(t, r, subs) {
   const otro = new RegExp(`\\{|${[...new Set(todos.map(k => F[k].re))].map(re => `${L}(?:${re})${R}`).join('|')}`, 'iu'), sello = (de, a) => `\u0003${[de.f, de.p, a.f, a.p].map(Number).join('')}\u0004`;
   for (const k of ks) t = t.replaceAll(`{${k}}`, `\u0001${ks.indexOf(k)}\u0002${sello(F[k], F[subs[k]])}`);
   // Las formas largas antes que las cortas («pimientos asados» antes que «pimientos»)
-  const formas = todos.flatMap(k => F[k].re.split(/\|(?![^(]*\))/).map(re => ({ k, re }))).sort((a, b) => b.re.length - a.re.length), vistas = [...new Set(formas.map(f => f.re))];
+  const formas = todos.flatMap(k => F[k].re.split(/\|(?![^(]*\))/).map(re => ({ k, re }))).sort((a, b) => largo(b.re) - largo(a.re)), vistas = [...new Set(formas.map(f => f.re))];
   if (vistas.length) t = t.replace(new RegExp(`(?:${L}(el|la|los|las|un|una|unos|unas|del|al) )?${L}(${vistas.join('|')})${R}((?: (?:y |muy |bien )?${PART}(?:o|a|os|as)${R})*)(${CORTE})`, 'giu'), (todo, art, n, adj, corte, donde, entero) => {
     const due = todos.filter(k => new RegExp(`^(?:${F[k].re})$`, 'iu').test(n)); if (!due.some(k => subs[k] && F[subs[k]])) return todo;
     const plural = /s$/i.test(n) && due.length > 1 && !/ /.test(n.trim()), quienes = plural ? due : [due.find(k => subs[k]) && due.length > 1 && !/ /.test(n) ? due.find(k => subs[k]) : due[0]];
     if (!quienes.some(k => subs[k] && F[subs[k]])) return todo;
     const xs = quienes.map(k => F[subs[k] && F[subs[k]] ? subs[k] : k]).filter((x, i, a) => a.indexOf(x) === i);
     const s = xs.map((x, i) => (art ? articulo(i ? art.toLowerCase() : art, x) + ' ' : '') + x.n).join(/^ y /.test(entero.slice(donde + todo.length)) ? ', ' : '\u0005'), mayus = !art && /^\p{Lu}/u.test(n);
+    const kk = subs[quienes[0]] || quienes[0]; adj = adjetivos(adj, kk);
     const cola = xs.length > 1 ? { f: xs.every(x => x.f), p: true } : xs[0];
-    return (mayus ? s[0].toUpperCase() + s.slice(1) : s) + adj.replace(new RegExp(`${PART}(?:o|a|os|as)${R}`, 'giu'), a => acuerda(a, cola)) + (SOLO_SUYO.test(corte) ? '' : corte) + sello({ f: F[quienes[0]].f, p: /s$/i.test(n) }, cola);
+    return (mayus ? s[0].toUpperCase() + s.slice(1) : s) + adj.replace(new RegExp(`${PART}(?:o|a|os|as)${R}`, 'giu'), a => acuerda(a, cola)) + (noVa(corte, kk) ? '' : corte) + sello({ f: F[quienes[0]].f, p: /s$/i.test(n) }, cola);
   });
   // Detrás de una cantidad: «200 g de judías verdes» no va en ramilletes
-  t = t.replace(new RegExp(`\u0001(\\w+)\u0002(\u0003\\d+\u0004)((?: (?:y |muy |bien )?${PART}(?:o|a|os|as)${R})*)(${CORTE})`, 'giu'), (_, i, sell, adj, corte) => { const k = subs[ks[i]]; return `{${k}}${adj.replace(new RegExp(`${PART}(?:o|a|os|as)${R}`, 'giu'), a => acuerda(a, F[k]))}${SOLO_SUYO.test(corte) ? '' : corte}${sell}`; });
+  t = t.replace(new RegExp(`\u0001(\\w+)\u0002(\u0003\\d+\u0004)((?: (?:y |muy |bien )?${PART}(?:o|a|os|as)${R})*)(${CORTE})`, 'giu'), (_, i, sell, adj, corte) => { const k = subs[ks[i]]; return `{${k}}${adjetivos(adj, k).replace(new RegExp(`${PART}(?:o|a|os|as)${R}`, 'giu'), a => acuerda(a, F[k]))}${noVa(corte, k) ? '' : corte}${sell}`; });
   t = t.replace(/ y ([^,.;:]{1,40})\u0005/gu, ', $1 y ').replaceAll('\u0005', ' y '); // «a, b y c»
   const [primero, ...resto] = t.split('\u0003');
   return primero + resto.map(x => { const [a, b, c, d] = [...x].map(y => y === '1'), z = x.slice(5), fin = z.search(otro), i = fin < 0 ? z.length : fin; return concuerda(z.slice(0, i), { f: a, p: b }, { f: c, p: d }) + z.slice(i); }).join('');

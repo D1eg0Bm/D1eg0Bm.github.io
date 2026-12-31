@@ -1,7 +1,7 @@
 // Lógica de la app, sin interfaz. Todo lo que decide menús, cantidades, lista y despensa está aquí.
 import { ALIMENTOS } from './datos/alimentos.js';
 import { RECETAS, POR_ID } from './datos/recetas.js';
-import { cambiables, nombreDe, pasosDe, basicosDe, primos } from './cambios.js';
+import { cambiables, nombreDe, pasosDe, basicosDe, primos, encaje, racion } from './cambios.js';
 import { apetece, deMes } from './estacion.js';
 
 export const MOMENTOS = ['D', 'C', 'M', 'N'];
@@ -58,7 +58,7 @@ export function ingredientes(receta, subs = {}) {
     const k2 = subs[i.k];
     if (!k2) return { ...i, de: i.k };
     const a = ALIMENTOS[i.k], b = ALIMENTOS[k2];
-    const f = i.r === 'p' ? a.n[1] / Math.max(b.n[1], 3) : i.r === 'c' ? a.n[0] / b.n[0] : 1;
+    const f = i.r === 'p' ? a.n[1] / Math.max(b.n[1], 3) : i.r === 'c' ? a.n[0] / b.n[0] : racion(i.k, k2);
     return { ...i, k: k2, g: i.g * limita(f, .4, 2.5), de: i.k };
   });
 }
@@ -116,6 +116,7 @@ export const enTemporada = (k, lunes) => { const t = ALIMENTOS[k].temp, mes = +l
 const toca = (r, lunes) => r.ing.every(i => enTemporada(i.k, lunes));
 // ——— Acompañantes que se cambian solos: si a alguien de los que comen no le gusta uno, entra otro parecido y el plato se queda.
 // Devuelve los cambios { alimento: por cuál }, o null si el plato lleva algo que alguien no come y no se puede cambiar.
+// De todo lo que encaja, el mejor: lo que mejor va con ese plato, lo que más gusta a los que comen, lo de la época, lo que ya hay en casa y lo que menos mueve las calorías.
 // opc: subs (los que ya hay, no se tocan), dias (los que faltan para comerlo), hay (alimentos que ya se usan o ya están en casa)
 const CAMBIOS = new Map();
 export const esCapricho = h => !!POR_ID[h?.r]?.cap;
@@ -129,7 +130,7 @@ export function arreglo(gente, r, lunes, { subs = {}, dias = 0, hay } = {}) {
     let mejor = null, mc = Infinity;
     (cambiosDe(r)[k] || []).forEach((x, i) => {
       if (tiene.has(x) || minimo(gente, x) < 2 || !enTemporada(x, lunes)) return;
-      const a = ALIMENTOS[x], c = i * .6 - 1.4 * gente.reduce((t, p) => t + gusto(p, x) - 2, 0) / gente.length + (primos(k, x) && !gente.every(p => gusto(p, k) > 1 || gusto(p, x) > 2) ? 6 : 0) + (a.vida < dias && !a.cong ? 5 : 0) - (hay?.has(x) ? 1 : 0) + (semillaDe(r.id + x) >>> 0) % 100 / 70;
+      const a = ALIMENTOS[x], c = encaje(r, k, x, i) - .6 * deMes(x, lunes) - 1.4 * gente.reduce((t, p) => t + gusto(p, x) - 2, 0) / gente.length + (primos(k, x) && !gente.every(p => gusto(p, k) > 1 || gusto(p, x) > 2) ? 6 : 0) + (a.vida < dias && !a.cong ? 5 : 0) - (hay?.has(x) ? 1 : 0) + (semillaDe(r.id + x + lunes) >>> 0) % 100 / 160;
       if (c < mc) { mc = c; mejor = x; }
     });
     if (mejor) { tiene.delete(out[k] || k); out[k] = mejor; tiene.add(mejor); } else if (!malo) return null;
