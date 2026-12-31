@@ -61,6 +61,25 @@ test('lo que a uno «no le gusta» sale solo cuando come fuera; si le gusta, cua
   console.log('    con garbanzos en 6 semanas (cuando falta uno, comiendo juntos): a él «poco» y ella fuera', a, '· él fuera', b, '· a él también le gustan', c);
   assert.deepEqual(a, [0, 0]); assert.ok(b[0] >= 6 && b[1] === 0); assert.ok(c[0] > 0 && c[1] > 0);
 });
+test('a cada uno le cuadra cada día, pase lo que pase con el menú', () => {
+  const peor = { k: 0, menos: 1, mas: 1, grasa: 0 }; let dias = 0, justos = 0;
+  const mira = (e, s, que, mk, mp) => { for (const q of e.personas) for (let i = 0; i < 7; i++) {
+    const meta = M.metaDia(e, s, q, i); if (!meta.kcal) continue;
+    const n = M.MOMENTOS.flatMap(m => { const h = M.compartido(m) ? s.dias[i][m] : s.dias[i][m][q.id]; return h.r && !h.fuera ? M.reparto(e, h, m, q.id).filter(x => x.p.id === q.id).map(x => M.nutre(x.ing)) : []; }).reduce((a, b) => a.map((x, j) => x + b[j]));
+    const k = n[0] / meta.kcal, p = n[1] / meta.prot; dias++; if (Math.abs(p - 1) <= .06) justos++;
+    peor.k = Math.max(peor.k, Math.abs(k - 1)); peor.menos = Math.min(peor.menos, p); peor.mas = Math.max(peor.mas, p); peor.grasa = Math.max(peor.grasa, n[3] * 9 / n[0]);
+    assert.ok(Math.abs(k - 1) < mk && Math.abs(p - 1) < mp, `${que}, ${q.nombre} día ${i}: energía ${k.toFixed(2)}, proteína ${p.toFixed(2)}`);
+  } for (const x of M.activos(s)) for (const por of [x.h.ing, ...Object.values(x.h.por)]) for (const k in por) assert.ok(por[k] > 0, `${que}: ${x.h.r} ${k} ${por[k]}`); };
+  for (const l of ['2027-01-11', '2027-07-12']) {
+    const e = casa(), s = M.planificar(e, cat, l); e.semanas[l] = s; mira(e, s, 'plan', .06, .16);
+    const otro = structuredClone(e), t = otro.semanas[l];
+    M.cambiar(otro, cat, t, 1, 'C', M.alternativas(otro, cat, t, 1, 'C')[0].r.id); M.comerFuera(otro, cat, t, 3, 'N', l, 'padr'); mira(otro, t, 'sin comprar', .08, .25);
+    M.comprado(e, cat, s, M.lista(e, cat, s).filter(x => x.id), l); mira(e, s, 'comprado', .06, .16);
+    M.cambiar(e, cat, s, 1, 'C', (M.alternativas(e, cat, s, 1, 'C').find(a => !a.faltan.length) || M.alternativas(e, cat, s, 1, 'C')[0]).r.id); mira(e, s, 'cambio ya comprado', .1, .25);
+  }
+  console.log('    peor día: energía ±' + (peor.k * 100).toFixed(1) + ' %, proteína', peor.menos.toFixed(2), 'a', peor.mas.toFixed(2), '· grasa máxima', peor.grasa.toFixed(2), '· proteína a menos del 6 %:', justos, 'de', dias, 'días');
+  assert.ok(justos / dias > .85);
+});
 test('mejor el plato que gusta a todos que el que le encanta a uno, sin forzar', () => {
   const gustos = [{ pollo: 3, arroz: 3 }, { pollo: 3, arroz: 3, merluza: 4 }, { pollo: 3, arroz: 3, ternera: 4 }, { pollo: 3, arroz: 3 }]; let todos = 0, resto = new Set();
   for (const vuelta of [0, 1, 2]) {

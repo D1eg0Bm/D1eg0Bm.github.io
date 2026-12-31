@@ -373,7 +373,7 @@ function pPlato(dia, m, p, todas = false) {
   // Quién come: se toca para quitar o poner a alguien ese día
   const comen = varios && !h.hecho ? fQuien(h, j) : '';
   const rep = varios ? M.reparto(e, h, m) : [];
-  const reparto = rep.length > 1 ? `<section><h3>Cuánto le toca a cada uno</h3><p class="suave">Cocina todo junto y sirve a cada uno su parte del total.</p><ul class="filas">${rep.sort((a, b) => b.parte - a.parte).map(x => { const pr = r.ing.filter(i => i.r).map(i => [i.r, h.subs[i.k] || i.k]).filter(([, k]) => x.ing[k]); return `<li class="fila reparto"><span class="cara si"><i aria-hidden="true">${esc(inicial(x.p))}</i></span><span><b>${esc(nombre(x.p))}: ${Math.round(x.parte * 100)} %</b><small>${esc(pr.map(([t, k]) => `${M.cantidad(k, x.ing[k])} de ${minus(ALIMENTOS[k].nombre)}`).join(', '))}${pr.length ? ' en crudo' : ''}</small></span></li>`; }).join('')}</ul></section>` : '';
+  const reparto = rep.length > 1 ? `<section><h3>Cuánto le toca a cada uno</h3><p class="suave">Cocina todo junto y sirve a cada uno su parte del total.</p><ul class="filas">${rep.sort((a, b) => b.parte - a.parte).map(x => `<li class="fila reparto"><span class="cara si"><i aria-hidden="true">${esc(inicial(x.p))}</i></span><span><b>${esc(nombre(x.p))}: ${Math.round(x.parte * 100)} %</b><small>${esc(suParte(h, x))}</small></span></li>`).join('')}</ul></section>` : '';
   const nota = mio && !esRepetido(m) || (esRepetido(m) && p === yo().id) ? `<fieldset class="op"><legend>${familia() ? 'A ti este plato' : '¿Te gusta este plato?'}</legend>${[[2, 'Me encanta'], [1, 'Me gusta'], [-1, 'No me gusta'], [-2, 'No lo como']].map(([v, n]) => `<label><input type="radio" name="nota" data-c="nota" data-r="${r.id}" value="${v}" ${M.marcaDe(yo(), r.id) === v ? 'checked' : ''}>${n}</label>`).join('')}</fieldset>` : '';
   const fuera = h.hecho ? '<p class="suave">Ya hecho</p>' : varios ? '' : `<button type="button" class="b tx" data-a="fuera" ${j}>${de && de.id !== yo().id ? `Ese día ${esc(nombre(de))} come fuera` : 'Ese día como fuera'}</button>`;
   abre(M.nombrePlato(h), `
@@ -388,6 +388,8 @@ function pPlato(dia, m, p, todas = false) {
     <section><h3>Preparación</h3><ol class="puntos">${M.pasosPlato(h).map((x, i) => `<li style="grid-template-columns:26px 1fr"><b>${i + 1}</b><span>${paso(x, h)}</span></li>`).join('')}</ol></section>`,
     h.hecho ? '' : `<button type="button" class="b" data-a="cocinar" ${j}>${'CN'.includes(m) ? 'Cocinar' : 'Preparar'}</button>`, re);
 }
+// «120 g de pollo, 80 g de arroz en crudo»: lo que decide que a cada uno le cuadre el día
+const suParte = (h, x) => { const pr = POR_ID[h.r].ing.filter(i => i.r).map(i => h.subs[i.k] || i.k).filter(k => x.ing[k]); return pr.map(k => `${M.cantidad(k, x.ing[k])} de ${minus(ALIMENTOS[k].nombre)}`).join(', ') + (pr.length ? ' en crudo' : ''); };
 // «judías verdes en lugar de brócoli»
 const cambios = h => Object.entries(h.subs).filter(([a]) => POR_ID[h.r].ing.some(i => i.k === a) || POR_ID[h.r].sab.includes(a)).map(([a, b]) => `${nombreCorto(b)} en lugar de ${nombreCorto(a)}`).join(', ');
 const paso = (p, h) => esc(p).replace(/\{(\w+)\}/g, (_, k2) => { const a = ALIMENTOS[k2]; return a.udNombre ? `<b>${M.cantidad(k2, h.ing[k2] || 0)}</b>` : `<b>${M.conNombre(k2, h.ing[k2] || 0)}</b>`; }).replace(/ ?\[\[(\d+)\]\]/g, (_, n) => ` (${n} min)`);
@@ -400,7 +402,7 @@ function pNoApetece(dia, m, p) {
 }
 function pIngrediente(dia, m, k, p) {
   const s = semDe(), h = H(s.dias[dia], m, p), lib = M.libre(e, s, h), eq = M.equivalentes(gente(h, m, p), k, Object.keys(h.ing));
-  abre(`Cambiar ${minus(ALIMENTOS[k].nombre)}`, `<p class="suave">La cantidad se ajusta para que el plato aporte lo mismo${familia() && M.compartido(m) ? ' a cada uno' : ''}.</p><ul class="filas">${eq.map(x => `<li><button type="button" class="fila" data-a="sustituye" data-k="${k}" data-k2="${x}" ${juega(dia, m, p)}>${fi(x)}<span><b>${esc(ALIMENTOS[x].nombre)}</b><small>${lib[x] ? `Tienes ${M.cantidad(x, lib[x])}` : 'Se añadirá a la lista'}</small></span></button></li>`).join('')}</ul>`);
+  abre(`Cambiar ${minus(ALIMENTOS[k].nombre)}`, `<p class="suave">Las cantidades se ajustan para que el día siga cuadrando${familia() && M.compartido(m) ? ' para cada uno' : ''}.</p><ul class="filas">${eq.map(x => `<li><button type="button" class="fila" data-a="sustituye" data-k="${k}" data-k2="${x}" ${juega(dia, m, p)}>${fi(x)}<span><b>${esc(ALIMENTOS[x].nombre)}</b><small>${lib[x] ? `Tienes ${M.cantidad(x, lib[x])}` : 'Se añadirá a la lista'}</small></span></button></li>`).join('')}</ul>`);
 }
 
 function pProducto(k, l) {
@@ -532,7 +534,7 @@ function cocinar(dia, m, p) { cierra(); ck = { dia, m, p, s: semDe(), i: -1, cr:
 function pCocina() {
   const h = H(ck.s.dias[ck.dia], ck.m, ck.p), pasos = M.pasosPlato(h), bas = M.basicosPlato(h), n = pasos.length, ult = ck.i === n - 1;
   const rep = familia() && M.compartido(ck.m) ? M.reparto(e, h, ck.m) : [];
-  const servir = rep.length > 1 && ult ? `<div class="servir"><h2>Al servir</h2><p class="suave">De todo lo cocinado, a cada uno:</p><ul class="cu">${rep.sort((a, b) => b.parte - a.parte).map(x => `<li>${cara(x.p)}<span>${esc(nombre(x.p))}</span><b>${Math.round(x.parte * 100)} %</b></li>`).join('')}</ul></div>` : '';
+  const servir = rep.length > 1 && ult ? `<div class="servir"><h2>Al servir</h2><p class="suave">De todo lo cocinado, a cada uno:</p><ul class="cu">${rep.sort((a, b) => b.parte - a.parte).map(x => `<li>${cara(x.p)}<span>${esc(nombre(x.p))}<small class="suave" style="display:block">${esc(suParte(h, x))}</small></span><b>${Math.round(x.parte * 100)} %</b></li>`).join('')}</ul></div>` : '';
   const mins = ck.i >= 0 ? [...pasos[ck.i].matchAll(/\[\[(\d+)\]\]/g)].map(x => +x[1])[0] : 0;
   cocina.innerHTML = `<div class="top"><span>${ck.i < 0 ? esc(M.nombrePlato(h)) : `Paso ${ck.i + 1} de ${n}`}</span><button type="button" class="redondo" data-a="cierracocina" aria-label="Cerrar">${ico('cerrar')}</button></div>
   <div class="paso">${ck.i < 0 ? `<div><h1 tabindex="-1">Ten a mano</h1>${rep.length > 1 ? `<p class="suave">Para ${rep.length}: ${esc(junta(rep.map(x => nombre(x.p))))}</p>` : ''}<ul class="cu" style="margin-top:16px">${Object.entries(h.ing).filter(([k]) => k !== h.postre || POR_ID[h.r].ing.some(i => i.k === k)).map(([k, g]) => `<li>${fi(k, 'chica')}<span>${esc(ALIMENTOS[k].nombre)}</span><b>${M.cantidad(k, g)}</b></li>`).join('')}${bas ? `<li><span>${esc(bas.replace(/^./, c => c.toUpperCase()))}</span><b>al gusto</b></li>` : ''}</ul></div>` : `<p class="t" tabindex="-1">${paso(pasos[ck.i], h).replace(/ \(\d+ min\)/, '')}</p>${mins ? `<button type="button" class="b sec crono" data-a="crono" data-min="${mins}">${ico('reloj')}<span></span></button>` : ''}${servir}`}

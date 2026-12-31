@@ -98,9 +98,10 @@ test('lo que sobra se descuenta de la compra siguiente', () => {
   const L2 = M.sumaDias(L, 7), s2 = M.planificar(e, cat, L2), con = M.lista(e, cat, s2).reduce((a, x) => a + x.coste, 0);
   const sin = M.lista({ ...e, stock: [] }, cat, s2).reduce((a, x) => a + x.coste, 0); assert.ok(con < sin);
 });
-test('sustituir un ingrediente mantiene la proteína', () => {
-  const e = nuevo(), s = planifica(e); M.cambiar(e, cat, s, 1, 'C', 'pollo-arroz'); const a = M.nutre(s.dias[1].C.base)[1];
-  M.sustituir(e, cat, s, 1, 'C', 'pollo', 'pavo'); assert.ok(s.dias[1].C.ing.pavo && !s.dias[1].C.ing.pollo); assert.ok(Math.abs(M.nutre(s.dias[1].C.base)[1] - a) < 6);
+const delDia = (e, s, i, q = yo(e)) => M.MOMENTOS.map(m => M.compartido(m) ? s.dias[i][m] : s.dias[i][m][q.id]).flatMap((h, j) => h.r && !h.fuera ? M.reparto(e, h, M.MOMENTOS[j], q.id).filter(x => x.p.id === q.id).map(x => M.nutre(x.ing)) : []).reduce((a, b) => a.map((x, j) => x + b[j]), [0, 0, 0, 0, 0]);
+test('sustituir un ingrediente mantiene la proteína del día', () => {
+  const e = nuevo(), s = planifica(e); M.cambiar(e, cat, s, 1, 'C', 'pollo-arroz'); const a = delDia(e, s, 1)[1];
+  M.sustituir(e, cat, s, 1, 'C', 'pollo', 'pavo'); assert.ok(s.dias[1].C.ing.pavo && !s.dias[1].C.ing.pollo); assert.ok(Math.abs(delDia(e, s, 1)[1] - a) < 8);
   M.sustituir(e, cat, s, 1, 'C', 'pavo', 'pollo'); assert.deepEqual(s.dias[1].C.subs, {});
 });
 test('sin existencias se pasa al siguiente mejor y después se avisa', () => {

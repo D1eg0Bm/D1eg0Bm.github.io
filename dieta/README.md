@@ -3,6 +3,7 @@
 Menú semanal y lista de la compra del Mercadona. Es una web sin servidor: los datos se guardan en el navegador.
 
 En familia, comida y cena son las mismas para todos, con la ración de cada uno. Desayunos y meriendas, cada uno los suyos. Lo que alguien marca con «Nunca» o «Poco» no sale cuando come en casa: se aprovecha para los días que come fuera. Entre los demás platos, puntúan más los que gustan a más personas a la vez, sin forzar si no los hay.
+- Las cantidades se cuadran por persona y día (`cuadraDia`): energía, proteína y entre un 25 y un 35 % de grasa. Se repite tras cada cambio de plato, y con la compra hecha solo usa lo que hay libre en casa. El redondeo a envases se hace en medio, y lo que no va por envase lo compensa.
 
 - `motor.js`: planificador, raciones, envases, lista y despensa.
 - `datos/recetas.js` y `datos/alimentos.js`: recetario y alimentos.
