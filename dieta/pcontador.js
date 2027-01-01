@@ -11,7 +11,15 @@ export const kg = (x, d = 1) => x.toLocaleString('es-ES', { minimumFractionDigit
 export const deci = x => x.toLocaleString('es-ES', { maximumFractionDigits: 2 });
 export const leeNum = v => { const x = Number(String(v ?? '').trim().replace(',', '.')); return String(v ?? '').trim() === '' ? NaN : x; };
 const TRAS = { D: 'al desayuno', C: 'a la comida', M: 'a la merienda', N: 'a la cena' };
-export const DIETAS = { equilibrada: ['Equilibrada', 'Un 30 % de la energía en grasa. Va bien a casi todo el mundo'], hidratos: ['Más hidratos', 'Un 25 % en grasa. Para quien entrena mucho o le pide el cuerpo pan, arroz y pasta'], grasas: ['Más grasas y menos hidratos', 'Un 36 % en grasa. Para quien se queda más lleno con huevos, aguacate o frutos secos'] };
+export const DIETAS = { equilibrada: ['Grasas normales', 'Hidratos y grasas repartidos. Va bien a casi todo el mundo'], hidratos: ['Grasas bajas', 'Más hidratos: arroz, pasta, pan y fruta. Para quien entrena mucho'], grasas: ['Grasas altas', 'Menos hidratos. Para quien se queda más lleno con huevos, aguacate o frutos secos'] };
+export const PROT = { baja: ['Baja', 'Lo justo para mantener el músculo'], media: ['Normal', 'Suficiente para casi todo el mundo'], alta: ['Alta', 'La recomendada si entrenas o quieres perder grasa'], muyalta: ['Muy alta', 'Quita más el hambre, pero no da más músculo'] };
+export const comeAsi = p => p.prog ? 'Macros puestos a mano' : `Proteína ${minus(PROT[p.prot || 'alta'][0])} y ${minus(DIETAS[p.dieta || 'equilibrada'][0])}`;
+// Lo que pregunta MacroFactor: cuánta proteína y cuánta grasa, con los gramos de cada opción para esa persona. Si están puestos a mano, no hay ninguna marcada
+const sinMano = ({ prog, mio, ...p }) => p, opcion = (n, v, t, d, si, p) => `<label><input type="radio" name="${n}" value="${v}" ${si ? 'checked' : ''}>${t}<small>${d}</small><small class="g" data-g="${n}-${v}">${gramosDe(n, v, p)}</small></label>`;
+export const gramosDe = (n, v, p) => { const o = objetivos({ ...sinMano(p), [n]: v }); return n === 'prot' ? `${miles(o.prot)} g al día${p.simple ? '' : `, ${kg(o.prot / p.peso)} g por kilo`}` : `${miles(o.grasa)} g de grasa y ${miles(o.hid)} g de hidratos`; };
+export const pideMacros = (p, propio) => `<fieldset class="op alto"><legend>¿Cuánta proteína ${propio ? 'quieres' : 'quiere'}?</legend>${Object.entries(PROT).map(([v, [t, d]]) => opcion('prot', v, t, d, !p.prog && (p.prot || 'alta') === v, p)).join('')}</fieldset>
+<fieldset class="op alto"><legend>¿Y cuánta grasa?</legend>${Object.entries(DIETAS).map(([v, [t, d]]) => opcion('dieta', v, t, d, !p.prog && (p.dieta || 'equilibrada') === v, p)).join('')}</fieldset><p class="suave nota-dieta">${p.prog ? 'Ahora la proteína y la grasa están puestas a mano. Si eliges aquí, vuelven a salir solas.' : 'Las calorías son las mismas: lo que no es proteína ni grasa va a hidratos.'}</p>`;
+export const ponGramos = (d, p) => d.querySelectorAll('[data-g]').forEach(x => { const [n, v] = x.dataset.g.split('-'); x.textContent = gramosDe(n, v, p); });
 export const barra = (n, hay, meta, plan = 0, futuro = false) => `<div class="mac"><b>${n}</b><span><strong>${miles(futuro ? plan : hay)}</strong> de ${miles(meta)} g</span><div class="progreso doble" aria-hidden="true">${plan ? `<i class="plan" style="transform:scaleX(${Math.min(1, (hay + plan) / meta).toFixed(3)})"></i>` : ''}<i style="transform:scaleX(${Math.min(1, hay / meta).toFixed(3)})"></i></div></div>`;
 const tres = (c, fu) => `<div class="tres">${barra('Proteína', c.comido[1], c.meta.prot, c.queda[1], fu)}${barra('Hidratos', c.comido[2], c.meta.hid, c.queda[2], fu)}${barra('Grasa', c.comido[3], c.meta.grasa, c.queda[3], fu)}</div>`; // fu: un día que aún no ha llegado enseña lo previsto
 const lineaKcal = c => `<div class="progreso doble alta2" aria-hidden="true">${c.queda[0] ? `<i class="plan" style="transform:scaleX(${Math.min(1, (c.comido[0] + c.queda[0]) / c.meta.kcal).toFixed(3)})"></i>` : ''}<i style="transform:scaleX(${Math.min(1, c.comido[0] / c.meta.kcal).toFixed(3)})"></i></div>`;
@@ -29,8 +37,8 @@ export function creaContador({ app, panel, abre, cierra, datos, yo, persona, nom
 
   // La dieta se le pregunta a cada uno; por quien no usa la app en su móvil, se pregunta aquí
   const preguntas = () => {
-    const p = yo().perfil; if (!p.dieta) return `<div class="nota-b"><p><b>Elige tu dieta.</b> ${p.simple ? '¿Equilibrada, con más hidratos o con más grasas?' : 'Dinos si la quieres equilibrada, con más hidratos o con más grasas, y a qué ritmo quieres ir.'}</p><button type="button" class="b" data-a="objetivo">Elegir</button></div>`;
-    const xs = e().personas.filter(x => x.id !== yo().id && !x.perfil.dieta && !ligada(x.id));
+    const p = yo().perfil; if (!p.prog && !(p.dieta && p.prot)) return `<div class="nota-b"><p><b>Elige tus macros.</b> Dinos cuánta proteína y cuánta grasa quieres${p.simple ? '' : ', y a qué ritmo quieres ir'}.</p><button type="button" class="b" data-a="objetivo">Elegir</button></div>`;
+    const xs = e().personas.filter(x => x.id !== yo().id && !x.perfil.prog && !(x.perfil.dieta && x.perfil.prot) && !ligada(x.id));
     return xs.length ? `<div class="nota-b"><p><b>${xs.length > 1 ? 'Hay dietas por elegir.' : `Elige la dieta de ${esc(nombre(xs[0]))}.`}</b> Cada uno puede llevar la suya, aunque comáis lo mismo.</p><div class="botones">${xs.map(x => `<button type="button" class="b" data-a="objetivo" data-q="${x.id}">${xs.length > 1 ? esc(nombre(x)) : 'Elegir'}</button>`).join('')}</div></div>` : '';
   };
   // ——— Tarjeta de Hoy

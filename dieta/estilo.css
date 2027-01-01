@@ -302,3 +302,4 @@ input[type=date]{font:inherit;color:inherit;-webkit-appearance:none;appearance:n
 .puntos.tabla li:not(:has(button)){grid-template-columns:1fr auto;gap:12px}.momn .progreso i{background:var(--bien)}.rachas b small{font-weight:400}@media(max-width:350px){.mac{letter-spacing:-.03em}}
 
 .nut em .ico,.fijos strong .ico{width:16px;height:16px;color:var(--bien);stroke-width:2.6}.nut em,.fijos strong{display:inline-flex;align-items:center;gap:3px}.fijos strong{font-size:15px}.fijos .bajo strong,.fijos .alto strong{color:var(--mal)}
+.op small.g{font-weight:600;font-variant-numeric:tabular-nums}.op small.g:empty{display:none}

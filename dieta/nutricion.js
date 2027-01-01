@@ -6,14 +6,15 @@ const dias = (a, b) => { const f = s => { const [y, m, d] = s.split('-').map(Num
 export const KG = 7700; // kcal que vale un kilo de peso perdido o ganado
 // Cuánto peso a la semana, en % del peso. Perder: entre 0,5 y 1 % conserva el músculo, y cuanto más despacio, mejor
 export const RITMO = { perder: { suave: .35, medio: .5, rapido: .75 }, ganar: { suave: .12, medio: .2, rapido: .3 } };
-// Parte de la energía que va a grasa. La proteína no cambia; los hidratos son lo que queda
-export const DIETA = { equilibrada: .30, hidratos: .25, grasas: .36 };
+// Cuánta grasa: normal, baja (más hidratos) o alta (menos hidratos), como parte de la energía. La proteína no cambia; los hidratos son lo que queda
+export const DIETA = { equilibrada: .30, hidratos: .22, grasas: .40 };
+const HID = .26; // con mucha proteína y grasas altas a la vez cede la grasa: por debajo de esto ningún menú normal cuadra
 // Lo que elige cada uno en su programa. El ritmo exacto, en % del peso a la semana; hasta «bueno» es lo recomendable
 export const RANGO = { perder: { min: .1, max: 1, bueno: .75 }, ganar: { min: .05, max: .5, bueno: .3 } };
 export const NIVEL = { baja: .8, media: .9, alta: 1, muyalta: 1.2 }; // cuánta proteína: «alta» es la recomendada para quien entrena
-export const GRASA = [25, 40]; // % de la energía que puede ir a grasa si se pone a mano
+export const GRASA = [22, 40]; // % de la energía que puede ir a grasa si se pone a mano
 const HOLGURA = .7; // kg que uno se puede alejar de su peso antes de corregir, si quiere mantenerse
-const FIBRA = .028; // la fibra también da energía: unos 14 g por cada 1000 kcal, a 2 kcal
+const FIBRA = .036; // la fibra también da energía, a 2 kcal por gramo: es lo que lleva el menú, con tanta verdura y legumbre
 // Entrenos, en MET sin contar el reposo, por debajo de lo que dan las tablas
 export const TIPO = { fuerza: 4, mixto: 5, cardio: 6 };
 export const MINUTOS = [30, 45, 60, 90, 120];
@@ -62,7 +63,7 @@ export function objetivos(p) {
   if (mio?.prot) prot = limita(mio.prot, pesoRef * .8, pesoRef * 2.8);
   prot = Math.min(prot, kcal * .35 / 4);
   // Grasa: su parte de la energía, con un mínimo por kilo
-  const grasa = mio?.grasa ? kcal * limita(mio.grasa, ...GRASA) / 900 : Math.max(kcal * (DIETA[p.dieta] || DIETA.equilibrada) / 9, Math.min(pesoRef * .7, kcal * .4 / 9)), hid = (kcal * (1 - FIBRA) - 4 * prot - 9 * grasa) / 4;
+  const minima = Math.min(pesoRef * .7, kcal * .4 / 9), grasa = mio?.grasa ? kcal * limita(mio.grasa, ...GRASA) / 900 : Math.max(minima, Math.min(kcal * (DIETA[p.dieta] || DIETA.equilibrada) / 9, (kcal * (1 - FIBRA - HID) - 4 * prot) / 9)), hid = (kcal * (1 - FIBRA) - 4 * prot - 9 * grasa) / 4;
   return { kcal, prot, hid, grasa, avisos, entrenos, basal, gasto, formula, medido, ejercicio, ffm, suelo, pesoRef, objetivo: obj, corrige, ritmo: (kcal - gasto) * 7 / KG }; // ritmo: kg a la semana
 }
 // Lo que toca un día: el que se entrena, un 10 % más de energía que el que no, y va toda a hidratos. La media de la semana es el objetivo

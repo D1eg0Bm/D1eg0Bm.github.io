@@ -39,12 +39,12 @@ test('programa: ritmo exacto, proteína, suelo, a medias y manual', () => {
   // Ni a mano se baja del mínimo, y un menor de edad no entra en déficit
   const poco = objetivos({ ...P0, prog: 'manual', mio: { kcal: 900, prot: 150, grasa: 30 } }); assert.ok(poco.kcal >= poco.basal && poco.avisos.length);
   for (const x of [{ edad: 16 }, { peso: 55 }]) { const n = { ...P0, ...x }, y = objetivos({ ...n, prog: 'manual', mio: { kcal: 1200, prot: 100, grasa: 30 }, suelo: 'bajo' }); cerca(y.kcal, y.gasto, 1); }
-  for (const y of [m, a, poco]) cerca(4 * y.prot + 4 * y.hid + 9 * y.grasa, y.kcal * .972, 1);
+  for (const y of [m, a, poco]) cerca(4 * y.prot + 4 * y.hid + 9 * y.grasa, y.kcal * .964, 1);
 });
 test('el ritmo elegido mueve las calorías y los macros, y los macros cuadran en todo el recorrido', () => {
   for (const objetivo of ['perder', 'ganar']) for (const q of [{}, { sexo: 'm', peso: 60, altura: 165 }, { peso: 120 }]) {
     let antes = null; const p = { ...P0, ...q, objetivo }; for (let r = RANGO[objetivo].min; r <= RANGO[objetivo].max + .001; r += .05) {
-      const o = objetivos(conRitmo(p, objetivo, r)); cerca(4 * o.prot + 4 * o.hid + 9 * o.grasa, o.kcal * .972, 1); if (antes) assert.ok(objetivo === 'perder' ? o.kcal <= antes + .01 : o.kcal >= antes - .01); antes = o.kcal;
+      const o = objetivos(conRitmo(p, objetivo, r)); cerca(4 * o.prot + 4 * o.hid + 9 * o.grasa, o.kcal * .964, 1); if (antes) assert.ok(objetivo === 'perder' ? o.kcal <= antes + .01 : o.kcal >= antes - .01); antes = o.kcal;
       const pide = r / 100 * p.peso, hace = Math.abs(o.ritmo); assert.ok(hace <= pide + .001); if (hace < pide - .05) assert.ok(o.avisos.length, `${objetivo} ${r}: ${hace} de ${pide} sin avisar`);
     }
     assert.ok(Math.abs(objetivos(conRitmo(p, objetivo, RANGO[objetivo].max)).hid - objetivos(conRitmo(p, objetivo, RANGO[objetivo].min)).hid) > 15);
@@ -53,13 +53,30 @@ test('el ritmo elegido mueve las calorías y los macros, y los macros cuadran en
   // Unas calorías a mano no harían caso al ritmo: pasan a salir solas y los macros se quedan
   const m = { ...P0, prog: 'manual', mio: { kcal: 2300, prot: 150, grasa: 30 } }, x = conRitmo(m, 'perder', .3); assert.deepEqual([x.prog, x.mio], ['medias', { prot: 150, grasa: 30 }]); assert.equal(conRitmo(m, 'perder', .5).prog, 'manual'); assert.equal(m.mio.kcal, 2300);
 });
+test('proteína y grasa: cada opción cambia lo suyo, con las mismas calorías', () => {
+  for (const q of [{}, { sexo: 'm', peso: 60, altura: 165 }, { objetivo: 'ganar', peso: 100, altura: 185 }, { simple: 'n' }]) {
+    const ps = ['baja', 'media', 'alta', 'muyalta'].map(prot => objetivos({ ...P0, ...q, prot })), gs = ['hidratos', 'equilibrada', 'grasas'].map(dieta => objetivos({ ...P0, ...q, dieta }));
+    for (let i = 1; i < 4; i++) { assert.ok(ps[i].prot > ps[i - 1].prot * 1.05); cerca(ps[i].kcal, ps[0].kcal, .01); }
+    for (let i = 1; i < 3; i++) { assert.ok(gs[i].grasa > gs[i - 1].grasa * 1.15 && gs[i].hid < gs[i - 1].hid * .95); cerca(gs[i].kcal, gs[0].kcal, .01); cerca(gs[i].prot, gs[0].prot, .01); }
+  }
+  // Ni la combinación más extrema deja sin hidratos ni baja del mínimo de grasa
+  for (const prot of ['baja', 'muyalta']) for (const dieta of ['hidratos', 'grasas']) { const o = objetivos({ ...P0, sexo: 'm', peso: 54, altura: 160, actividad: 'poca', entrenos: [0, 0, 0, 0, 0, 0, 0], prot, dieta }); assert.ok(4 * o.hid >= o.kcal * .26 - 1 && o.grasa >= o.pesoRef * .7 - .1, JSON.stringify(o)); }
+});
+test('el menú cuadra con las doce combinaciones de proteína y grasa', () => {
+  const t = [0, 0, 0, 0]; let n = 0;
+  for (const dieta of ['equilibrada', 'hidratos', 'grasas']) for (const prot of ['baja', 'media', 'alta', 'muyalta']) {
+    const e = M.vacio(), l = '2027-01-11'; e.personas = [{ ...M.nuevaPersona('A', { ...P0, dieta, prot }), id: 'aa' }, { ...M.nuevaPersona('B', { ...P0, sexo: 'm', peso: 60, altura: 165, objetivo: 'mantener' }), id: 'bb' }]; const s = e.semanas[l] = M.planificar(e, cat, l, {});
+    for (const q of e.personas) for (let i = 0; i < 7; i++) { const m = M.macros(e, s, q, i); if (m.comidas.some(c => c.n && M.esCapricho(c.h))) continue; const o = M.metaDia(e, s, q, i), d = [o.kcal, o.prot, o.hid, o.grasa].map((g, j) => m.total[j] / g - 1); assert.ok(d[0] < .025 && d[0] > -.04, `${dieta} ${prot} día ${i}: energía ${d[0]}`); d.forEach((x, j) => t[j] += Math.abs(x)); n++; }
+  }
+  const [k, p, h, g] = t.map(x => x / n * 100); console.log(`  desvío medio: energía ${k.toFixed(1)} %, proteína ${p.toFixed(1)} %, hidratos ${h.toFixed(1)} %, grasa ${g.toFixed(1)} %`); assert.ok(k < 1.5 && p < 4 && h < 4.5 && g < 4.5);
+});
 test('mantenerse: dentro de 0,7 kg no se toca nada; fuera, se corrige hacia el peso elegido', () => {
   const p = { ...P0, objetivo: 'mantener' }, k = kg => objetivos({ ...p, meta: { kg, de: 80, f: hoy } }); cerca(k(80.5).kcal, objetivos(p).kcal, .01); assert.ok(k(77).kcal < objetivos(p).kcal && k(83).kcal > objetivos(p).kcal); assert.ok(objetivos(p).kcal - k(70).kcal < 200);
 });
 test('reparto: suma cero, no se dispara y la media de la semana no cambia', () => {
   const r = repartoDe([0, 0, 0, 0, 80, 900, -40]); assert.equal(r.reduce((a, b) => a + b, 0), 0);
   const p = { ...P0, rep: repartoDe([0, 0, 0, 0, 80, 150, 80]) }, o = objetivos(p), ds = M.DIAS.map((_, i) => objetivoDia(p, i)); cerca(ds.reduce((a, d) => a + d.kcal, 0) / 7, o.kcal, .01); assert.ok(ds[5].kcal > ds[0].kcal * 1.1);
-  for (const d of ds) cerca(4 * d.prot + 4 * d.hid + 9 * d.grasa, d.kcal - o.kcal * .028, 1); const q = { ...P0, rep: [250, 250, 250, -250, -250, -250, 0] }; for (let i = 0; i < 7; i++) assert.ok(objetivoDia(q, i).hid > 0 && objetivoDia(q, i).grasa > 0);
+  for (const d of ds) cerca(4 * d.prot + 4 * d.hid + 9 * d.grasa, d.kcal - o.kcal * .036, 1); const q = { ...P0, rep: [250, 250, 250, -250, -250, -250, 0] }; for (let i = 0; i < 7; i++) assert.ok(objetivoDia(q, i).hid > 0 && objetivoDia(q, i).grasa > 0);
 });
 test('fecha de llegada: solo si se va hacia el peso', () => {
   const p = { ...P0, meta: { kg: 76, de: 80, f: hoy } }, d = llegada(p), s = 4 / Math.abs(objetivos(p).ritmo) * 7; cerca(d, s, s * .06); assert.equal(llegada({ ...p, meta: { kg: 85, de: 80, f: hoy } }), null); assert.equal(llegada({ ...p, objetivo: 'mantener', meta: { kg: 80.4, de: 80, f: hoy } }), null);

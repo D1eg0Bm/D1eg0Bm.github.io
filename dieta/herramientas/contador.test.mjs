@@ -7,7 +7,7 @@ const cerca = (a, b, m = .5) => assert.ok(Math.abs(a - b) <= m, `${a} ${b}`);
 
 test('los macros del objetivo suman su energía, con cualquier dieta', () => {
   for (const dieta of [undefined, 'equilibrada', 'hidratos', 'grasas']) for (const x of [{}, { sexo: 'm', peso: 52, altura: 158, actividad: 'poca' }, { peso: 120 }, { grasa: 14 }, { simple: 'n' }, { edad: 70, entrenos: [0, 0, 0, 0, 0, 0, 0] }]) {
-    const o = N.objetivos(P({ dieta, ...x })); cerca(4 * o.prot + 4 * o.hid + 9 * o.grasa, o.kcal * .972, 1); assert.ok(o.hid > 60 && o.grasa * 9 / o.kcal >= .2, JSON.stringify(o));
+    const o = N.objetivos(P({ dieta, ...x })); cerca(4 * o.prot + 4 * o.hid + 9 * o.grasa, o.kcal * .964, 1); assert.ok(o.hid > 60 && o.grasa * 9 / o.kcal >= .2, JSON.stringify(o));
     const s = [0, 1, 2, 3, 4, 5, 6].map(i => N.objetivoDia(P({ dieta, ...x }), i)); cerca(s.reduce((t, d) => t + d.kcal, 0) / 7, o.kcal, 1); assert.ok(s[0].hid >= s[1].hid);
   }
   const g = d => N.objetivos(P({ dieta: d })); assert.ok(g('hidratos').hid > g('equilibrada').hid && g('grasas').grasa > g('equilibrada').grasa); assert.equal(g('hidratos').prot, g('grasas').prot);
