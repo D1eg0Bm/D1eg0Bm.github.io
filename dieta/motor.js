@@ -288,7 +288,23 @@ export const stockTotal = e => { const t = {}; for (const l of e.stock) t[l.k] =
 // Lo que ya tienen pedido las otras semanas. Manda la que va antes; una sin comprar no le quita nada a otra ya comprada.
 // Con «todas», también cuenta lo que se ha comprado para una semana posterior: eso no está libre
 const reserva = (e, sem, todas) => { const t = {}; for (const s of Object.values(e.semanas)) { if (s.lunes === sem?.lunes) continue; const antes = sem && s.lunes < sem.lunes, si = antes ? s.compra.veces > 0 || !sem.compra.veces : s.compra.veces > 0 && (todas || !sem?.compra.veces); if (si) for (const [k, g] of Object.entries(necesidades(s))) t[k] = (t[k] || 0) + g; } return t; };
-const stockPara = (e, sem) => { const st = stockTotal(e), t = reserva(e, sem); for (const k in t) if (st[k]) st[k] = Math.max(0, st[k] - t[k]); return st; };
+const stockPara = (e, sem) => { const st = stockTotal(e), t = reserva(e, sem), malo = pasado(e, sem); for (const k in t) if (st[k]) st[k] = Math.max(0, st[k] - t[k]); for (const k in malo) st[k] = Math.max(0, Math.min(st[k], malo[k].bien)); return st; };
+// Lo que hay en casa pero ya estará pasado el día que toca usarlo no cuenta para una semana sin comprar: { alimento: { bien: lo que sí llega a tiempo } }
+const aguantaHasta = l => l.cong ? '9' : sumaDias(l.cad, Math.max(1, Math.round(ALIMENTOS[l.k].vida * .15))); // la fecha es prudente: una zanahoria no se tira por dos días
+function pasado(e, sem) {
+  const out = {}; if (sem.compra.veces) return out;
+  const fin = sumaDias(sem.lunes, 6), dudosos = new Set(e.stock.filter(l => aguantaHasta(l) < fin).map(l => l.k)); if (!dudosos.size) return out;
+  const usos = [...Object.values(e.semanas).filter(s => s.lunes < sem.lunes), sem].flatMap(s => activos(s).map(x => ({ f: sumaDias(s.lunes, x.dia), ing: x.h.ing, mio: s === sem }))).sort((a, b) => alfa(a.f, b.f)), primero = sumaDias(sem.lunes, sem.inicio + 2);
+  for (const k of dudosos) {
+    const lotes = e.stock.filter(l => l.k === k).map(l => ({ g: l.g, hasta: aguantaHasta(l) })).sort((a, b) => alfa(a.hasta, b.hasta)), mios = usos.filter(x => x.ing[k]); let bien = 0;
+    for (const u of mios) { let g = u.ing[k]; for (const l of lotes) { if (g <= 0) break; if (l.hasta < u.f) continue; const q = Math.min(l.g, g); l.g -= q; g -= q; if (u.mio) bien += q; } }
+    // Lo que sobra y aún aguanta al empezar la semana (o antes de que haya platos puestos) también vale
+    if (!mios.some(x => x.mio)) bien += lotes.reduce((t, l) => t + (l.hasta >= primero ? l.g : 0), 0);
+    else if (lotes.every(l => l.g < 1 || l.hasta >= fin)) bien = Infinity;
+    out[k] = { bien };
+  }
+  return out;
+}
 const sumaIng = xs => { const t = {}; for (const x of xs) for (const k in x) t[k] = (t[k] || 0) + x[k]; return t; };
 // Lo que le toca a cada uno de lo que se cocina. Si al comprar se redondea al envase, se reparte igual.
 export function reparto(e, h, m, p) {
@@ -459,6 +475,7 @@ const dePizza = r => !!r?.cap && /pizza|rosca/i.test(r.nombre);
 const TURNO = new Map([false, true].flatMap(dulce => { const xs = RECETAS.filter(r => r.cap && (r.m === 'M') === dulce).sort((a, b) => semillaDe(a.id) - semillaDe(b.id) || alfa(a.id, b.id)); return xs.map((r, i) => [r.id, [i, xs.length]]); }));
 const leToca = (r, lunes) => { const [i, n] = TURNO.get(r.id), d = (Math.round(Date.parse(lunes) / 6048e5) % n - i + n) % n; return Math.min(d, n - d) <= 6 ? 3 : 0; };
 function capricho(e, cat, lunes, libres, rnd, inicio, peso = 0) {
+  if (e.semanas[lunes]?.dias.some((d, i) => ['C', 'N'].some(m => esCapricho(d[m]) && !d[m].fuera && (d[m].hecho || i < inicio)))) return null; // ya se ha comido el de esta semana
   const ls = libres.filter(l => l.dia > 3 && !(l.dia === 4 && l.m === 'C')).map(l => ({ l, n: l.quien.length * 3 + (l.est ? -20 : 0) + (l.m === 'N' && l.dia < 6 ? 1.5 : 0) + rnd() })).sort((a, b) => b.n - a.n), antes = deAntes(e, lunes, 4), vistos = deAntes(e, lunes, 8), hay = enCasa(e), ayer = [...deAntes(e, lunes, 1)].some(id => dePizza(POR_ID[id]));
   for (const { l } of ls) {
     const gente = l.quien.map(id => personaDe(e, id));
@@ -475,6 +492,7 @@ function dulces(e, sem, gente, rnd, desde = 0, cuesta = null) {
   const dia = [...[5, 6].map(d => [d, magro(d) + rnd() * .04]).sort((a, b) => b[1] - a[1]).map(x => x[0]), 4].find(d => gente.some(p => libre(p, d))); if (dia === undefined) return;
   const xs = RECETAS.filter(r => r.m === 'M' && r.cap && !antes.has(r.id)).map(r => { const si = gente.filter(p => pasa([p], r, sem.lunes)); return { r, si, n: (cuesta ? -cuesta(r) : 0) + si.length * 3 + (si.length ? antojo(si, r, sem.lunes) : 0) + rnd() * 3 + leToca(r, sem.lunes) - (vistos.has(r.id) ? 3 : 0) + (r.ing.some(i => ['helado', 'churro', 'bolleria', 'dulce'].includes(ALIMENTOS[i.k].g) && hay.has(i.k)) ? 1.5 : 0) }; }).sort((a, b) => b.n - a.n);
   for (const p of gente) {
+    if (e.semanas[sem.lunes]?.dias.some((d, i) => esCapricho(d.M[p.id]) && !d.M[p.id].fuera && (d.M[p.id].hecho || i < sem.inicio))) continue;
     const d = libre(p, dia) ? dia : [11 - dia, 4, 5, 6].find(q => q > 3 && q < 7 && libre(p, q)), x = xs.find(x => x.si.includes(p)); if (d === undefined || !x) continue;
     Object.assign(sem.dias[d].M[p.id], { r: x.r.id, subs: arreglo([p], x.r, sem.lunes) });
   }
@@ -690,8 +708,8 @@ export function ordenar(e) {
   e.stock.sort((a, b) => alfa(a.cad, b.cad) || alfa(a.u, b.u));
   for (const xs of [e.extra, e.otros]) xs.sort((a, b) => (a.h || 0) - (b.h || 0) || alfa(claveExtra(a), claveExtra(b)));
 }
-export function consumir(e, k, g) {
-  const lotes = e.stock.filter(l => l.k === k).sort((a, b) => a.cad.localeCompare(b.cad));
+export function consumir(e, k, g, dia = '') { // primero lo que antes se pasa; lo que ya estaba pasado ese día, lo último
+  const mal = l => aguantaHasta(l) < dia, lotes = e.stock.filter(l => l.k === k).sort((a, b) => mal(a) - mal(b) || a.cad.localeCompare(b.cad));
   for (const l of lotes) { const q = Math.min(l.g, g); l.g -= q; g -= q; if (g <= 0) break; }
   e.stock = e.stock.filter(l => l.g > 2);
 }
@@ -819,7 +837,7 @@ export function congelar(e, k, g) {
   e.stock = e.stock.filter(l => l.g > 2);
   return hecho;
 }
-export function cocinado(e, sem, dia, m, p) { const h = huecoDe(sem, dia, m, p); if (!h || h.hecho || h.fuera || !h.r) return false; const st = stockTotal(e), otras = sem.compra.veces ? {} : reserva(e, sem); for (const [k, g] of Object.entries(h.ing)) consumir(e, k, Math.min(g, Math.max(0, (st[k] || 0) - (otras[k] || 0)))); h.hecho = 1; return true; }
+export function cocinado(e, sem, dia, m, p) { const h = huecoDe(sem, dia, m, p); if (!h || h.hecho || h.fuera || !h.r) return false; const st = stockTotal(e), otras = sem.compra.veces ? {} : reserva(e, sem); for (const [k, g] of Object.entries(h.ing)) consumir(e, k, Math.min(g, Math.max(0, (st[k] || 0) - (otras[k] || 0))), sumaDias(sem.lunes, dia)); h.hecho = 1; return true; }
 // Da por comidos los días que ya han pasado y los descuenta de la despensa. Devuelve si ha cambiado algo
 export function ponerAlDia(e, hoy) {
   let algo = false;
@@ -833,7 +851,7 @@ export function faltanPara(e, sem, ing, h) { const l = libre(e, sem, h); return 
 // Un capricho solo se cambia por otro capricho; con «normal», por un plato que no lo sea, y con «todo» vale cualquiera
 export function alternativas(e, cat, sem, dia, m, est = '', p = null, que = '') {
   const h = huecoDe(sem, dia, m, p), solo = que !== 'todo' && esCapricho(h), comprada = sem.compra.veces > 0, gente = comen(e, { ...h, fuera: false }, m, p);
-  const quien = gente.length ? gente : e.personas, arregla = r => arreglo(quien, r, sem.lunes, { dias: compartido(m) ? dia - sem.inicio : 0, hay: enCasa(e) }), goloso = r => r.cap ? POR_ID[h.r]?.cap ? -8 : 12 : 0, va = r => r.m.includes(m) && r.id !== h.r && (!solo || !r.cap === (que === 'normal')) && toca(r, sem.lunes) && (!est || r.estilo.includes(est)) && sirve(quien, r, sem.lunes);
+  const quien = gente.length ? gente : e.personas, arregla = r => arreglo(quien, r, sem.lunes, { dias: compartido(m) ? dia - sem.inicio : 0, hay: enCasa(e) }), goloso = r => r.cap ? POR_ID[h.r]?.cap ? -8 : 60 : 0, va = r => r.m.includes(m) && r.id !== h.r && (!solo || !r.cap === (que === 'normal')) && toca(r, sem.lunes) && (!est || r.estilo.includes(est)) && sirve(quien, r, sem.lunes);
   if (compartido(m)) {
     const otros = activos(sem).filter(x => x.h !== h && compartido(x.m)).map(x => ({ ...sitio(e, x.h, x.dia, x.m, null), r: POR_ID[x.h.r] }));
     const ctx = contexto(e, { modo: sem.modo, inicio: sem.inicio, lunes: sem.lunes, quierePrep: sem.quierePrep, previos: previosDe(e, sem.lunes, sem.inicio) }), yo = sitio(e, { ...h, fuera: false }, dia, m, null);
@@ -887,9 +905,11 @@ export function equivalentes(gente, k, presentes = []) { const g = x => gente.re
 export function comerFuera(e, cat, sem, dia, m, hoy, quien) {
   const h = huecoDe(sem, dia, m, compartido(m) ? null : quien), res = { movido: null, guardado: [], parcial: false };
   if (!h || h.fuera || h.hecho) return res;
+  // Ese día había un capricho: lo que se había recortado para compensarlo, ese día y los demás, se vuelve a cuadrar
+  const goloso = todos(sem).some(x => x.dia === dia && !x.h.fuera && esCapricho(x.h));
   if (compartido(m) && quien && e.personas.some(q => q.id !== quien && !h.no[q.id])) {
     h.no[quien] = 1; res.parcial = true;
-    if (h.r) { racionaHueco(e, sem, h, dia, m, null); if (!sem.compra.veces) ajustar(e, cat, sem); }
+    if (h.r) { racionaHueco(e, sem, h, dia, m, null); if (!sem.compra.veces) ajustar(e, cat, sem); else if (goloso) for (let i = dia + 1; i < 7; i++) recuadra(e, sem, i); }
     return res;
   }
   if (compartido(m)) { if (quien) h.no[quien] = 1; else for (const q of e.personas) h.no[q.id] = 1; }
@@ -897,6 +917,7 @@ export function comerFuera(e, cat, sem, dia, m, hoy, quien) {
   h.fuera = true;
   if (!sem.compra.veces) { ajustar(e, cat, sem); return res; }
   if (!h.r) return res;
+  for (let i = dia; i < (goloso ? 7 : dia + 1); i++) recuadra(e, sem, i); // lo que queda de ese día, a su medida
   const urgencia = x => Math.min(999, ...Object.keys(x.ing).filter(k => !ALIMENTOS[k].cong && ALIMENTOS[k].vida <= 30 && !ALIMENTOS[k].ud).map(k => { const l = e.stock.filter(s => s.k === k).sort((a, b) => a.cad.localeCompare(b.cad))[0]; return l ? entre(sem.lunes, l.cad) : 99; }), ...Object.keys(x.ing).filter(k => ALIMENTOS[k].cong).map(k => { const l = e.stock.find(s => s.k === k && !s.cong); return l ? entre(sem.lunes, l.cad) + 1 : 99; }));
   if ('CN'.includes(m) && faltanPara(e, sem, h.ing, h).length === 0) {
     const mia = urgencia(h);
@@ -933,7 +954,8 @@ export function volverACasa(e, cat, sem, dia, m, quien) {
   const p = compartido(m) ? null : quien, h = huecoDe(sem, dia, m, p);
   if (compartido(m)) { if (quien) delete h.no[quien]; else h.no = {}; if (!e.personas.some(q => !h.no[q.id])) h.no = {}; }
   h.fuera = false;
-  if (!h.r || (compartido(m) && !((sem.compra.veces && comen(e, h, m).every(q => permitida(q, POR_ID[h.r], h.subs))) || reparar(e, sem, h, dia, m)))) { const a = relevo(e, cat, sem, dia, m, h.est, p); if (a) { h.r = a.r.id; h.subs = a.subs; } }
+  const otra = compartido(m) && activos(sem).some(x => x.h !== h && compartido(x.m) && x.h.r === h.r); // mientras tanto se ha puesto ese plato otro día
+  if (!h.r || otra || (compartido(m) && !((sem.compra.veces && comen(e, h, m).every(q => permitida(q, POR_ID[h.r], h.subs))) || reparar(e, sem, h, dia, m)))) { const a = relevo(e, cat, sem, dia, m, h.est, p); if (a) { h.r = a.r.id; h.subs = a.subs; } }
   racionar(e, sem, dia, m, p);
   if (!sem.compra.veces) ajustar(e, cat, sem);
 }
@@ -970,7 +992,7 @@ export function quitaNo(e, cat, sem, desde = 0) {
   for (const { h, dia, m, p } of activos(sem)) {
     const id = h.r; if (dia < desde || !comen(e, h, m, p).some(q => noQuiere(q, id))) continue;
     // El desayuno y la merienda se repiten varios días: el nuevo, también, y que no sea el mismo de los otros días
-    const k = p + m + id, otros = p && new Set(sem.dias.map(d => d[m][p]?.r)), nuevo = p && (de.get(k) || (xs => xs.find(a => !a.faltan.length && !otros.has(a.r.id)) || xs.find(a => !otros.has(a.r.id)))(alternativas(e, cat, sem, dia, m, '', p))?.r.id) || relevo(e, cat, sem, dia, m, h.est, p)?.r.id;
+    const k = p + m + id, otros = p && new Set(sem.dias.map(d => d[m][p]?.r)), nuevo = p && (de.get(k) || (xs => xs.find(a => !a.faltan.length && !otros.has(a.r.id)) || xs.find(a => !otros.has(a.r.id)))(alternativas(e, cat, sem, dia, m, '', p).filter(a => !a.r.cap === !esCapricho(h)))?.r.id) || relevo(e, cat, sem, dia, m, h.est, p)?.r.id;
     if (!nuevo) continue;
     if (p) de.set(k, nuevo);
     cambiar(e, cat, sem, dia, m, nuevo, undefined, p); if (!out.some(x => x[0] === id && x[1] === nuevo)) out.push([id, nuevo]);

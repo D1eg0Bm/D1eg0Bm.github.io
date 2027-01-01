@@ -230,3 +230,33 @@ test('tope de gasto: la lista no lo pasa, las raciones cuadran y lo que no gusta
   // Sin tope, el menú es el de siempre
   const a = nueva(); assert.deepEqual(M.planificar(a, cat, L).dias.map(d => d.C.r), M.planificar(nueva(), cat, L, { tope: 2000 }).dias.map(d => d.C.r));
 });
+test('lo que ya estará pasado no cuenta para la compra, y se gasta antes lo que está bien', () => {
+  const e = casa(), s = M.planificar(e, cat, L), dia = M.sumaDias(L, 0), fresco = M.lista(e, cat, s).find(x => x.id && !(M.stockTotal(e)[x.k] > 0) && x.falta > 50).k;
+  e.semanas[L] = s; const antes = M.lista(e, cat, s).find(x => x.k === fresco);
+  e.stock.push({ u: 'viejo', k: fresco, g: 9000, cad: M.sumaDias(L, -20), cong: false }); M.ajustar(e, cat, s);
+  const x = M.lista(e, cat, s).find(x => x.k === fresco); assert.ok(x && x.n >= antes.n, 'lo pasado no quita nada de la lista');
+  e.stock.find(l => l.u === 'viejo').cad = M.sumaDias(L, 60); M.ajustar(e, cat, s); assert.ok(!M.lista(e, cat, s).some(x => x.k === fresco), 'lo que está bien, sí');
+  e.stock = [{ u: 'a', k: fresco, g: 500, cad: M.sumaDias(L, -20), cong: false }, { u: 'b', k: fresco, g: 500, cad: M.sumaDias(L, 30), cong: false }];
+  M.consumir(e, fresco, 300, dia); assert.equal(e.stock.find(l => l.u === 'b').g, 200); assert.equal(e.stock.find(l => l.u === 'a').g, 500);
+});
+test('un solo capricho de cada, también al replanificar, al entrar alguien o al decir «No»', () => {
+  const salados = s => s.dias.flatMap(d => ['C', 'N'].filter(m => !d[m].fuera && M.esCapricho(d[m]))).length, dulce = (s, p) => s.dias.filter(d => !d.M[p].fuera && M.esCapricho(d.M[p])).length;
+  for (const l of [L, '2027-02-01']) {
+    const e = casa(), s = M.planificar(e, cat, l); e.semanas[l] = s; assert.equal(salados(s), 1);
+    const dias = s.dias.map((d, i) => [i, ['C', 'N'].some(m => M.esCapricho(d[m])) || Object.values(d.M).some(h => M.esCapricho(h))]).filter(x => x[1]).map(x => x[0]), fin = Math.max(...dias);
+    M.ponerAlDia(e, M.sumaDias(l, fin + 1)); if (fin < 6) { const t = M.planificar(e, cat, l, { inicio: fin + 1, vuelta: 1 }); assert.equal(salados(t), 0); for (const q of e.personas) assert.equal(dulce(t, q.id), 0); }
+    const f = casa(), z = M.planificar(f, cat, l); f.semanas[l] = z; M.comprado(f, cat, z, M.lista(f, cat, z).filter(x => x.id), l);
+    for (const r of Object.values(POR_ID)) if (r.cap && r.m === 'M') for (const i of r.ing) M.guardar(f, i.k, 2000, l); // en casa hay para hacer cualquier dulce
+    M.marcar(f.personas[0], z.dias[0].M.dieg.r, -1); M.quitaNo(f, cat, z); assert.ok(dulce(z, 'dieg') <= 1);
+    const n = { ...gente()[0], id: 'nuev', gustos: { pollo: 0, ternera: 0, cerdo: 0, arroz: 0 } }; f.personas.push(n); M.sumarPersona(f, cat, z, n, 0); assert.equal(salados(z), 1); assert.ok(dulce(z, 'nuev') <= 1);
+  }
+});
+test('al volver a comer en casa no se repite un plato que ya sale otro día', () => {
+  const e = casa(), s = M.planificar(e, cat, L); e.semanas[L] = s; const r = s.dias[1].C.r; M.comerFuera(e, cat, s, 1, 'C', L); M.cambiar(e, cat, s, 3, 'C', r); M.volverACasa(e, cat, s, 1, 'C');
+  const xs = s.dias.flatMap(d => [d.C.r, d.N.r]); assert.ok(s.dias[1].C.r && !s.dias[1].C.fuera); assert.equal(new Set(xs).size, 14);
+});
+test('si el día del capricho se come fuera con la compra hecha, lo demás deja de ir recortado', () => {
+  const e = casa(g => g.slice(0, 1)), s = M.planificar(e, cat, L), q = e.personas[0]; e.semanas[L] = s; M.comprado(e, cat, s, M.lista(e, cat, s).filter(x => x.id), L);
+  const dia = s.dias.findIndex(d => ['C', 'N'].some(m => M.esCapricho(d[m]))), m = ['C', 'N'].find(m => M.esCapricho(s.dias[dia][m])), come = () => M.macros(e, s, q, dia).comidas.filter(c => c.n && c.m !== m).reduce((t, c) => t + c.n[0], 0), antes = come();
+  M.comerFuera(e, cat, s, dia, m, L); assert.ok(come() > antes * 1.02, `${antes} ${come()}`);
+});
