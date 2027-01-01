@@ -215,3 +215,18 @@ test('buscar un plato por su nombre o por lo que lleva', () => {
   const con = g.map(r => /garbanzo/i.test(r.nombre)); assert.equal(con.lastIndexOf(true) + 1, con.filter(Boolean).length, 'primero los que lo dicen en el nombre');
   assert.ok(n('pollo arroz').length && n('pollo arroz').length < n('pollo').length); assert.deepEqual(n('xyzq'), []); assert.deepEqual(n(' '), []); assert.deepEqual(n('(.*'), []);
 });
+test('tope de gasto: la lista no lo pasa, las raciones cuadran y lo que no gusta no sale', () => {
+  const nueva = () => casa(ps => { ps = ps.slice(0, 2); ps[0].gustos = { garbanzo: 0, sardinas: 0, higadopollo: 0 }; return ps; }), libre = nueva(), sin = M.gasto(libre, cat, M.planificar(libre, cat, L));
+  for (const tope of [Math.round(sin * .8), Math.round(sin * .68)]) {
+    const e = nueva(), s = M.planificar(e, cat, L, { tope }); assert.equal(s.tope, tope); assert.ok(M.gasto(e, cat, s) <= tope + .01, `${M.gasto(e, cat, s)} de ${tope}`);
+    for (const { h } of M.activos(s)) for (const k of ['garbanzo', 'sardinas', 'higadopollo']) assert.ok(!(h.por?.dieg?.[k] > 0), h.r);
+    for (const q of e.personas) { let K = 0; for (let i = 0; i < 7; i++) { const x = M.macros(e, s, q, i); K += x.total[0] / x.meta.kcal / 7; assert.ok(x.total[0] <= x.meta.kcal * 1.03); } assert.ok(K > .95, String(K)); }
+  }
+  // Lo añadido a mano también cuenta
+  const e = nueva(), id = Object.keys(cat.productos).find(k => cat.productos[k].p > 4); e.extra = [{ t: 'x', id, n: 3, ya: 0 }]; const tope = Math.round(sin * .85), s = M.planificar(e, cat, L, { tope });
+  assert.ok(M.gasto(e, cat, s) + cat.productos[id].p * 3 <= tope + .01);
+  // Si no puede ser, sale un menú entero igualmente
+  const f = nueva(), t = M.planificar(f, cat, L, { tope: 15 }); assert.ok(M.gasto(f, cat, t) > 15 && t.dias.every(d => d.C.r && d.N.r));
+  // Sin tope, el menú es el de siempre
+  const a = nueva(); assert.deepEqual(M.planificar(a, cat, L).dias.map(d => d.C.r), M.planificar(nueva(), cat, L, { tope: 2000 }).dias.map(d => d.C.r));
+});

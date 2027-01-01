@@ -91,7 +91,7 @@ function limpiaSemana(l, s, ids) {
   if (!F.test(l) || !Array.isArray(s?.dias) || s.dias.length !== 7) return null;
   const c = s.compra || {}, prods = x => typeof x === 'string' && tiene(cat.productos, x);
   return {
-    lunes: l, inicio: num(s.inicio, 0, 6, 0), modo: elige(s.modo, ['barata', 'normal', 'disfrutar'], 'normal'), quierePrep: !!s.quierePrep, vuelta: num(s.vuelta, 0, 1e4, 0),
+    lunes: l, inicio: num(s.inicio, 0, 6, 0), modo: elige(s.modo, ['barata', 'normal', 'disfrutar'], 'normal'), quierePrep: !!s.quierePrep, vuelta: num(s.vuelta, 0, 1e4, 0), ...conTope(s.tope),
     dias: s.dias.map(d => Object.fromEntries(M.MOMENTOS.map(m => [m, M.compartido(m) ? limpiaHueco(d?.[m], ids) : Object.fromEntries(ids.map(id => [id, limpiaHueco(d?.[m]?.[id], ids)]))]))),
     compra: { elegidos: Object.fromEntries(Object.entries(c.elegidos || {}).filter(([k, x]) => tiene(ALIMENTOS, k) && prods(x))), nohay: Object.fromEntries(Object.entries(c.nohay || {}).filter(([k, x]) => tiene(ALIMENTOS, k) && Array.isArray(x)).map(([k, x]) => [k, x.filter(prods)])), omitidos: marcas(c.omitidos, k => tiene(ALIMENTOS, k)), marcados: marcas(c.marcados, k => tiene(ALIMENTOS, k)), veces: num(c.veces, 0, 99, 0) },
     ...(typeof s.calc === 'string' && /^[1-9][a-z0-9]{1,8}$/.test(s.calc) ? { calc: s.calc } : {}), ...(s.huella === 'x' ? { huella: 'x' } : {})
@@ -99,7 +99,9 @@ function limpiaSemana(l, s, ids) {
 }
 // u: la clave de cada lote. A los de antes, que no tienen, se les pone la misma en todos los móviles
 const limpiaStock = xs => (Array.isArray(xs) ? xs : []).map((l, i) => l && { ...l, u: typeof l.u === 'string' && /^[\w.-]{1,60}$/.test(l.u) ? l.u : `m${i}-${l.k}` }).filter((l, i, a) => a.findIndex(x => x?.u === l?.u) === i).filter(l => tiene(ALIMENTOS, l?.k) && num(l.g, .1, 1e5, 0) && F.test(l.cad)).map(l => ({ u: l.u, k: l.k, g: +l.g, cad: l.cad, cong: !!l.cong, ...(typeof l.id === 'string' && tiene(cat.productos, l.id) ? { id: l.id } : {}) }));
-const limpiaUltima = u => u && typeof u === 'object' ? { modo: elige(u.modo, ['barata', 'normal', 'disfrutar'], 'normal'), quierePrep: !!u.quierePrep, sel: Object.fromEntries(Object.entries(u.sel || {}).filter(([k, x]) => /^[0-6][CN]$/.test(k) && ['fuera', 'F', 'R', 'E', 'D'].includes(x))) } : null;
+const enEuros = n => `${n.toLocaleString('es-ES')} €`;
+const TOPE = [10, 2000], conTope = x => { const t = num(x, ...TOPE, 0); return t ? { tope: t } : {}; };
+const limpiaUltima = u => u && typeof u === 'object' ? { ...conTope(u.tope), modo: elige(u.modo, ['barata', 'normal', 'disfrutar'], 'normal'), quierePrep: !!u.quierePrep, sel: Object.fromEntries(Object.entries(u.sel || {}).filter(([k, x]) => /^[0-6][CN]$/.test(k) && ['fuera', 'F', 'R', 'E', 'D'].includes(x))) } : null;
 const conHora = xs => xs.map((x, i) => ({ ...x, h: x.h || i + 1 })).filter((x, i, a) => a.findIndex(y => M.mismoExtra(x, y)) === i); // lo de antes, en el orden que tenía
 function limpia(o) {
   if (!o || typeof o !== 'object') return null;
@@ -293,8 +295,8 @@ function vLista() {
   const l = vista(), s = semana(l), prox = l > hoy();
   const mas = `<button type="button" class="b sec" data-a="mas">${ico('mas')}Añadir</button>`, botones = `<div class="botones"><button type="button" class="b" data-a="enviar" data-l="${l}">${ico('enviar')}Enviar la lista</button><button type="button" class="b sec" data-a="hecha" data-l="${l}">Compra hecha</button></div><button type="button" class="b tx" data-a="pegar">Me han mandado la compra hecha</button>`;
   if (!s) return `<header class="cab"><h1>Lista</h1>${mas}</header>${e.extra.length ? botones + extras() : ''}<div class="vacio"><span class="redondo gr">${ico('lista')}</span><p>La lista sale del menú. Planifica la semana y aparecerá aquí.</p><button type="button" class="b" data-a="planificar" data-l="${lunesHoy()}">Planificar la semana</button></div>`;
-  const items = M.lista(e, cat, s), tot = items.reduce((a, x) => a + x.coste, 0) + e.extra.reduce((a, x) => a + (cat.productos[x.id]?.p || 0) * x.n, 0), ya = items.filter(x => s.compra.marcados[x.k]).length + e.extra.filter(x => x.ya).length, total = items.length + e.extra.length;
-  const cab = `<header class="cab"><div><h1>Lista</h1><p class="suave">${prox ? `Para el ${dm(l)}` : 'Para esta semana'}${tot ? `, unos ${eur(tot)}` : ''}</p></div>${mas}</header>`;
+  const items = M.lista(e, cat, s), tot = items.reduce((a, x) => a + x.coste, 0) + e.extra.reduce((a, x) => a + (cat.productos[x.id]?.p || 0) * x.n, 0), ya = items.filter(x => s.compra.marcados[x.k]).length + e.extra.filter(x => x.ya).length, total = items.length + e.extra.length, conT = s.tope && !s.compra.veces;
+  const cab = `<header class="cab"><div><h1>Lista</h1><p class="suave">${prox ? `Para el ${dm(l)}` : 'Para esta semana'}${tot ? `, unos ${eur(tot)}${conT && tot <= s.tope + 1 ? ` de ${enEuros(s.tope)}` : ''}` : ''}</p></div>${mas}</header>${conT && tot > s.tope + 1 ? `<p class="nota-b">Pasa ${eur(tot - s.tope)} de tu tope de ${enEuros(s.tope)}. ${e.extra.length ? 'Cuenta también lo que habéis añadido a mano. '.replace('habéis', familia() ? 'habéis' : 'has') : ''}Puedes cambiar algún plato o replanificar la semana.</p>` : ''}`;
   const sig = M.sumaDias(lunesHoy(), 7);
   const sel = semana() && semana(sig) ? `<div class="op">${[[lunesHoy(), 'Esta semana'], [sig, 'La próxima']].map(([k, n]) => `<button type="button" data-a="versem" data-l="${k}" aria-pressed="${k === l}">${n}</button>`).join('')}</div>` : '';
   if (!total) return `${cab}${sel}<div class="vacio"><span class="redondo gr">${ico('ok')}</span><h2>No falta nada</h2><p>Tienes en casa todo lo que pide el menú. Si cambias un plato y falta algo, aparecerá aquí.</p></div>`;
@@ -549,13 +551,14 @@ const noDe = (s, ini) => Object.fromEntries(e.personas.map(x => [x.id, s ? Objec
 const noHabitual = () => { const no = {}; for (const x of e.personas) for (const k in x.fuera) (no[k] ??= {})[x.id] = 1; return no; };
 function pPlanificar(l) {
   const ini = l === lunesHoy() ? diaHoy() : 0, u = e.ultima || { modo: 'normal', sel: {}, quierePrep: false }, s = semana(l), varios = familia();
-  const act = s ? { modo: s.modo, quierePrep: s.quierePrep, sel: Object.fromEntries(s.dias.flatMap((d, i) => ['C', 'N'].map(m => [i + m, i < ini ? '' : d[m].fuera && (!varios || e.personas.some(x => !d[m].no[x.id])) ? 'fuera' : d[m].fuera ? '' : d[m].est]).filter(x => x[1]))) } : u;
+  const act = s ? { tope: s.tope, modo: s.modo, quierePrep: s.quierePrep, sel: Object.fromEntries(s.dias.flatMap((d, i) => ['C', 'N'].map(m => [i + m, i < ini ? '' : d[m].fuera && (!varios || e.personas.some(x => !d[m].no[x.id])) ? 'fuera' : d[m].fuera ? '' : d[m].est]).filter(x => x[1]))) } : u;
   const ops = [['', 'En casa'], ['fuera', varios ? 'Nadie en casa' : 'Como fuera'], ...Object.entries(ESTILOS)], no = varios ? noDe(s, ini) : {};
   // Si en la semana guardada no comía nadie, ese hueco sale como «Nadie en casa»
   if (s && varios) s.dias.forEach((d, i) => ['C', 'N'].forEach(m => { if (i >= ini && d[m].fuera && e.personas.every(x => d[m].no[x.id])) { act.sel[i + m] = 'fuera'; for (const x of e.personas) delete no[x.id][i + m]; } }));
   abre(s ? 'Cambiar la semana' : `Semana del ${dm(l)}`, `<form id="fplan" data-l="${l}" style="display:grid;gap:26px">
   ${s?.compra.veces ? '<p class="nota-b">Esta semana ya está comprada. El menú nuevo aprovechará lo que tienes y la lista pedirá lo que falte.</p>' : ''}
   <fieldset class="op alto"><legend>¿Qué semana quieres?</legend>${[['barata', 'Barata y sencilla', 'Más legumbre, huevo y ave. Los productos siguen siendo los mejores de su tipo'], ['normal', 'Normal', 'Equilibrio entre precio, tiempo y variedad'], ['disfrutar', 'Para disfrutar', 'Platos más elaborados, sin mirar tanto el precio']].map(([k, n, d]) => `<label><input type="radio" name="modo" value="${k}" ${act.modo === k ? 'checked' : ''}>${n}<small>${d}</small></label>`).join('')}</fieldset>
+  <div class="campo"><label for="ftope">Tope de gasto de la semana</label><span class="u"><input id="ftope" name="tope" inputmode="numeric" autocomplete="off" maxlength="6" enterkeyhint="done" placeholder="Sin tope" value="${act.tope || ''}" aria-describedby="dtope ferr"><i>€</i></span><p class="error" id="ferr" role="alert"></p><p class="suave" id="dtope">El menú se hace para que la lista no lo pase. Las calorías y los macros cuadran igual.${s && !s.compra.veces && M.gasto(e, cat, s) ? ` La lista de ahora son unos ${eur(M.gasto(e, cat, s) + M.gastoExtra(e, cat))}.` : ''}</p></div>
   <fieldset style="border:0;padding:0;min-width:0"><legend style="padding:0;margin-bottom:8px"><h3>¿Qué días son distintos?</h3></legend><div class="rejilla"><span></span><b>Comida</b><b>Cena</b>${M.DIAS.map((d, i) => i < ini ? '' : `<b>${d}</b>${['C', 'N'].map(m => `<select name="s${i}${m}" class="${act.sel[i + m] ? 'puesto' : ''}" aria-label="${m === 'C' ? 'Comida' : 'Cena'} del ${minus(d)}">${ops.map(([v, n]) => `<option value="${v}" ${(act.sel[i + m] || '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`).join('')}`).join('')}</div></fieldset>
   ${varios ? `<section><h3>¿Quién come en casa?</h3><p class="suave" style="margin-bottom:6px">Sale de lo que suele hacer cada uno. Lo que cambies aquí vale solo para esta semana.</p>${e.personas.map(x => `<details class="plega"><summary>${esc(nombre(x))}<small>${textoHorario(x, no[x.id])}</small></summary>${dHorario(no[x.id], ini, x.id)}</details>`).join('')}</section>` : ''}
   ${dEntrenos(yo().perfil.entrenos, varios ? '¿Qué días entrenas tú?' : undefined)}
@@ -576,7 +579,7 @@ function abreHilo() {
 }
 async function calcula(op, datos, aqui) {
   if (abreHilo()) {
-    const n = ++nCalc, r = await new Promise(ok => { esperan.set(n, ok); setTimeout(() => { if (esperan.delete(n)) ok(null); }, 12000); hilo.postMessage({ n, op, datos: JSON.parse(JSON.stringify(datos)) }); });
+    const n = ++nCalc, r = await new Promise(ok => { esperan.set(n, ok); setTimeout(() => { if (esperan.delete(n)) ok(null); }, datos.opc?.tope ? 60000 : 12000); hilo.postMessage({ n, op, datos: JSON.parse(JSON.stringify(datos)) }); });
     if (r?.mal) throw new Error(r.mal); if (r) return r.bien;
   }
   await new Promise(ok => setTimeout(ok, 30)); // que se vea el botón cambiar antes de calcular
@@ -880,10 +883,13 @@ document.addEventListener('submit', async ev => {
     const d = new FormData(f), sel = {}, fuera = {}, estilo = {}, l = f.dataset.l, ini = l === lunesHoy() ? diaHoy() : 0, no = {};
     M.DIAS.forEach((_, i) => ['C', 'N'].forEach(m => { const v = d.get(`s${i}${m}`); if (!v) return; sel[i + m] = v; if (v === 'fuera') fuera[i + m] = 1; else estilo[i + m] = v; }));
     if (familia()) for (const x of e.personas) for (const k in leeHorario(d, ini, x.id)) (no[k] ??= {})[x.id] = 1;
+    const tt = String(d.get('tope') || '').replace(/[\s€]/g, '').replace(',', '.'), tope = tt ? Math.floor(Number(tt)) : 0;
+    if (tt && !(tope >= TOPE[0] && tope <= TOPE[1])) { $('#ferr', f).textContent = 'Escribe un tope entre 10 y 2.000 €, o déjalo vacío.'; return $('#ftope', f).focus(); }
     const antes = JSON.stringify(e);
-    try { yo().perfil.entrenos = M.DIAS.map((_, i) => d.has('e' + i) ? 1 : 0); await mientras($('[form=fplan]', panel), () => creaSemana(l, { modo: d.get('modo'), quierePrep: !!d.get('prep'), fuera, estilo, no })); } catch { e = JSON.parse(antes); fijaPerfiles(); return aviso(familia() ? 'Con los gustos de todos no sale un menú completo. Pasad algún alimento de «Nunca» a «Poco» o quitad el «No» a algún plato.' : 'Con tus gustos no sale un menú completo. Pasa algún alimento de «Nunca» a «Poco» o quita el «No» a algún plato.'); }
-    e.ultima = { modo: d.get('modo'), quierePrep: !!d.get('prep'), sel };
-    const v = version; guarda(); cierra(); semVista = l; ir('semana'); aviso('Menú listo, con su lista de la compra', 'Deshacer', () => deshaz(antes, v)); return;
+    try { yo().perfil.entrenos = M.DIAS.map((_, i) => d.has('e' + i) ? 1 : 0); await mientras($('[form=fplan]', panel), () => creaSemana(l, { modo: d.get('modo'), quierePrep: !!d.get('prep'), fuera, estilo, no, ...(tope ? { tope } : {}) })); } catch { e = JSON.parse(antes); fijaPerfiles(); return aviso(familia() ? 'Con los gustos de todos no sale un menú completo. Pasad algún alimento de «Nunca» a «Poco» o quitad el «No» a algún plato.' : 'Con tus gustos no sale un menú completo. Pasa algún alimento de «Nunca» a «Poco» o quita el «No» a algún plato.'); }
+    e.ultima = { modo: d.get('modo'), quierePrep: !!d.get('prep'), sel, ...conTope(tope) };
+    const v = version, sale = M.gasto(e, cat, semana(l)) + M.gastoExtra(e, cat); guarda(); cierra(); semVista = l; ir('semana');
+    aviso(!tope ? 'Menú listo, con su lista de la compra' : sale <= tope + .005 ? `Menú listo: la lista son unos ${eur(sale)}, dentro de tu tope` : `Con ${enEuros(tope)} no llega. Lo más barato que he encontrado son unos ${eur(sale)}`, 'Deshacer', () => deshaz(antes, v)); return;
   }
   if (f.id === 'fdatos') { const x = persona(f.dataset.q), r = leeDatos(f); if (!x || !r) return; const era = !!x.perfil.simple; cierra(); cambia(() => { aplicaDatos(x, r); return recalcula(); }, conMenu('Datos guardados')); if (era && !r.simple) A.objetivo({ q: x.id }); }
   if (f.id === 'fobj') { const x = persona(f.dataset.q), r = leeObj(f); if (!x || malObj(f)) return; cierra(); cambia(() => { x.perfil = ponObj(x.perfil, r); return recalcula(); }, conMenu(x.perfil.simple ? 'Dieta guardada' : 'Objetivo guardado')); }
