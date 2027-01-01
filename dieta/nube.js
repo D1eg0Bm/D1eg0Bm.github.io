@@ -146,12 +146,15 @@ export function creaNube(api) {
     const r = estadoDe(remoto), fresco = servidos.size === 4, viejo = deAntes(remoto); if (!r.personas.length) return;
     const pasar = viejo['casa/despensa'] || viejo['casa/compras'];
     if (pasar && !fresco) return; // la despensa y la lista de versiones de antes se pasan con lo último, no con una copia
+    const mia = api.perdido() ? null : JSON.parse(JSON.stringify(api.yo() || null));
     if (!api.pon(r)) return;
     base = docsDe(api.estado());
     if (pasar) for (const p in viejo) if (viejo[p]) base[p] = Object.fromEntries(Object.entries(base[p]).filter(([, v]) => Object.keys(v).length).map(([k]) => [k, {}]));
     fiable = true; guardaLocal(BASE, base);
     if (api.compon() || pasar) sube(api.estado()); // dos cambios a la vez: las cantidades se vuelven a calcular
     if (tareaDia && (fresco || vencido)) haceDia(fresco);
+    // Si desde otro móvil han quitado a quien usa este, se pregunta: no pasa a ser otra persona sin más
+    if (fresco && api.perdido() && !panelEleccion) { previo = mia || previo || guardado(); guardado(previo); pQuienEres(previo?.nombre ? `${previo.nombre} ya no está en la familia` : 'Quien usaba este móvil ya no está en la familia'); }
   }
   // Lo que se hace solo al cambiar de día (descontar lo comido) espera a tener lo último de la familia: con datos de ayer, pisaría lo que hayan tocado los demás.
   // Si no hay conexión, se hace solo en este móvil y se repite al volver
@@ -219,11 +222,15 @@ export function creaNube(api) {
     const hay = api.estado().personas.length > 0;
     abre('Entrar con un código', `<form id="funirse" novalidate style="display:grid;gap:16px"><div class="campo"><label for="fcod">Código de tu familia</label><input id="fcod" name="c" class="cod" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="400" enterkeyhint="go"></div><p class="error" id="ferr" role="alert"></p>${hay ? '<p class="nota-b">Lo que hay en este móvil se cambia por lo de tu familia. Podrás llevarte tus datos y tus gustos.</p>' : ''}</form>`, '<button type="submit" form="funirse" class="b">Entrar</button>');
   }
-  function pQuienEres() {
+  let motivo = '';
+  // Sus datos se guardan hasta que elija, aunque cierre la app antes
+  const PREVIO = 'mydiet.previo', guardado = x => { try { if (x === undefined) return JSON.parse(localStorage.getItem(PREVIO)); if (x) localStorage.setItem(PREVIO, JSON.stringify(x)); else localStorage.removeItem(PREVIO); } catch {} return null; };
+  function pQuienEres(t = motivo) {
+    motivo = t;
     const ya = ligadas(), gente = [...api.estado().personas].sort((a, b) => ya.has(a.id) - ya.has(b.id)); // quien ya entró (en Safari, u otro móvil) puede volver a elegirse
-    abre('¿Quién eres?', `<p class="suave">Así cada uno ve su ración y sus desayunos.</p><ul class="filas" style="margin-top:12px">${gente.map(p => `<li><button type="button" class="fila" data-n="soy" data-q="${p.id}">${api.cara(p)}<span><b>${esc(p.nombre || 'Sin nombre')}</b>${ya.has(p.id) ? '<small>Ya ha entrado desde otro sitio</small>' : ''}</span>${ico('sigue')}</button></li>`).join('')}
-      ${previo ? `<li><button type="button" class="fila" data-n="traer"><span class="redondo">${ico('mas')}</span><span><b>Soy nuevo en la familia</b><small>Con mis datos y mis gustos de este móvil</small></span>${ico('sigue')}</button></li>` : ''}
-      <li><button type="button" class="fila" data-n="nuevo"><span class="redondo">${ico('mas')}</span><span><b>${previo ? 'Empezar de cero' : 'Soy nuevo en la familia'}</b><small>Pondrás tus datos y tus gustos</small></span>${ico('sigue')}</button></li></ul>`);
+    abre('¿Quién eres?', `${motivo ? `<p>${esc(motivo)}: se ha quitado desde otro móvil. Elige quién usa este.</p>` : ''}<p class="suave">Así cada uno ve su ración y sus desayunos.</p><ul class="filas" style="margin-top:12px">${gente.map(p => `<li><button type="button" class="fila" data-n="soy" data-q="${p.id}">${api.cara(p)}<span><b>${esc(p.nombre || 'Sin nombre')}</b>${ya.has(p.id) ? '<small>Ya ha entrado desde otro sitio</small>' : ''}</span>${ico('sigue')}</button></li>`).join('')}
+      ${previo ? `<li><button type="button" class="fila" data-n="traer"><span class="redondo">${ico('mas')}</span><span><b>${motivo ? 'Volver a entrar' : 'Soy nuevo en la familia'}</b><small>Con mis datos y mis gustos de este móvil</small></span>${ico('sigue')}</button></li>` : ''}
+      <li><button type="button" class="fila" data-n="nuevo"><span class="redondo">${ico('mas')}</span><span><b>${previo && !motivo ? 'Empezar de cero' : motivo ? 'Soy otra persona' : 'Soy nuevo en la familia'}</b><small>Pondrás tus datos y tus gustos</small></span>${ico('sigue')}</button></li></ul>`);
     panelEleccion = true;
   }
   let panelEleccion = false;
@@ -246,12 +253,12 @@ export function creaNube(api) {
       abre('Sacar este móvil', '<p>Este móvil deja de compartir con la familia y sigue con lo que tiene ahora. Los demás siguen igual.</p>', '<button type="button" class="b sec" data-n="panel">Cancelar</button><button type="button" class="b" data-n="salirsi" style="background:var(--mal);color:var(--fondo)">Sacarlo</button>');
     },
     salirsi: async (d, b) => { await ocupa(b, 'Saliendo…', salir); cierra(); api.pinta(); aviso('Este móvil ya no comparte con la familia'); },
-    soy: d => { api.ponYo(d.q); soy(d.q); panelEleccion = false; cierra(); api.listo(); aviso(`Hola, ${api.estado().personas.find(p => p.id === d.q)?.nombre || ''}`); },
+    soy: d => { api.ponYo(d.q); soy(d.q); panelEleccion = false; motivo = ''; guardado(null); cierra(); api.listo(); aviso(`Hola, ${api.estado().personas.find(p => p.id === d.q)?.nombre || ''}`); },
     traer: () => {
       if (!previo.nombre) return abre('Tu nombre', `<form id="fnomtraer" novalidate style="display:grid;gap:16px"><p class="suave">Así sabrá tu familia de quién es cada ración.</p><div class="campo"><label for="fnf">Tu nombre</label><input id="fnf" name="n" autocomplete="given-name" autocapitalize="words" maxlength="24"></div><p class="error" id="ferr" role="alert"></p></form>`, '<button type="submit" form="fnomtraer" class="b">Entrar</button>');
-      const p = previo; previo = null; panelEleccion = false; cierra(); api.traer(p);
+      const p = previo; previo = null; panelEleccion = false; motivo = ''; guardado(null); cierra(); api.traer(p);
     },
-    nuevo: () => { previo = null; panelEleccion = false; cierra(); api.alta(); }
+    nuevo: () => { previo = null; panelEleccion = false; motivo = ''; guardado(null); cierra(); api.alta(); }
   };
   document.addEventListener('click', ev => { const b = ev.target.closest('[data-n]'); if (b && acciones[b.dataset.n]) acciones[b.dataset.n](b.dataset, b); });
   document.addEventListener('submit', async ev => {

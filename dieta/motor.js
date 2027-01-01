@@ -226,6 +226,7 @@ export function coste(e, cat, asig, ctx) {
 const racionesMedias = (perfil, subs) => { const o = objetivos(perfil), m = { kcal: o.kcal * .315, prot: o.prot * .34 }; return Object.fromEntries(RECETAS.filter(r => r.m.includes('C') || r.m.includes('N')).map(r => [r.id, raciones(r, m, subs[r.id])])); };
 // Calorías y macros de una persona en un día: lo que come en casa, lo que le toca y cada comida por separado
 export function macros(e, sem, q, dia) {
+  q = deEntonces(q, sumaDias(sem.lunes, dia));
   const comidas = MOMENTOS.map(m => { const h = huecoDe(sem, dia, m, q.id), x = h?.r && !h.fuera ? reparto(e, h, m, q.id).find(z => z.p.id === q.id) : null; return { m, h, n: x && nutre(x.ing) }; });
   const meta = metaDia(e, sem, q, dia), x = compensa(sem, q)[dia];
   if (x.cap) { let c = { kcal: 0, prot: 0, hid: 0, grasa: 0 }; for (const y of comidas) if (y.n && esCapricho(y.h)) { const o = objetivoHueco(q.perfil, dia, y.m); for (const k in c) c[k] += o[k]; } c = mueve(c, x.quita + x.sube); for (const k in c) meta[k] += c[k]; }
@@ -262,6 +263,9 @@ const precio = (cat, r) => r.ing.reduce((t, i) => { const p = cat.productos[cat.
 export const compartido = m => m === 'C' || m === 'N';
 export const idNueva = () => { const a = new Uint8Array(6); crypto.getRandomValues(a); return [...a].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x & 31]).join(''); };
 export const nuevaPersona = (nombre = '', perfil = null) => ({ id: idNueva(), nombre, perfil, gustos: {}, notas: {}, fuera: {} });
+// Cuando alguien cambia de objetivo o de datos, los días de antes se siguen midiendo con lo que tenía entonces.
+// hist: [{ f: el día del cambio, p: el perfil que valía hasta la víspera }]
+export const deEntonces = (q, f) => { let x = null; for (const y of q.hist || []) if (y.f > f && (!x || y.f < x.f)) x = y; return x ? { ...q, perfil: x.p } : q; };
 export const personaDe = (e, id) => e.personas.find(p => p.id === id);
 export function hueco(r = null, est = '') { return { r, est, fuera: false, no: {}, hecho: 0, subs: {}, postre: null, por: {}, base: {}, ing: {} }; }
 export const huecoDe = (sem, dia, m, p) => compartido(m) ? sem.dias[dia][m] : sem.dias[dia][m][p];
@@ -271,6 +275,10 @@ export const todos = sem => sem.dias.flatMap((d, dia) => MOMENTOS.flatMap(m => c
 export const comen = (e, h, m, p) => h.fuera ? [] : compartido(m) ? e.personas.filter(q => !h.no?.[q.id]) : e.personas.filter(q => q.id === p);
 const sitio = (e, h, dia, m, p) => { const quien = comen(e, h, m, p).map(q => q.id); return { dia, m, est: h.est, quien, aus: compartido(m) ? e.personas.map(q => q.id).filter(id => !quien.includes(id)) : [] }; };
 export const stockTotal = e => { const t = {}; for (const l of e.stock) t[l.k] = (t[l.k] || 0) + l.g; return t; };
+// Lo que ya tienen pedido las otras semanas. Manda la que va antes; una sin comprar no le quita nada a otra ya comprada.
+// Con «todas», también cuenta lo que se ha comprado para una semana posterior: eso no está libre
+const reserva = (e, sem, todas) => { const t = {}; for (const s of Object.values(e.semanas)) { if (s.lunes === sem?.lunes) continue; const antes = sem && s.lunes < sem.lunes, si = antes ? s.compra.veces > 0 || !sem.compra.veces : s.compra.veces > 0 && (todas || !sem?.compra.veces); if (si) for (const [k, g] of Object.entries(necesidades(s))) t[k] = (t[k] || 0) + g; } return t; };
+const stockPara = (e, sem) => { const st = stockTotal(e), t = reserva(e, sem); for (const k in t) if (st[k]) st[k] = Math.max(0, st[k] - t[k]); return st; };
 const sumaIng = xs => { const t = {}; for (const x of xs) for (const k in x) t[k] = (t[k] || 0) + x[k]; return t; };
 // Lo que le toca a cada uno de lo que se cocina. Si al comprar se redondea al envase, se reparte igual.
 export function reparto(e, h, m, p) {
@@ -553,7 +561,7 @@ const real = h => { for (const por of Object.values(h.por)) for (const k in por)
 function recuadra(e, sem, dia) {
   const del = activos(sem).filter(x => x.dia === dia), pide = q => { const t = {}; for (const m of MOMENTOS) { const h = huecoDe(sem, dia, m, q.id); if (h?.r && !h.fuera && !h.hecho && h.por?.[q.id]) for (const [k, g] of Object.entries(h.por[q.id])) t[k] = (t[k] || 0) + g; } return t; };
   for (const x of del) real(x.h);
-  const st = stockTotal(e), nec = necesidades(sem), hay = {}; for (const k in st) hay[k] = st[k] - (nec[k] || 0);
+  const st = stockTotal(e), nec = necesidades(sem), otras = reserva(e, sem, true), hay = {}; for (const k in st) hay[k] = st[k] - (nec[k] || 0) - (otras[k] || 0);
   for (const q of e.personas) { const a = pide(q); cuadraDia(e, sem, q, dia, { hay }); const b = pide(q); for (const k in b) hay[k] = (hay[k] || 0) + (a[k] || 0) - b[k]; }
   for (const x of del) totales(x.h);
 }
@@ -580,7 +588,7 @@ export function ajustar(e, cat, sem, desde = 0) {
 }
 // Reparte cada envase entre los platos que lo usan: si compras 1 kg de pollo, se gasta 1 kg.
 function envasar(e, cat, sem) {
-  const nec = necesidades(sem, 'base'), st = stockTotal(e);
+  const nec = necesidades(sem, 'base'), st = stockPara(e, sem);
   for (const k in nec) {
     if (ALIMENTOS[k].ud) continue;
     const falta = nec[k] - (st[k] || 0);
@@ -601,7 +609,7 @@ function envasar(e, cat, sem) {
 
 // La lista es siempre lo que falta para el menú: necesidades menos lo que hay en casa.
 export function lista(e, cat, sem) {
-  const nec = necesidades(sem), st = stockTotal(e), out = [];
+  const nec = necesidades(sem), st = stockPara(e, sem), out = [];
   for (const k in nec) {
     if (sem.compra.omitidos?.[k]) continue;
     const falta = nec[k] - (st[k] || 0);
@@ -663,6 +671,14 @@ export function anadirExtra(e, cat, x) { // si ya estaba, uno más
 export function comprarExtra(e, cat, xs, dia) { // la comida que la app sabe cocinar pasa a la despensa; lo demás solo sale de la lista
   for (const x of xs) { const k = x.id && alimentoDe(cat, x.id); if (k) guardar(e, k, x.n * gramos(cat, k, x.id), dia, undefined, `e${dia}-${x.id}`); }
   e.extra = e.extra.filter(y => !xs.some(x => mismoExtra(x, y)));
+}
+// De una compra que llega por enlace, lo que aún no está guardado: si ya se ha comprado para esa semana, solo lo que sigue faltando.
+// Así se puede abrir el mismo enlace dos veces, o avisar dos veces de la misma lista, sin que se duplique nada
+export function sinGuardar(e, cat, sem, { items, extra, no }, dia) {
+  const primera = !!sem && !sem.compra.veces && items.length > 0, faltan = new Set(sem && !primera ? lista(e, cat, sem).map(x => x.k) : []);
+  const ya = x => x.id && e.stock.some(l => { const d = /^e(\d{4}-\d\d-\d\d)-(.+)$/.exec(l.u); return d && entre(d[1], dia) <= 7 && d[2].replace(/b+$/, '') === x.id; });
+  const its = sem ? items.filter(x => primera || faltan.has(x.k)) : [], ex = extra.filter(x => primera || e.extra.some(y => mismoExtra(x, y)) || !ya(x));
+  return { items: its, extra: ex, no: sem ? no.filter(k => primera || faltan.has(k)) : [], guardados: (sem ? items.length : 0) - its.length + extra.length - ex.length };
 }
 // ——— Toda la comida de la tienda (datos/tienda.json) se suma al catálogo. Solo los productos de porAlimento tienen nota y ficha completa
 const llano = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -738,14 +754,14 @@ export function congelar(e, k, g) {
   e.stock = e.stock.filter(l => l.g > 2);
   return hecho;
 }
-export function cocinado(e, sem, dia, m, p) { const h = huecoDe(sem, dia, m, p); if (!h || h.hecho || h.fuera || !h.r) return false; for (const [k, g] of Object.entries(h.ing)) consumir(e, k, g); h.hecho = 1; return true; }
+export function cocinado(e, sem, dia, m, p) { const h = huecoDe(sem, dia, m, p); if (!h || h.hecho || h.fuera || !h.r) return false; const st = stockTotal(e), otras = sem.compra.veces ? {} : reserva(e, sem); for (const [k, g] of Object.entries(h.ing)) consumir(e, k, Math.min(g, Math.max(0, (st[k] || 0) - (otras[k] || 0)))); h.hecho = 1; return true; }
 // Da por comidos los días que ya han pasado y los descuenta de la despensa. Devuelve si ha cambiado algo
 export function ponerAlDia(e, hoy) {
   let algo = false;
   for (const l of Object.keys(e.semanas).sort()) for (const x of todos(e.semanas[l])) if (sumaDias(l, x.dia) < hoy && cocinado(e, e.semanas[l], x.dia, x.m, x.p)) algo = true;
   return algo;
 }
-export const libre = (e, sem, salvo) => { const st = stockTotal(e), n = sem ? necesidades(sem, 'ing', salvo) : {}; const t = {}; for (const k in st) { const q = st[k] - (n[k] || 0); if (q > 2) t[k] = q; } return t; };
+export const libre = (e, sem, salvo) => { const st = stockTotal(e), n = sem ? necesidades(sem, 'ing', salvo) : {}, otras = reserva(e, sem, true); const t = {}; for (const k in st) { const q = st[k] - (n[k] || 0) - (otras[k] || 0); if (q > 2) t[k] = q; } return t; };
 
 // ——— Cambios de plato
 export function faltanPara(e, sem, ing, h) { const l = libre(e, sem, h); return Object.entries(ing).filter(([k, g]) => (l[k] || 0) < g * .85).map(([k]) => k); }
@@ -865,12 +881,18 @@ export function tareas(e, sem, dia) {
     for (const { h, dia: d } of usos) for (const k in h.ing) { const a = ALIMENTOS[k]; if (a.cong && a.pasillo !== 7 && a.vida < d - sem.inicio) t[k] = (t[k] || 0) + h.ing[k]; }
     for (const k in t) cong.push({ k, g: Math.round(t[k]) });
   }
-  if (sem.compra.veces) for (const { h, dia: d, m } of usos) if (d === dia + 1) for (const k in h.ing) {
+  return { cong, saca: descongela(e, sem, dia) };
+}
+// Lo que hay que pasar del congelador a la nevera para mañana. El domingo, para el lunes de la semana siguiente (sem puede no existir)
+export function descongela(e, sem, dia, lunes = sem?.lunes) {
+  const saca = [], domingo = dia === 6, s = domingo ? e.semanas[sumaDias(lunes, 7)] : sem; if (!s || (!domingo && !s.compra.veces)) return saca;
+  const antes = domingo && sem ? necesidades(sem) : {}; // lo fresco que aún se gasta hoy
+  for (const { h, dia: d, m } of activos(s)) if (d === (dia + 1) % 7) for (const k in h.ing) {
     const a = ALIMENTOS[k]; if (['verdura', 'fruta', 'hoja'].includes(a.g)) continue;
-    const fresco = e.stock.filter(l => l.k === k && !l.cong).reduce((s, l) => s + l.g, 0), hielo = e.stock.some(l => l.k === k && l.cong);
-    if (hielo && fresco < h.ing[k] * .9) saca.push({ k, g: h.ing[k], m });
+    const de = c => e.stock.filter(l => l.k === k && !!l.cong === c).reduce((t, l) => t + l.g, 0), hoy = antes[k] || 0, fresco = Math.max(0, de(false) - hoy), hielo = de(true) - Math.max(0, hoy - de(false));
+    if (hielo > 2 && fresco < h.ing[k] * .9) saca.push({ k, g: h.ing[k], m });
   }
-  return { cong, saca };
+  return saca;
 }
 // Marca de un plato para una persona: -1 «No», 1 «Me gusta», 2 «Top», 0 sin marcar
 export const PLATO = { [-1]: 'No', 1: 'Me gusta', 2: 'Top' };

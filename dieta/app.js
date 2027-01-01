@@ -8,7 +8,7 @@ import { creaTienda } from './tienda.js';
 import { creaProbar, sinMarcar, marcados } from './probar.js';
 import { creaNube, canon } from './nube.js';
 import { creaContador, DIETAS, PROT, comeAsi, pideMacros, ponGramos, textoRitmo, mandoRitmo, mueveRitmo, cifrasDe } from './pcontador.js';
-import { limpiaDiario } from './contador.js';
+import { limpiaDiario, GUARDA } from './contador.js';
 import { creaProgreso } from './pprogreso.js';
 import * as V from './privado.js';
 import { MINUTOS, tendencia, ritmoDe, conRitmo } from './nutricion.js';
@@ -21,7 +21,17 @@ let cat, e, pest = 'hoy', semVista = null, abierto = null, nube = null, enAlta =
 
 // ——— Datos guardados en este dispositivo
 const lee = () => { try { return limpia(JSON.parse(localStorage.getItem(CLAVE))); } catch { return null; } };
+// Al cambiar de objetivo o de datos se guarda lo que valía hasta ayer, para no cambiar las cuentas de los días pasados
+const llano = p => { const { pesos, revisa, previo, ...x } = p; return canon(x); };
+let perfiles = {};
+const fijaPerfiles = () => { perfiles = Object.fromEntries(e.personas.map(q => [q.id, llano(q.perfil)])); };
+const apuntaPerfiles = () => {
+  const f = hoy(), viejo = M.sumaDias(f, -GUARDA);
+  for (const q of e.personas) { const a = perfiles[q.id]; if (a && a !== llano(q.perfil) && !q.hist?.some(x => x.f === f)) q.hist = [...(q.hist || []).filter(x => x.f > viejo), { f, p: { ...JSON.parse(a), pesos: [] } }]; }
+  fijaPerfiles();
+};
 const guarda = (sube = true) => {
+  apuntaPerfiles();
   M.ordenar(e); for (const [l, s] of Object.entries(e.semanas)) if (l >= lunesHoy()) M.sella(e, s);
   try { localStorage.setItem(CLAVE, JSON.stringify(e)); } catch { aviso('No se ha podido guardar. Libera espacio en el móvil.'); }
   if (sube) nube?.sube(e);
@@ -34,7 +44,7 @@ function pasaElDia() {
 // Los platos marcados con «No» salen también de las semanas ya hechas
 const quitaNo = () => Object.entries(e.semanas).flatMap(([l, s]) => l >= lunesHoy() ? M.quitaNo(e, cat, s, l === lunesHoy() ? diaHoy() : 0) : []);
 const enSuSitio = xs => { const ys = [...new Set(xs.map(x => POR_ID[x[1]].nombre))]; return ys.length > 2 ? `${ys.length} platos nuevos en su lugar` : `En su lugar, ${ys.map(minus).join(' y ')}`; };
-const marcaPlato = (id, v) => cambia(() => { M.marcar(yo(), id, v); return v < 0 ? quitaNo() : []; }, xs => v < 0 ? `No volverá a salir${familia() ? ' cuando comas en casa' : ''}. ${xs.length ? enSuSitio(xs) : ''}`.trim() : `${POR_ID[id].nombre}: ${v > 1 ? 'saldrá más a menudo' : 'seguirá saliendo'}`);
+const marcaPlato = (id, v) => cambia(() => { M.marcar(yo(), id, v); return v < 0 ? quitaNo() : []; }, xs => v < 0 ? `No volverá a salir${familia() ? ' cuando comas en casa' : ''}. ${xs.length ? enSuSitio(xs) : ''}`.trim() : `${POR_ID[id].nombre}: ${v > 1 ? 'saldrá más a menudo' : v ? 'seguirá saliendo' : 'sin marcar'}`);
 // Si han llegado mezclados dos cambios hechos a la vez, o la semana es de una versión anterior, se recalculan las cantidades. Devuelve si ha hecho falta
 function compon() {
   let algo = false;
@@ -46,7 +56,7 @@ function compon() {
 function ponRemoto(o, unir) {
   const n = limpia(o); if (!n?.personas.length) return false;
   if (canon(n) === canon(e)) return true;
-  e = n; version++; try { localStorage.setItem(CLAVE, JSON.stringify(e)); } catch {}
+  e = n; fijaPerfiles(); version++; try { localStorage.setItem(CLAVE, JSON.stringify(e)); } catch {}
   if (!enAlta && !unir) pinta();
   return true;
 }
@@ -57,7 +67,7 @@ const elige = (x, ops, d) => ops.includes(x) ? x : d;
 function limpiaPerfil(p) {
   if (!p || typeof p !== 'object') return null;
   const entrenos = [0, 1, 2, 3, 4, 5, 6].map(i => p.entrenos?.[i] ? 1 : 0), sexo = elige(p.sexo, ['h', 'm', 'x'], 'x');
-  if (p.simple) return { simple: elige(p.simple, ['p', 'n', 'g'], 'n'), sexo, edad: num(p.edad, 14, 100, 40), actividad: elige(p.actividad, ['poca', 'media', 'alta'], 'media'), entrenos, pesos: [], ...(tiene(DIETAS, p.dieta) ? { dieta: p.dieta } : {}), ...(tiene(PROT, p.prot) ? { prot: p.prot } : {}) };
+  if (p.simple) return { simple: elige(p.simple, ['p', 'n', 'g'], 'n'), sexo, edad: num(p.edad, 14, 100, 40), actividad: elige(p.actividad, ['poca', 'media', 'alta'], 'media'), entrenos, pesos: [], ...(tiene(DIETAS, p.dieta) ? { dieta: p.dieta } : {}), ...(tiene(PROT, p.prot) ? { prot: p.prot } : {}), ...(p.previo && typeof p.previo === 'object' ? { previo: limpiaPerfil({ ...p.previo, simple: '' }) } : {}) };
   return { sexo, edad: num(p.edad, 14, 100, 30), altura: num(p.altura, 120, 230, 170), peso: num(p.peso, 35, 250, 70), objetivo: elige(p.objetivo, ['perder', 'mantener', 'ganar', 'recomponer'], 'mantener'), actividad: elige(p.actividad, ['poca', 'media', 'alta'], 'media'), entrenos, pesos: (Array.isArray(p.pesos) ? p.pesos : []).filter(x => F.test(x?.f) && num(x.kg, 35, 250, 0)).slice(-500),
     // Lo que se pregunta para afinar: el ritmo, los entrenos, la dieta, la grasa corporal y el gasto ya medido
     ...(['suave', 'medio', 'rapido'].includes(p.ritmo) ? { ritmo: p.ritmo } : {}), ...(['fuerza', 'mixto', 'cardio'].includes(p.tipo) ? { tipo: p.tipo } : {}), ...(MINUTOS.includes(p.minutos) ? { minutos: p.minutos } : {}), ...(tiene(DIETAS, p.dieta) ? { dieta: p.dieta } : {}), ...(num(p.grasa, 3, 60, 0) ? { grasa: Number(p.grasa) } : {}),
@@ -71,7 +81,8 @@ const limpiaGustos = (g, max) => Object.fromEntries(Object.keys(g || {}).filter(
 const limpiaNotas = n => Object.fromEntries(Object.keys(n || {}).filter(k => tiene(POR_ID, k)).map(k => [k, num(n[k], -3, 3, 0)]));
 function limpiaPersona(x) {
   if (!x || !ID.test(x.id)) return null;
-  return { id: x.id, nombre: String(x.nombre ?? '').replace(/\s+/g, ' ').trim().slice(0, 24), perfil: limpiaPerfil(x.perfil), gustos: limpiaGustos(x.gustos, 4), notas: limpiaNotas(x.notas), fuera: Object.fromEntries(Object.keys(x.fuera || {}).filter(k => /^[0-6][CN]$/.test(k) && x.fuera[k]).map(k => [k, 1])), ...(x.diario ? { diario: limpiaDiario(x.diario) } : {}) };
+  const hist = (Array.isArray(x.hist) ? x.hist : []).filter(y => F.test(y?.f) && y.p && typeof y.p === 'object').slice(-GUARDA).map(y => ({ f: y.f, p: limpiaPerfil({ ...y.p, pesos: [] }) }));
+  return { id: x.id, nombre: String(x.nombre ?? '').replace(/\s+/g, ' ').trim().slice(0, 24), perfil: limpiaPerfil(x.perfil), gustos: limpiaGustos(x.gustos, 4), notas: limpiaNotas(x.notas), fuera: Object.fromEntries(Object.keys(x.fuera || {}).filter(k => /^[0-6][CN]$/.test(k) && x.fuera[k]).map(k => [k, 1])), ...(x.diario ? { diario: limpiaDiario(x.diario) } : {}), ...(hist.length ? { hist } : {}) };
 }
 const ing = x => Object.fromEntries(Object.entries(x || {}).filter(([k, g]) => tiene(ALIMENTOS, k) && num(g, .1, 5000, 0)));
 const marcas = (x, ok) => Object.fromEntries(Object.keys(x || {}).filter(k => ok(k) && x[k]).map(k => [k, 1]));
@@ -115,7 +126,7 @@ function cambia(fn, texto, alDeshacer) {
   return r;
 }
 // Si mientras tanto ha cambiado algo otra persona, deshacer pisaría su cambio
-function deshaz(antes, v) { if (v !== version) return aviso('Ya no se puede deshacer: alguien de tu familia ha cambiado algo.'); e = JSON.parse(antes); guarda(); pinta(); if (abierto) abierto(); }
+function deshaz(antes, v) { if (v !== version) return aviso('Ya no se puede deshacer: alguien de tu familia ha cambiado algo.'); e = JSON.parse(antes); fijaPerfiles(); guarda(); pinta(); if (abierto) abierto(); }
 
 // ——— Tiempo
 const hoy = () => M.iso(new Date()), lunesHoy = () => M.lunesDe(hoy()), diaHoy = () => M.entre(lunesHoy(), hoy());
@@ -173,22 +184,27 @@ function pinta() {
 }
 const probar = creaProbar({ app, estado: () => yo(), guarda, fi: (k, tam) => fi(k, tam), volver: () => { const xs = quitaNo(); if (xs.length) { guarda(); aviso(enSuSitio(xs).replace('En su lugar', 'He quitado del menú lo que no quieres. En su lugar')); } ir('perfil'); $('[data-a=probar]', app).focus({ preventScroll: true }); } });
 const contador = creaContador({ app, panel, abre: (...a) => abre(...a), cierra: () => cierra(), datos: () => e, yo, persona, nombre, ligada: id => ligada(id), cambia, ir: p => { ir(p); $('h1', app).tabIndex = -1; $('h1', app).focus({ preventScroll: true }); }, dibuja: h => dibuja(h, MINI), fi: k => fi(k, 'chica'), pinta, verPlato: (dia, m, p) => pPlato(dia, m, M.compartido(m) ? undefined : p), recalcula: () => recalcula() });
-const progreso = creaProgreso({ app, panel, abre: (...a) => abre(...a), cierra: () => cierra(), datos: () => e, yo, persona, nombre, ligada: id => ligada(id), cambia, ir: p => { ir(p); $('h1', app).tabIndex = -1; $('h1', app).focus({ preventScroll: true }); }, pinta, recalcula: () => recalcula(), verDia: (f, q) => contador.abreEn(f, q) });
+const progreso = creaProgreso({ app, panel, abre: (...a) => abre(...a), cierra: () => cierra(), datos: () => e, yo, persona, nombre, ligada: id => ligada(id), cambia, ir: p => { ir(p); $('h1', app).tabIndex = -1; $('h1', app).focus({ preventScroll: true }); }, pinta, recalcula: () => recalcula(), conMenu: t => conMenu(t), verDia: (f, q) => contador.abreEn(f, q) });
 function ir(p) { const de = pest; pest = p; enAlta = false; pinta(); scrollTo(0, 0); if (de === 'probar') nube?.alCerrar(); }
 
 const cap = h => M.esCapricho(h) ? ', capricho' : '';
+const yaPaso = dia => M.sumaDias(vista(), dia) < hoy();
 const filaPlato = (h, dia, m, pre, p) => {
-  if (h.fuera) return `<button type="button" class="fila" data-a="vuelvo" ${juega(dia, m, p)}><span class="hueco">${ico('fuera')}</span><span><b>Fuera de casa</b><small>${pre}. Toca si al final comes en casa</small></span></button>`;
+  if (h.fuera) return `<button type="button" class="fila" data-a="vuelvo" ${juega(dia, m, p)}><span class="hueco">${ico('fuera')}</span><span><b>Fuera de casa</b><small>${pre}. ${yaPaso(dia) ? 'Toca para apuntar lo que comiste' : 'Toca si al final comes en casa'}</small></span></button>`;
   return `<button type="button" class="fila ${h.hecho ? 'hecho' : ''}" data-a="plato" ${juega(dia, m, p)}>${dibuja(h)}<span><b>${esc(M.nombrePlato(h))}</b><small>${pre}${cap(h)}${h.hecho ? ', hecho' : `, ${POR_ID[h.r].min} min`}</small></span></button>`;
 };
 const planificarNota = (l, texto) => `<div class="nota-b"><p><b>${texto}</b></p><button type="button" class="b" data-a="planificar" data-l="${l}">Planificar la semana</button></div>`;
 
+const aPunto = ({ cong = [], saca = [] }) => {
+  const li = [...cong.map(x => `Al llegar de la compra, congela ${M.conNombre(x.k, x.g)}.`), ...saca.map(x => `Pasa a la nevera ${M.conNombre(x.k, x.g)} para ${{ C: 'la comida', N: 'la cena', D: 'el desayuno', M: 'la merienda' }[x.m]} de mañana.`)];
+  return li.length ? `<section><h2>Para tenerlo a punto</h2><ul class="filas">${li.map(x => `<li class="tarea">${ico('frio')}<span>${esc(x)}</span></li>`).join('')}</ul></section>` : '';
+};
 function vHoy() {
   const s = semana(), i = diaHoy(), sig = M.sumaDias(lunesHoy(), 7), falta = !semana(sig);
   const fechaHoy = M.fecha(hoy()).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
   if (!s) {
     const prox = semana(sig);
-    return `<header><h1>Hoy</h1><p class="suave cuando">${fechaHoy}</p></header><article class="mesa"><div class="txt"><h2>${prox ? 'Tu menú empieza el lunes' : 'Esta semana está sin planificar'}</h2><p class="suave">${prox ? 'Ya puedes ver la semana y la lista de la compra.' : 'Dinos qué días comes en casa y sale el menú con la compra.'}</p>${prox ? '<button type="button" class="b" data-pest="semana">Ver la semana</button>' : `<button type="button" class="b" data-a="planificar" data-l="${lunesHoy()}">Planificar la semana</button>`}</div></article>${contador.tarjeta()}${contador.revision()}`;
+    return `<header><h1>Hoy</h1><p class="suave cuando">${fechaHoy}</p></header><article class="mesa"><div class="txt"><h2>${prox ? 'Tu menú empieza el lunes' : 'Esta semana está sin planificar'}</h2><p class="suave">${prox ? 'Ya puedes ver la semana y la lista de la compra.' : 'Dinos qué días comes en casa y sale el menú con la compra.'}</p>${prox ? '<button type="button" class="b" data-pest="semana">Ver la semana</button>' : `<button type="button" class="b" data-a="planificar" data-l="${lunesHoy()}">Planificar la semana</button>`}</div></article>${contador.tarjeta()}${contador.revision()}${i === 6 ? aPunto({ saca: M.descongela(e, null, i, lunesHoy()) }) : ''}`;
   }
   const d = s.dias[i], hora = new Date().getHours();
   const orden = hora < 11 ? 'DCMN' : hora < 17 ? 'CMN' : hora < 20 ? 'MN' : 'N';
@@ -196,13 +212,10 @@ function vHoy() {
   const t = M.tareas(e, s, i), avs = [];
   if (i === 6 && falta) avs.push(planificarNota(sig, 'Es domingo: toca preparar la semana que viene.'));
   const pend = M.lista(e, cat, s);
-  if (pend.length && i < 6) avs.push(`<button type="button" class="fila suelta" data-pest="lista"><span class="redondo">${ico('lista')}</span><span><b>${s.compra.veces ? `Faltan ${pend.length} productos` : 'La compra está pendiente'}</b><small>${s.compra.veces ? 'Son para platos que has cambiado' : `${pend.length} productos, unos ${eur(pend.reduce((a, x) => a + x.coste, 0))}`}</small></span></button>`);
-  const li = [];
-  for (const x of t.cong) li.push(`Al llegar de la compra, congela ${M.conNombre(x.k, x.g)}.`);
-  for (const x of t.saca) li.push(`Pasa a la nevera ${M.conNombre(x.k, x.g)} para ${x.m === 'C' ? 'la comida' : x.m === 'N' ? 'la cena' : 'el desayuno'} de mañana.`);
-  if (li.length) avs.push(`<section><h2>Para tenerlo a punto</h2><ul class="filas">${li.map(x => `<li class="tarea">${ico('frio')}<span>${esc(x)}</span></li>`).join('')}</ul></section>`);
+  if (pend.length && i < 6) avs.push(`<button type="button" class="fila suelta" data-pest="lista"><span class="redondo">${ico('lista')}</span><span><b>${s.compra.veces ? pend.length === 1 ? 'Falta 1 producto' : `Faltan ${pend.length} productos` : 'La compra está pendiente'}</b><small>${s.compra.veces ? 'Son para platos que has cambiado' : `${pend.length} ${pend.length === 1 ? 'producto' : 'productos'}, unos ${eur(pend.reduce((a, x) => a + x.coste, 0))}`}</small></span></button>`);
+  avs.push(aPunto(t));
   const nuevos = sinMarcar(yo(), true);
-  if (nuevos && marcados(yo(), true) < 20) avs.push(`<button type="button" class="fila suelta" data-a="probar"><span class="redondo">${ico('corazon')}</span><span><b>${nuevos} platos nuevos por marcar</b><small>Los Top salen más, y los que no quieras, nunca</small></span>${ico('sigue')}</button>`);
+  if (nuevos && marcados(yo(), true) < 20) avs.push(`<button type="button" class="fila suelta" data-a="probar"><span class="redondo">${ico('corazon')}</span><span><b>${nuevos} ${nuevos === 1 ? 'plato nuevo' : 'platos nuevos'} por marcar</b><small>Los Top salen más, y los que no quieras, nunca</small></span>${ico('sigue')}</button>`);
   const mom = m ? M.NOMBRE_MOMENTO[m] : '';
   const resto = M.MOMENTOS.filter(x => x !== m && (H(d, x).r || H(d, x).fuera));
   const mini = x => { const q = H(d, x), fuera = q.fuera || !meToca(q, x); return `<li><button type="button" class="mini ${q.hecho ? 'hecho' : ''}" data-a="${q.fuera ? 'vuelvo' : 'plato'}" ${juega(i, x)}>${q.fuera ? `<span class="hueco">${ico('fuera')}</span>` : dibuja(q, MINI)}<small>${M.NOMBRE_MOMENTO[x]}${q.fuera ? '' : cap(q)}${q.hecho ? ', hecho' : fuera && !q.fuera ? ', comes fuera' : ''}</small><b>${q.fuera ? 'Fuera de casa' : esc(M.nombrePlato(q))}</b></button></li>`; };
@@ -215,7 +228,7 @@ function vHoy() {
 
 const casilla = (h, dia, m, pasado) => {
   if (h.fuera && !h.r && pasado) return '';
-  if (h.fuera) return `<li><button type="button" class="fila casilla sin" data-a="vuelvo" ${juega(dia, m)}><span class="hueco">${ico('fuera')}</span><span><b>${familia() ? 'Nadie come en casa' : 'Fuera de casa'}</b><small>${M.NOMBRE_MOMENTO[m]}</small></span></button></li>`;
+  if (h.fuera) return `<li><button type="button" class="fila casilla sin" data-a="vuelvo" ${juega(dia, m)}><span class="hueco">${ico('fuera')}</span><span><b>${familia() ? 'Nadie come en casa' : 'Fuera de casa'}</b><small>${M.NOMBRE_MOMENTO[m]}${yaPaso(dia) ? '. Toca para apuntar lo que comiste' : ''}</small></span></button></li>`;
   const q = quienes(h, m, false);
   return `<li><button type="button" class="fila casilla ${h.hecho ? 'hecho' : ''}" data-a="plato" ${juega(dia, m)}>${dibuja(h)}<span><b>${esc(M.nombrePlato(h))}</b><small>${M.NOMBRE_MOMENTO[m]}${cap(h)}, ${h.hecho ? 'hecho' : h.est ? ESTILOS[h.est].toLowerCase() : `${POR_ID[h.r].min} min`}${q ? `, ${q}` : ''}</small></span></button></li>`;
 };
@@ -231,7 +244,7 @@ function vSemana() {
   <section>${s.dias.map((d, i) => { if (i < s.inicio && !d.C.r && !d.N.r) return ''; const f = M.sumaDias(l, i); return `<div class="dia" id="dia${i}"><h2 tabindex="-1">${M.DIAS[i]}${f === hoy() ? ', hoy' : ''}</h2><ul class="filas">${casilla(d.C, i, 'C', i < s.inicio)}${casilla(d.N, i, 'N', i < s.inicio)}</ul></div>`; }).join('')}</section>
   <section><h2>${familia() ? 'Tus desayunos y meriendas' : 'Desayunos y meriendas'}</h2><ul class="filas">${tramos('D')}${tramos('M')}</ul>
   ${otros.map(q => `<details class="plega"><summary>Los de ${esc(nombre(q))}</summary><ul class="filas">${tramos('D', q.id)}${tramos('M', q.id)}</ul></details>`).join('')}</section>
-  <p class="suave">Esta semana hay ${b.pescado} platos con pescado (${b.azul} de pescado azul), ${b.legumbre} con legumbre y ${b.roja || 'ninguno'} con carne roja.</p>
+  <p class="suave">Platos de esta semana: ${b.pescado || 'ninguno'} con pescado${b.azul ? ` (${b.azul} de pescado azul)` : ''}, ${b.legumbre || 'ninguno'} con legumbre y ${b.roja || 'ninguno'} con carne roja.</p>
   ${filaMacros(l === act ? diaHoy() : 0, l)}`;
 }
 
@@ -278,7 +291,7 @@ function desaparecidos(s, items) {
 }
 function vLista() {
   const l = vista(), s = semana(l), prox = l > hoy();
-  const mas = `<button type="button" class="b sec" data-a="mas">${ico('mas')}Añadir</button>`, botones = `<div class="botones"><button type="button" class="b" data-a="enviar" data-l="${l}">${ico('enviar')}Enviar la lista</button><button type="button" class="b sec" data-a="hecha" data-l="${l}">Compra hecha</button></div>`;
+  const mas = `<button type="button" class="b sec" data-a="mas">${ico('mas')}Añadir</button>`, botones = `<div class="botones"><button type="button" class="b" data-a="enviar" data-l="${l}">${ico('enviar')}Enviar la lista</button><button type="button" class="b sec" data-a="hecha" data-l="${l}">Compra hecha</button></div><button type="button" class="b tx" data-a="pegar">Me han mandado la compra hecha</button>`;
   if (!s) return `<header class="cab"><h1>Lista</h1>${mas}</header>${e.extra.length ? botones + extras() : ''}<div class="vacio"><span class="redondo gr">${ico('lista')}</span><p>La lista sale del menú. Planifica la semana y aparecerá aquí.</p><button type="button" class="b" data-a="planificar" data-l="${lunesHoy()}">Planificar la semana</button></div>`;
   const items = M.lista(e, cat, s), tot = items.reduce((a, x) => a + x.coste, 0) + e.extra.reduce((a, x) => a + (cat.productos[x.id]?.p || 0) * x.n, 0), ya = items.filter(x => s.compra.marcados[x.k]).length + e.extra.filter(x => x.ya).length, total = items.length + e.extra.length;
   const cab = `<header class="cab"><div><h1>Lista</h1><p class="suave">${prox ? `Para el ${dm(l)}` : 'Para esta semana'}${tot ? `, unos ${eur(tot)}` : ''}</p></div>${mas}</header>`;
@@ -363,7 +376,7 @@ function vPerfil() {
   <details class="grupo"><summary>Criterios y fuentes</summary><div>
   <p>Proteína: si entrenas dos días o más, 2 g por kilo para perder grasa, 1,8 para ganar músculo y 1,7 para mantenerte. Por encima de 1,6 g ya no se gana más músculo (<a href="https://pubmed.ncbi.nlm.nih.gov/28698222/" target="_blank" rel="noopener">Morton y otros, 2018</a>), pero al recortar calorías conviene algo más: de 2,3 a 3,1 g por kilo de masa magra en deportistas (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4033492" target="_blank" rel="noopener">Helms y otros, 2014</a>). Si no entrenas, entre 1,3 y 1,6 g. Eso es la proteína «Alta»; la «Normal» es un 10 % menos, la «Baja» un 20 % menos y la «Muy alta» un 20 % más.</p>
   <p>Grasa e hidratos: la grasa se lleva un 22, un 30 o un 40 % de la energía, según la que elijas, y los hidratos el resto. Nunca baja de 0,7 g por kilo. Con pocas o con muchas grasas se pierde más o menos lo mismo si las calorías son iguales (<a href="https://pubmed.ncbi.nlm.nih.gov/28630601/" target="_blank" rel="noopener">Sociedad Internacional de Nutrición Deportiva, 2017</a>). Los días que entrenas suben los hidratos.</p>
-  <p>Ritmo: para perder grasa sin perder músculo se aconseja entre un 0,5 y un 1 % del peso a la semana (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4033492" target="_blank" rel="noopener">Helms y otros, 2014</a>). Aquí el rápido es un 0,75 %. Para ganar músculo, el exceso es como mucho de un 12 % de las calorías (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6680710" target="_blank" rel="noopener">Iraki y otros, 2019</a>).</p>
+  <p>Ritmo: para perder grasa sin perder músculo se aconseja entre un 0,5 y un 1 % del peso a la semana (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4033492" target="_blank" rel="noopener">Helms y otros, 2014</a>). Más despacio también vale, y por encima de un 0,75 % la app avisa de que es rápido. Para ganar músculo, el exceso es como mucho de un 12 % de las calorías (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6680710" target="_blank" rel="noopener">Iraki y otros, 2019</a>).</p>
   <p>Mínimo: el objetivo no baja de 30 kcal por kilo de masa magra sin contar el ejercicio, que es donde empiezan los problemas en deportistas (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7483688" target="_blank" rel="noopener">revisión sobre baja disponibilidad de energía</a>).</p>
   <p>Raciones por semana: el planificador busca al menos 3 de pescado, con prioridad al azul, y 4 de legumbre, con poca carne roja. Lo recomienda la <a href="https://www.aesan.gob.es/actualidad/actualidad-noticias/recomendaciones_dieteticas" target="_blank" rel="noopener">AESAN (2022)</a>. En carne de ave y huevos es más flexible que la AESAN, que aconseja un máximo de 3 raciones de carne y 4 huevos.</p>
   <p>Gasto: al principio se estima con la fórmula de Mifflin-St Jeor, tu actividad y tus entrenos, siempre a la baja. Con dos semanas de pesos y comidas apuntadas se mide el tuyo de verdad: lo que comes menos lo que cambia tu peso, a 7700 kcal por kilo. Los objetivos se revisan cada semana, y solo cambian si lo aceptas.</p>
@@ -443,7 +456,7 @@ function pPlato(dia, m, p, todas = false) {
   const comen = varios && !h.hecho ? fQuien(h, j) : '';
   const rep = varios ? M.reparto(e, h, m) : [];
   const reparto = rep.length > 1 ? `<section><h3>Cuánto le toca a cada uno</h3><p class="suave">Cocina todo junto y sirve a cada uno su parte del total.</p><ul class="filas">${rep.sort((a, b) => b.parte - a.parte).map(x => `<li class="fila reparto"><span class="cara si"><i aria-hidden="true">${esc(inicial(x.p))}</i></span><span><b>${esc(nombre(x.p))}: ${Math.round(x.parte * 100)} %</b><small>${esc(suParte(h, x))}</small></span></li>`).join('')}</ul></section>` : '';
-  const nota = mio && !esRepetido(m) || (esRepetido(m) && p === yo().id) ? `<fieldset class="op"><legend>${familia() ? 'A ti este plato' : '¿Te gusta este plato?'}</legend>${[-1, 1, 2].map(v => [v, M.PLATO[v]]).map(([v, n]) => `<label><input type="radio" name="nota" data-c="nota" data-r="${r.id}" value="${v}" ${M.marcaDe(yo(), r.id) === v ? 'checked' : ''}>${n}</label>`).join('')}</fieldset>` : '';
+  const nota = mio && !esRepetido(m) || (esRepetido(m) && p === yo().id) ? `<fieldset class="op"><legend>${familia() ? 'A ti este plato' : '¿Te gusta este plato?'}</legend>${[-1, 1, 2].map(v => [v, M.PLATO[v]]).map(([v, n]) => `<label><input type="radio" name="nota" data-c="nota" data-r="${r.id}" value="${v}" ${M.marcaDe(yo(), r.id) === v ? 'checked' : ''}>${n}</label>`).join('')}</fieldset><p class="suave" style="margin-top:-8px">Para quitar la marca, tócala otra vez.</p>` : '';
   const fuera = h.hecho ? '<p class="suave">Ya hecho</p>' : varios ? '' : `<button type="button" class="b tx" data-a="fuera" ${j}>${de && de.id !== yo().id ? `Ese día ${esc(nombre(de))} come fuera` : 'Ese día como fuera'}</button>`;
   abre(M.nombrePlato(h), `
     <div class="dplato">${conFoto(h)}<div><p>${M.NOMBRE_MOMENTO[m]} del ${minus(M.DIAS[dia])}${de && de.id !== yo().id ? `, de ${esc(nombre(de))}` : ''}</p><p class="suave">${r.cap ? 'Capricho. ' : ''}${r.min} minutos. ${r.estilo.split(' ').map(x => ESTILOS[x]).join(', ').toLowerCase().replace(/^./, c => c.toUpperCase())}</p>${fuera}</div></div>
@@ -516,7 +529,7 @@ function pProducto(k, l) {
   const s = semana(l), x = M.lista(e, cat, s).find(i => i.k === k); if (!x) return cierra();
   const P = cat.productos[x.id], a = ALIMENTOS[k], re = () => pProducto(k, l);
   if (!P) {
-    const eq = M.equivalentes(e, k);
+    const eq = M.equivalentes(e.personas, k);
     return abre(a.nombre, `<p>No queda ninguna opción de ${esc(minus(a.nombre))}. ${eq.length ? 'Elige con qué cambiarlo en los platos de la semana.' : 'Puedes cocinar sin ello o cambiar el plato desde la semana.'}</p><ul class="filas">${eq.map(q => `<li><button type="button" class="fila" data-a="cambiatodo" data-k="${k}" data-k2="${q}" data-l="${l}">${fi(q)}<span><b>${esc(ALIMENTOS[q].nombre)}</b></span></button></li>`).join('')}</ul><div class="botones"><button type="button" class="b sec" data-a="cambiar" data-k="${k}" data-l="${l}">Buscar otro producto</button><button type="button" class="b sec" data-a="omite" data-k="${k}" data-l="${l}">Cocinar sin ello</button><button type="button" class="b sec" data-a="sihay" data-k="${k}" data-l="${l}">Volver a la lista original</button></div>`, '', re);
   }
   const otros = cat.porAlimento[k].filter(id => id !== x.id), veto = s.compra.nohay[k] || [], usos = M.activos(s).filter(q => q.h.ing[k]);
@@ -594,9 +607,9 @@ async function creaSemana(l, opc) {
 // ——— Datos, objetivo y gustos (los mismos formularios para empezar y para editar)
 const fNombre = (v, propio) => `<div class="campo"><label for="fnombre">${propio ? 'Tu nombre' : 'Nombre'}</label><input id="fnombre" name="nombre" autocomplete="${propio ? 'given-name' : 'off'}" autocapitalize="words" maxlength="24" enterkeyhint="next" value="${esc(v || '')}"></div>`;
 // Con peso y altura, o una ración sencilla para quien no quiere pesarse
-const fDatos = (p, conSimple, propio = true) => `${conSimple ? `<fieldset class="op alto modo"><legend>¿Cómo ${propio ? 'calculamos tu ración' : 'calculamos su ración'}?</legend><label><input type="radio" name="modo" value="" ${p.simple ? '' : 'checked'}>Con peso y altura<small>Más exacta, y con objetivo: perder grasa, ganar músculo o mantener${propio ? 'te' : 'se'}</small></label>${[['p', 'Para quien come poco'], ['n', 'Lo habitual para la edad y el sexo'], ['g', 'Para quien come mucho o se mueve mucho']].map(([v, t]) => `<label><input type="radio" name="modo" value="${v}" ${p.simple === v ? 'checked' : ''}>Ración ${RACION[v]}, sin pesar<small>${t}</small></label>`).join('')}</fieldset>` : ''}
+const fDatos = (p, conSimple, propio = true) => `${conSimple ? `<fieldset class="op alto modo"><legend>¿Cómo ${propio ? 'calculamos tu ración' : 'calculamos su ración'}?</legend><label><input type="radio" name="modo" value="" ${p.simple ? '' : 'checked'}>Con peso y altura<small>Más exacta, y con objetivo: perder grasa, ganar músculo o mantener${propio ? 'te' : 'se'}</small></label>${[['p', 'Para quien come poco'], ['n', 'Lo habitual para la edad y el sexo'], ['g', 'Para quien come mucho o se mueve mucho']].map(([v, t]) => `<label><input type="radio" name="modo" value="${v}" ${p.simple === v ? 'checked' : ''}>Ración ${RACION[v]}, sin pesar<small>${t}</small></label>`).join('')}</fieldset>${p.simple ? p.previo ? `<p class="suave">${propio ? 'Tu' : 'Su'} historial de peso y ${propio ? 'tu' : 'su'} objetivo de antes siguen guardados. Vuelven al elegir «Con peso y altura».</p>` : '' : p.pesos?.length ? `<p class="suave">Si eliges una ración sin pesar, el historial de peso y el objetivo dejan de usarse, pero no se borran: vuelven al elegir otra vez «Con peso y altura».</p>` : ''}` : ''}
 <fieldset class="op"><legend>Sexo</legend>${[['h', 'Hombre'], ['m', 'Mujer'], ['x', 'Prefiero no decirlo']].map(([v, n]) => `<label><input type="radio" name="sexo" value="${v}" required ${p.sexo === v ? 'checked' : ''}>${n}</label>`).join('')}</fieldset>
-<div class="campos">${[['edad', 'Edad', 'años', 'numeric'], ['altura', 'Altura', 'cm', 'numeric'], ['peso', 'Peso', 'kg', 'decimal']].map(([k, n, u, im]) => `<div class="campo ${k === 'edad' ? '' : 'exacto'}"><label for="f${k}">${n}</label><span class="u"><input id="f${k}" name="${k}" inputmode="${im}" autocomplete="off" enterkeyhint="next" value="${p[k] ? String(p[k]).replace('.', ',') : ''}"><i>${u}</i></span></div>`).join('')}</div><p class="error" id="ferr" role="alert"></p>`;
+<div class="campos">${[['edad', 'Edad', 'años', 'numeric'], ['altura', 'Altura', 'cm', 'numeric'], ['peso', 'Peso', 'kg', 'decimal']].map(([k, n, u, im]) => `<div class="campo ${k === 'edad' ? '' : 'exacto'}"><label for="f${k}">${n}</label><span class="u"><input id="f${k}" name="${k}" inputmode="${im}" autocomplete="off" enterkeyhint="next" value="${String(p[k] || p.previo?.[k] || '').replace('.', ',')}"><i>${u}</i></span></div>`).join('')}</div><p class="error" id="ferr" role="alert"></p>`;
 const fDieta = pideMacros;
 const fObjetivo = (p, propio = true) => p.simple ? `${fDieta(p, propio)}<div class="previa" id="previa" aria-live="polite">${previa(p)}</div>` : `<fieldset class="op alto"><legend>¿Qué ${propio ? 'buscas' : 'busca'}?</legend>${Object.entries(OBJ).map(([v, n]) => `<label><input type="radio" name="objetivo" value="${v}" ${p.objetivo === v ? 'checked' : ''}>${v === 'mantener' && !propio ? 'Mantenerse' : n}</label>`).join('')}</fieldset>
 ${['perder', 'ganar'].map(o => `<div class="campo mando ritmo-${o}">${mandoRitmo(o, ritmoDe(p, o), p.peso, 'pct-' + o)}<div class="cifras">${cifrasDe(conRitmo(p, o, ritmoDe(p, o)), propio)}</div></div>`).join('')}
@@ -642,10 +655,14 @@ function leeDatos(f) {
   return { nombre: nom, simple, ...r };
 }
 // Pasa los datos del formulario al perfil, con o sin peso
+// Lo privado de quien se ha quitado se borra cuando ya no se puede deshacer
+const limpiaQuitados = () => V.borraQuitados(id => !!M.personaDe(e, id));
 function aplicaDatos(x, r) {
-  const p = x.perfil || {}, en = p.entrenos || [0, 0, 0, 0, 0, 0, 0];
+  let p = x.perfil || {}; const en = p.entrenos || [0, 0, 0, 0, 0, 0, 0];
+  // Quien pasa a una ración sin pesar no pierde su peso ni su objetivo: quedan en «previo» y vuelven si se vuelve a pesar
+  const previo = p.simple ? p.previo : p.pesos?.length ? p : null; if (p.simple && !r.simple && previo) p = { ...previo, actividad: p.actividad || previo.actividad, ...(p.dieta ? { dieta: p.dieta } : {}), ...(p.prot ? { prot: p.prot } : {}) };
   if (r.nombre != null) x.nombre = r.nombre;
-  if (r.simple) x.perfil = { simple: r.simple, sexo: r.sexo, edad: r.edad, actividad: p.actividad || 'media', entrenos: en, pesos: [], ...(p.dieta ? { dieta: p.dieta } : {}), ...(p.prot ? { prot: p.prot } : {}) };
+  if (r.simple) x.perfil = { simple: r.simple, sexo: r.sexo, edad: r.edad, actividad: p.actividad || 'media', entrenos: en, pesos: [], ...(p.dieta ? { dieta: p.dieta } : {}), ...(p.prot ? { prot: p.prot } : {}), ...(previo ? { previo } : {}) };
   else { x.perfil = { sexo: r.sexo, edad: r.edad, altura: r.altura, peso: r.peso, objetivo: p.objetivo || 'mantener', actividad: p.actividad || 'media', entrenos: en, pesos: p.pesos || [], ...Object.fromEntries(['ritmo', 'tipo', 'minutos', 'dieta', 'grasa', 'gasto', 'revisa', 'pct', 'meta', 'prog', 'mio', 'prot', 'suelo', 'rep'].filter(k => p[k]).map(k => [k, p[k]])) }; if (r.peso !== p.peso || !x.perfil.pesos.length) apuntaPeso(x.perfil); }
 }
 function apuntaPeso(p) { const f = hoy(), u = p.pesos.at(-1); if (u?.f === f) u.kg = p.peso; else if (!u || u.kg !== p.peso) p.pesos.push({ f, kg: p.peso }); }
@@ -661,7 +678,9 @@ const previa = p => { const o = M.objetivos(p), g = Math.round(Math.abs(o.ritmo)
 const verPrevia = ev => { const f = ev.target.form, c = f && $('#previa', f); if (!c) return; const p = f.id === 'fobj' ? persona(f.dataset.q)?.perfil : alta.perfil; if (!p) return; const x = ponObj(p, leeObj(f)); c.innerHTML = previa(x); ponGramos(f, x); const m = $('.ritmo-' + x.objetivo, f); if (m) { mueveRitmo($('input', m), x.objetivo, ritmoDe(x), x.peso); $('.cifras', m).innerHTML = cifrasDe({ ...x, antes: p.prog }, f.id !== 'fobj' || f.dataset.q === yo().id); } };
 document.addEventListener('input', verPrevia);
 // Al cambiar el perfil se recalculan las raciones que aún no están compradas
-function recalcula() { for (const [l, s] of Object.entries(e.semanas)) if (l >= lunesHoy() && !s.compra.veces) { M.racionar(e, s); M.ajustar(e, cat, s); } }
+function recalcula() { const r = { si: 0, no: 0 }; for (const [l, s] of Object.entries(e.semanas)) if (l >= lunesHoy()) { if (s.compra.veces) r.no++; else { M.racionar(e, s); M.ajustar(e, cat, s); r.si++; } } return r; }
+// «Objetivo guardado», y qué pasa con el menú: lo que ya está comprado no cambia
+const conMenu = t => r => `${t}${r?.si ? r.no ? '. Cambian las raciones del menú sin comprar' : ' y raciones ajustadas' : r?.no ? '. El menú ya está comprado y no cambia' : ''}`;
 
 // Empezar: quien abre la app por primera vez, o alguien que entra en una familia que ya la usa
 let alta = M.nuevaPersona('', { sexo: '', objetivo: 'mantener', actividad: 'media', entrenos: [0, 0, 0, 0, 0, 0, 0], pesos: [] }), pasoAlta = 0;
@@ -732,12 +751,12 @@ const textoFuera = r => {
   return c.length ? `Comida guardada. Congela ${c.slice(0, 3).join(', ')}` : 'Comida guardada en la despensa';
 };
 function recibida(o) {
-  const s = semana(o.f);
-  const ex = o.extra;
-  if (!s && !ex.length) return aviso('Ese enlace es de una semana que ya no está en la app.');
-  const items = s ? o.items : [], total = items.length + ex.length;
-  abre('Compra hecha', `<p>${total === 1 ? 'Ha llegado 1 producto marcado como comprado' : `Han llegado ${total} productos marcados como comprados`}${o.no.length ? ` y ${o.no.length} que no había` : ''}.</p>${o.no.length ? `<p>No había: ${esc(o.no.map(k => minus(ALIMENTOS[k].nombre)).join(', '))}. Seguirán en tu lista para que elijas con qué cambiarlos.</p>` : ''}<ul class="filas">${items.map(x => `<li class="fila">${foto(cat.productos[x.id], x.k)}<span><b>${esc(cat.productos[x.id].n)}</b><small>${formato(x.k, cat.productos[x.id], x.n)}</small></span></li>`).join('')}${ex.map(x => { const { P, k } = prodExtra(x); return `<li class="fila">${fotoExtra(P, k)}<span><b>${esc(x.t)}</b><small>${cuantoExtra(x, P, k)}${e.extra.some(y => M.mismoExtra(x, y)) ? '' : ', añadido por quien compra'}</small></span></li>`; }).join('')}</ul>`, '<button type="button" class="b" data-a="acepta">Guardar la compra</button>');
-  $('[data-a=acepta]', panel).onclick = () => { cierra(); cambia(() => { if (items.length) M.comprado(e, cat, s, items, hoy()); M.comprarExtra(e, cat, ex, hoy()); if (s) for (const k of o.no) s.compra.nohay[k] = [...cat.porAlimento[k]]; }, 'Compra guardada en la despensa'); };
+  const s = semana(o.f); if (!s && !o.extra.length) return aviso('Ese enlace es de una semana que ya no está en la app.');
+  o = { ...o, ...M.sinGuardar(e, cat, s, o, hoy()) }; const ex = o.extra;
+  if (!o.items.length && !ex.length) return aviso('Esa compra ya está guardada.');
+  const items = o.items, total = items.length + ex.length;
+  abre('Compra hecha', `<p>${total === 1 ? 'Ha llegado 1 producto marcado como comprado' : `Han llegado ${total} productos marcados como comprados`}${o.no.length ? ` y ${o.no.length} que no había` : ''}.</p>${o.no.length ? `<p>No había: ${esc(o.no.map(k => minus(ALIMENTOS[k].nombre)).join(', '))}. Seguirán en tu lista para que elijas con qué cambiarlos.</p>` : ''}${o.guardados ? `<p class="suave">${o.guardados === 1 ? 'Otro ya estaba guardado y no se suma' : `Otros ${o.guardados} ya estaban guardados y no se suman`} otra vez.</p>` : ''}<ul class="filas">${items.map(x => `<li class="fila">${foto(cat.productos[x.id], x.k)}<span><b>${esc(cat.productos[x.id].n)}</b><small>${formato(x.k, cat.productos[x.id], x.n)}</small></span></li>`).join('')}${ex.map(x => { const { P, k } = prodExtra(x); return `<li class="fila">${fotoExtra(P, k)}<span><b>${esc(x.t)}</b><small>${cuantoExtra(x, P, k)}${e.extra.some(y => M.mismoExtra(x, y)) ? '' : ', añadido por quien compra'}</small></span></li>`; }).join('')}</ul>`, '<button type="button" class="b" data-a="acepta">Guardar la compra</button>');
+  $('[data-a=acepta]', panel).onclick = () => { cierra(); cambia(() => { const s = semana(o.f); if (s && items.length) M.comprado(e, cat, s, items, hoy()); M.comprarExtra(e, cat, ex, hoy()); if (s) for (const k of o.no) s.compra.nohay[k] = [...cat.porAlimento[k]]; }, 'Compra guardada en la despensa'); };
 }
 
 // Recuperar una copia lo cambia todo, y en familia, en todos los móviles: se enseña lo que trae y se pregunta antes
@@ -748,7 +767,7 @@ function pCopia(o, priv) {
   <ul class="leyenda"><li><b>Personas</b>: ${esc(junta(o.personas.map(p => p.nombre || 'Sin nombre')))}</li><li><b>Último menú</b>: ${ls.length ? `semana del ${dm(ls.at(-1))}` : 'ninguno'}</li><li><b>Despensa</b>: ${n === 1 ? '1 producto' : `${n} productos`}</li></ul>
   ${sin.length ? `<p class="nota-b">${sin.length === 1 ? `En la copia no está ${esc(nombre(sin[0]))}. Se borrarán sus datos y sus gustos.` : `En la copia no están ${esc(junta(sin.map(nombre)))}. Se borrarán sus datos y sus gustos.`}</p>` : ''}`,
   '<button type="button" class="b sec" data-a="cerrar">Cancelar</button><button type="button" class="b" data-x="si" style="background:var(--mal);color:var(--fondo)">Recuperar</button>');
-  $('[data-x=si]', panel).onclick = () => { const antes = V.todo(); cierra(); cambia(() => { e = o; if (!M.personaDe(e, yoId)) ponYo(e.personas[0].id); if (priv) V.pon(priv); }, 'Copia recuperada', () => { if (priv) { V.pon(antes); pinta(); } }); };
+  $('[data-x=si]', panel).onclick = () => { const antes = V.todo(); cierra(); cambia(() => { e = o; fijaPerfiles(); if (!M.personaDe(e, yoId)) ponYo(e.personas[0].id); if (priv) V.pon(priv); }, 'Copia recuperada', () => { if (priv) { V.pon(antes); pinta(); } }); };
 }
 
 // ——— Acciones
@@ -759,7 +778,8 @@ const A = {
   elige: d => { const s = semDe(), dia = +d.dia; if (d.cierra) cierra(); cambia(() => { pone(s, dia, d.m, d.r, undefined, d.p); return M.nombrePlato(H(s.dias[dia], d.m, d.p)); }, n => `${n}${esRepetido(d.m) && !POR_ID[d.r].cap ? ', en todos esos días' : ''}`); if (panel.open) { pPlato(dia, d.m, d.p); $('.pcue', panel).scrollTop = 0; } },
   sustituye: d => { const s = semDe(), dia = +d.dia; const dias = diasIguales(s, dia, d.m, d.p); cambia(() => dias.forEach(i => { if (H(s.dias[i], d.m, d.p).ing[d.k]) M.sustituir(e, cat, s, i, d.m, d.k, d.k2, d.p); }), `Cambiado por ${minus(ALIMENTOS[d.k2].nombre)}`); pPlato(dia, d.m, d.p); },
   fuera: d => { const s = semDe(); cierra(); cambia(() => M.comerFuera(e, cat, s, +d.dia, d.m, hoy(), M.compartido(d.m) ? undefined : d.p), textoFuera); },
-  vuelvo: d => { if (familia() && M.compartido(d.m)) return pQuien(+d.dia, d.m); const s = semDe(); cambia(() => M.volverACasa(e, cat, s, +d.dia, d.m, d.p), 'Vuelves a comer en casa'); },
+  // Un día que ya ha pasado no se planifica: se apunta lo que se comió
+  vuelvo: d => { if (yaPaso(+d.dia)) return contador.abreEn(M.sumaDias(vista(), +d.dia), M.compartido(d.m) ? yo().id : d.p); if (familia() && M.compartido(d.m)) return pQuien(+d.dia, d.m); const s = semDe(); cambia(() => M.volverACasa(e, cat, s, +d.dia, d.m, d.p), 'Vuelves a comer en casa'); },
   quien: d => {
     const s = semDe(), dia = +d.dia, m = d.m, h = s.dias[dia][m], x = persona(d.q), sale = !(h.fuera || h.no[d.q]), propio = d.q === yo().id;
     if (d.cierra) cierra();
@@ -769,8 +789,8 @@ const A = {
   persona: d => pPersona(d.q), nueva: pNueva, horario: d => pHorario(d.q),
   quitar: d => {
     const x = persona(d.q);
-    abre(`Quitar a ${nombre(x)}`, '<p>Deja de contar en los menús desde hoy. Se borran sus datos y sus gustos.</p>', '<button type="button" class="b sec" data-a="cerrar">Cancelar</button><button type="button" class="b" data-x="si" style="background:var(--mal);color:var(--fondo)">Quitar</button>');
-    $('[data-x=si]', panel).onclick = () => { cierra(); cambia(() => { e.personas = e.personas.filter(y => y.id !== x.id); for (const [l, s] of Object.entries(e.semanas)) if (l >= lunesHoy()) M.quitarPersona(e, cat, s, x.id, l === lunesHoy() ? diaHoy() : 0); }, `${nombre(x)} ya no está en los menús`); };
+    abre(`Quitar a ${nombre(x)}`, '<p>Deja de contar en los menús desde hoy. Se borran sus datos y sus gustos, también las medidas, los pasos y las fotos que haya en este móvil.</p>', '<button type="button" class="b sec" data-a="cerrar">Cancelar</button><button type="button" class="b" data-x="si" style="background:var(--mal);color:var(--fondo)">Quitar</button>');
+    $('[data-x=si]', panel).onclick = () => { cierra(); cambia(() => { e.personas = e.personas.filter(y => y.id !== x.id); for (const [l, s] of Object.entries(e.semanas)) if (l >= lunesHoy()) M.quitarPersona(e, cat, s, x.id, l === lunesHoy() ? diaHoy() : 0); }, `${nombre(x)} ya no está en los menús`); V.porBorrar(x.id); setTimeout(limpiaQuitados, 20000); };
   },
   tema: d => { tema.elige(d.v); for (const x of app.querySelectorAll('[data-a=tema]')) x.setAttribute('aria-pressed', x.dataset.v === d.v); },
   irdia: d => { const x = $('#dia' + d.i, app) || $('.dia', app); x.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); x.firstElementChild.focus({ preventScroll: true }); },
@@ -781,7 +801,7 @@ const A = {
   eligeprod: d => { const c = semana(d.l).compra; cambia(() => { c.elegidos[d.k] = d.id; c.nohay[d.k] = (c.nohay[d.k] || []).filter(x => x !== d.id); if (!c.veces) M.ajustar(e, cat, semana(d.l)); }, 'Producto cambiado'); pProducto(d.k, d.l); $('.pcue', panel).scrollTop = 0; },
   nohay: d => { const s = semana(d.l), x = M.lista(e, cat, s).find(i => i.k === d.k); cambia(() => { (s.compra.nohay[d.k] ??= []).push(x.id); delete s.compra.elegidos[d.k]; if (!s.compra.veces) M.ajustar(e, cat, s); }, () => { const y = M.lista(e, cat, s).find(i => i.k === d.k); return y?.id ? 'Aquí tienes la siguiente mejor opción' : 'No queda otra opción de este alimento'; }); pProducto(d.k, d.l); $('.pcue', panel).scrollTop = 0; },
   sihay: d => { cambia(() => { delete semana(d.l).compra.nohay[d.k]; }, 'Vuelve a estar en la lista'); pProducto(d.k, d.l); },
-  mas: pMas, extra: d => pExtra(+d.i),
+  mas: pMas, pegar: pPegar, extra: d => pExtra(+d.i),
   omite: d => { cierra(); cambia(() => { (semana(d.l).compra.omitidos ??= {})[d.k] = 1; }, 'Quitado de la lista de esta semana'); },
   cambiatodo: d => { cierra(); cambia(() => M.cambiarTodo(e, cat, semana(d.l), d.k, d.k2), `${ALIMENTOS[d.k2].nombre} en su lugar`); },
   cambiar: d => pCambiar({ k: d.k, l: d.l, i: d.i && +d.i }),
@@ -795,7 +815,7 @@ const A = {
     const s = semana(d.l), it = s ? M.lista(e, cat, s).filter(x => x.id) : [], ya = it.filter(x => s.compra.marcados[x.k]), ex = [...e.extra], exya = ex.filter(x => x.ya), n = it.length + ex.length, nya = ya.length + exya.length;
     const fin = (xs, zs) => { cierra(); cambia(() => { if (xs.length) M.comprado(e, cat, s, xs, hoy()); M.comprarExtra(e, cat, zs, hoy()); }, () => { if (!xs.length) return 'Compra guardada'; const t = M.tareas(e, s, diaHoy()); return e.stock.some(l => l.cong && ALIMENTOS[l.k].pasillo !== 7) ? 'Guardado. Mira en la despensa qué va al congelador' : t && 'Compra guardada en la despensa'; }); };
     if (nya === n) return fin(it, ex);
-    abre('¿Qué has comprado?', `<p>${nya ? `Has marcado ${nya} de ${n} productos.` : 'No has marcado ningún producto.'}</p>`, `${nya ? '<button type="button" class="b sec" data-x="ya">Solo lo marcado</button>' : ''}<button type="button" class="b" data-x="todo">Todo</button>`);
+    abre('¿Qué has comprado?', `<p>${nya ? `Has marcado ${nya} de ${n}.` : 'No has marcado ningún producto.'}</p>`, `${nya ? '<button type="button" class="b sec" data-x="ya">Solo lo marcado</button>' : ''}<button type="button" class="b" data-x="todo">Todo</button>`);
     $('[data-x=todo]', panel).onclick = () => fin(it, ex); if (nya) $('[data-x=ya]', panel).onclick = () => fin(ya, exya);
   },
   lote: d => {
@@ -822,6 +842,7 @@ const A = {
   }
 };
 document.addEventListener('click', ev => {
+  const t = ev.target; if (t.dataset?.c === 'nota' && M.marcaDe(yo(), t.dataset.r) === +t.value) { t.checked = false; return void marcaPlato(t.dataset.r, 0); } // tocar la marca puesta la quita
   const p = ev.target.closest('[data-pest]'); if (p) { cierra(); if (p.dataset.pest === 'progreso') progreso.inicio(); return ir(p.dataset.pest); }
   const b = ev.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b.dataset);
 });
@@ -860,12 +881,12 @@ document.addEventListener('submit', async ev => {
     M.DIAS.forEach((_, i) => ['C', 'N'].forEach(m => { const v = d.get(`s${i}${m}`); if (!v) return; sel[i + m] = v; if (v === 'fuera') fuera[i + m] = 1; else estilo[i + m] = v; }));
     if (familia()) for (const x of e.personas) for (const k in leeHorario(d, ini, x.id)) (no[k] ??= {})[x.id] = 1;
     const antes = JSON.stringify(e);
-    try { yo().perfil.entrenos = M.DIAS.map((_, i) => d.has('e' + i) ? 1 : 0); await mientras($('[form=fplan]', panel), () => creaSemana(l, { modo: d.get('modo'), quierePrep: !!d.get('prep'), fuera, estilo, no })); } catch { e = JSON.parse(antes); return aviso(familia() ? 'Con los gustos de todos no sale un menú completo. Pasad algún alimento de «Nunca» a «Poco» o quitad el «No» a algún plato.' : 'Con tus gustos no sale un menú completo. Pasa algún alimento de «Nunca» a «Poco» o quita el «No» a algún plato.'); }
+    try { yo().perfil.entrenos = M.DIAS.map((_, i) => d.has('e' + i) ? 1 : 0); await mientras($('[form=fplan]', panel), () => creaSemana(l, { modo: d.get('modo'), quierePrep: !!d.get('prep'), fuera, estilo, no })); } catch { e = JSON.parse(antes); fijaPerfiles(); return aviso(familia() ? 'Con los gustos de todos no sale un menú completo. Pasad algún alimento de «Nunca» a «Poco» o quitad el «No» a algún plato.' : 'Con tus gustos no sale un menú completo. Pasa algún alimento de «Nunca» a «Poco» o quita el «No» a algún plato.'); }
     e.ultima = { modo: d.get('modo'), quierePrep: !!d.get('prep'), sel };
     const v = version; guarda(); cierra(); semVista = l; ir('semana'); aviso('Menú listo, con su lista de la compra', 'Deshacer', () => deshaz(antes, v)); return;
   }
-  if (f.id === 'fdatos') { const x = persona(f.dataset.q), r = leeDatos(f); if (!x || !r) return; const era = !!x.perfil.simple; cierra(); cambia(() => { aplicaDatos(x, r); recalcula(); }, 'Datos guardados y raciones ajustadas'); if (era && !r.simple) A.objetivo({ q: x.id }); }
-  if (f.id === 'fobj') { const x = persona(f.dataset.q), r = leeObj(f); if (!x || malObj(f)) return; cierra(); cambia(() => { x.perfil = ponObj(x.perfil, r); recalcula(); }, `${x.perfil.simple ? 'Dieta guardada' : 'Objetivo guardado'} y raciones ajustadas`); }
+  if (f.id === 'fdatos') { const x = persona(f.dataset.q), r = leeDatos(f); if (!x || !r) return; const era = !!x.perfil.simple; cierra(); cambia(() => { aplicaDatos(x, r); return recalcula(); }, conMenu('Datos guardados')); if (era && !r.simple) A.objetivo({ q: x.id }); }
+  if (f.id === 'fobj') { const x = persona(f.dataset.q), r = leeObj(f); if (!x || malObj(f)) return; cierra(); cambia(() => { x.perfil = ponObj(x.perfil, r); return recalcula(); }, conMenu(x.perfil.simple ? 'Dieta guardada' : 'Objetivo guardado')); }
   if (f.id === 'fhorario') {
     const x = persona(f.dataset.q); if (!x) return; const fu = leeHorario(new FormData(f)), antes = x.fuera; cierra();
     // Solo cambia lo que ha cambiado: lo que se haya tocado a mano otros días se respeta
@@ -885,14 +906,30 @@ document.addEventListener('submit', async ev => {
   }
 });
 
-function delEnlace() { const h = location.hash; if (!h.startsWith('#compra=')) return; history.replaceState(null, '', location.pathname); const o = M.leerEnlace(cat, h.slice(8)); if (o && e.personas.length) recibida(o); else aviso('No se ha podido leer ese enlace de la compra.'); }
+function delEnlace() {
+  const h = location.hash, url = location.href; if (!h.startsWith('#compra=')) return; history.replaceState(null, '', location.pathname);
+  const o = M.leerEnlace(cat, h.slice(8)); if (!o) return aviso('No se ha podido leer ese enlace de la compra.');
+  if (e.personas.length) return recibida(o);
+  // Los enlaces se abren en el navegador, y en el iPhone la app de la pantalla de inicio guarda sus datos aparte
+  abre('Compra hecha', '<p>Este enlace es para guardar la compra en MyDiet, pero aquí no está tu menú.</p><p>Si tienes MyDiet en la pantalla de inicio, sus datos están solo allí:</p><ol class="puntos"><li style="grid-template-columns:26px 1fr"><b>1</b><span>Copia el enlace.</span></li><li style="grid-template-columns:26px 1fr"><b>2</b><span>Abre MyDiet desde la pantalla de inicio y entra en Lista.</span></li><li style="grid-template-columns:26px 1fr"><b>3</b><span>Toca «Me han mandado la compra hecha» y pega el enlace.</span></li></ol>', '<button type="button" class="b" data-x="copia">Copiar el enlace</button>');
+  $('[data-x=copia]', panel).onclick = async () => { try { await navigator.clipboard.writeText(url); aviso('Enlace copiado'); } catch { prompt('Copia este enlace:', url); } };
+}
+// El mismo enlace, pegado a mano desde la app
+function pPegar() {
+  abre('Me han mandado la compra hecha', '<form id="fpega" novalidate style="display:grid;gap:14px"><div class="campo"><label for="fenl">Pega aquí el enlace</label><input id="fenl" name="u" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><p class="error" id="ferr" role="alert"></p><p class="suave">Es el que envía quien ha hecho la compra al tocar «Avisar de que está comprado».</p></form>', '<button type="submit" form="fpega" class="b">Abrir</button>');
+  $('#fpega', panel).onsubmit = ev => {
+    ev.preventDefault(); ev.stopPropagation(); const t = $('#fenl', panel).value, c = /#compra=([^\s"'<>]+)/.exec(t), o = c && M.leerEnlace(cat, c[1]);
+    if (!o) { $('#ferr', panel).textContent = /lista\.html#/.test(t) ? 'Ese enlace es el de la lista para comprar. Hace falta el que llega al terminar.' : 'Ese no es un enlace de compra hecha. Cópialo entero y pégalo otra vez.'; return $('#fenl', panel).focus(); }
+    cierra(); recibida(o);
+  };
+  $('#fenl', panel).focus({ preventScroll: true });
+}
 addEventListener('hashchange', delEnlace);
 try {
   cat = await abreCatalogo();
   e = lee() || M.vacio();
-  if (e.personas.length && !M.personaDe(e, yoId)) ponYo(e.personas[0].id);
   nube = creaNube({
-    estado: () => e, pon: ponRemoto, compon, yo, ponYo, pinta: () => { if (!enAlta && e.personas.length) pinta(); }, abre, cierra, aviso, esc, ico, cara,
+    estado: () => e, pon: ponRemoto, compon, yo, ponYo, perdido: () => !!yoId && !M.personaDe(e, yoId), pinta: () => { if (!enAlta && e.personas.length) pinta(); }, abre, cierra, aviso, esc, ico, cara,
     ocupado: () => haciendo || panel.open || cocina.open || pest === 'probar' || enAlta,
     ponNombre: n => { yo().nombre = n; guarda(); },
     alta: () => { alta = M.nuevaPersona('', { sexo: '', objetivo: 'mantener', actividad: 'media', entrenos: [0, 0, 0, 0, 0, 0, 0], pesos: [] }); pasoAlta = 0; vAlta(); },
@@ -900,8 +937,10 @@ try {
     // Entra en la familia con lo que tenía en este móvil: sus datos, sus gustos y sus marcas
     traer: p => { const x = { ...p, id: M.personaDe(e, p.id) ? M.idNueva() : p.id, fuera: {} }; try { e.personas.push(x); for (const [l, s] of Object.entries(e.semanas)) if (l >= lunesHoy()) M.sumarPersona(e, cat, s, x, l === lunesHoy() ? diaHoy() : 0); } catch { e.personas = e.personas.filter(y => y !== x); return aviso('Con tus gustos no salen desayunos. Deja algún alimento más.'); } ponYo(x.id); V.mueve(p.id, x.id); nube.soy(x.id); guarda(); ir('hoy'); aviso('Ya estás dentro. Replanificad la semana para contar con tus gustos'); }
   });
+  if (e.personas.length && !M.personaDe(e, yoId) && !(yoId && nube?.activa())) ponYo(e.personas[0].id);
   nube?.inicia();
-  if (e.personas.length) { compon(); guarda(false); pasaElDia(); pinta(); delEnlace(); if (!panel.open) sigueCocinando(); } else vAlta();
+  if (e.personas.length) { compon(); guarda(false); pasaElDia(); pinta(); delEnlace(); if (!panel.open) sigueCocinando(); } else { vAlta(); delEnlace(); }
+  setTimeout(limpiaQuitados, 1200);
   setTimeout(() => progreso.alDia(), 1500); // guarda el historial antes de que el menú borre las semanas viejas
   setTimeout(abreHilo, 2500); // se prepara cuando ya se ve la pantalla
 } catch (err) { app.innerHTML = ''; throw err; } // arranque.js lo arregla o avisa

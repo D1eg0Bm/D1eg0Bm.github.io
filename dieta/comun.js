@@ -65,12 +65,27 @@ function colocaAviso() {
 export function aviso(txt, accion, fn, ms = accion ? 15000 : 6000) { // para deshacer hace falta tiempo
   clearTimeout(tTimer);
   t.innerHTML = `<span>${esc(txt)}</span>${accion ? `<button type="button">${esc(accion)}</button>` : ''}`;
-  colocaAviso(); void t.offsetWidth; t.classList.add('ve');
+  t.style.cssText = ''; colocaAviso(); void t.offsetWidth; t.classList.add('ve');
   const fuera = () => { t.classList.remove('ve'); clearTimeout(tTimer); };
   t.firstElementChild.onclick = fuera; // tocar el texto lo quita
   if (accion) t.querySelector('button').onclick = () => { fuera(); fn(); };
-  tTimer = setTimeout(fuera, ms);
+  tTimer = setTimeout(fuera, ms); quitaAviso = fuera;
 }
+// También se quita deslizándolo hacia abajo: sigue al dedo, y si se suelta a medias vuelve a su sitio
+let quitaAviso = () => {}, dedo = null, arrastrado = false;
+t.addEventListener('pointerdown', ev => { arrastrado = false; if (t.classList.contains('ve') && ev.isPrimary) dedo = { id: ev.pointerId, y: ev.clientY, d: 0, xs: [[ev.timeStamp, ev.clientY]] }; });
+t.addEventListener('pointermove', ev => {
+  if (!dedo || ev.pointerId !== dedo.id) return; const d = ev.clientY - dedo.y; if (!arrastrado && Math.abs(d) < 6) return;
+  if (!arrastrado) { arrastrado = true; clearTimeout(tTimer); try { t.setPointerCapture(dedo.id); } catch {} t.style.transition = 'none'; }
+  dedo.d = d; dedo.xs = [...dedo.xs.slice(-4), [ev.timeStamp, ev.clientY]]; t.style.transform = `translateY(${d > 0 ? d : d * .15}px)`;
+});
+const suelta = ev => {
+  if (!dedo || ev.pointerId !== dedo.id) return; const { d, xs } = dedo, [t0, y0] = xs[0], v = (ev.clientY - y0) / Math.max(1, ev.timeStamp - t0); dedo = null; if (!arrastrado) return;
+  t.style.transition = '';
+  if (ev.type === 'pointerup' && d > 0 && (d > t.offsetHeight * .4 || v > .3)) { t.style.transform = `translateY(${t.offsetHeight + 60}px)`; quitaAviso(); } else { t.style.transform = ''; tTimer = setTimeout(quitaAviso, 6000); }
+};
+t.addEventListener('pointerup', suelta); t.addEventListener('pointercancel', suelta);
+t.addEventListener('click', ev => { if (arrastrado) { ev.stopPropagation(); ev.preventDefault(); arrastrado = false; } }, true); // soltar sobre «Deshacer» no lo pulsa
 // Al volver a pintar se pierde el sitio: esto recuerda qué estaba enfocado y qué desplegables estaban abiertos, y los deja igual
 const mismos = (d, x) => [...d.querySelectorAll(x.localName)].filter(y => y.id === x.id && JSON.stringify(y.dataset) === JSON.stringify(x.dataset));
 export function sitio(d, x = document.activeElement) {

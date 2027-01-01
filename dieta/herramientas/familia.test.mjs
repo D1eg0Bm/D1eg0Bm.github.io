@@ -187,3 +187,24 @@ test('el «No» de uno a un plato solo cuenta los días que come en casa', () =>
   const f = structuredClone(e), sf = f.semanas[L]; sf.dias[2].C.no.dieg = 1;
   M.quitaNo(f, cat, sf); assert.equal(sf.dias[2].C.r, id); M.quitaNo(e, cat, s); assert.notEqual(s.dias[2].C.r, id);
 });
+test('comprar para la próxima semana cuenta con lo que aún se gasta en esta', () => {
+  const e = casa(), s = M.planificar(e, cat, L); e.semanas[L] = s; M.comprado(e, cat, s, M.lista(e, cat, s), L);
+  M.ponerAlDia(e, M.sumaDias(L, 5)); // sábado
+  const sig = M.sumaDias(L, 7), t = M.planificar(e, cat, sig); e.semanas[sig] = t;
+  M.comprado(e, cat, t, M.lista(e, cat, t), M.sumaDias(L, 5)); assert.equal(M.lista(e, cat, t).length, 0);
+  assert.equal(M.lista(e, cat, s).length, 0, 'lo comprado para la próxima no hace que falte en esta');
+  M.ponerAlDia(e, sig); assert.deepEqual(M.lista(e, cat, t).map(x => x.k), [], 'el lunes no falta nada');
+});
+test('una compra que llega dos veces por enlace no se duplica', () => {
+  const e = casa(), s = M.planificar(e, cat, L); e.semanas[L] = s; const items = M.lista(e, cat, s), pan = { t: 'Leche', id: cat.porAlimento.leche[0], n: 2, ya: 1 };
+  const llega = (items, extra) => { const o = M.sinGuardar(e, cat, s, { items, extra, no: [] }, L); if (o.items.length) M.comprado(e, cat, s, o.items, L); M.comprarExtra(e, cat, o.extra, L); return o; };
+  assert.equal(llega(items.slice(0, 10), [pan]).items.length, 10);
+  const b = llega(items, [pan]); assert.equal(b.items.length, items.length - 10); assert.equal(b.extra.length, 0); assert.equal(b.guardados, 11);
+  const kg = M.stockTotal(e), c = llega(items, [pan]); assert.equal(c.items.length + c.extra.length, 0); assert.deepEqual(M.stockTotal(e), kg);
+});
+test('el domingo avisa de descongelar lo del lunes', () => {
+  const e = casa(), sig = M.sumaDias(L, 7), t = M.planificar(e, cat, sig); e.semanas[sig] = t; t.dias[0].C.ing = { pollo: 400 }; t.dias[0].N.ing = {};
+  e.stock = [{ u: 'a', k: 'pollo', g: 500, cad: '2027-03-01', cong: true }];
+  assert.deepEqual(M.descongela(e, null, 6, L), [{ k: 'pollo', g: 400, m: 'C' }]); assert.deepEqual(M.descongela(e, null, 5, L), []);
+  e.stock.push({ u: 'b', k: 'pollo', g: 500, cad: '2027-01-06', cong: false }); assert.deepEqual(M.descongela(e, null, 6, L), []);
+});

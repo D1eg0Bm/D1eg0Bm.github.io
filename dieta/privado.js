@@ -41,5 +41,12 @@ export const leeFoto = async (id, f, v) => { const x = await pide('readonly', s 
 export const quitaFoto = (id, f, v) => pide('readwrite', s => s.delete(`${id}|${f}|${v}`));
 export const fotosDe = async id => (await pide('readonly', s => s.getAllKeys())).filter(k => k.startsWith(id + '|')).map(k => { const [, f, v] = k.split('|'); return { f, v }; }).sort((a, b) => a.f < b.f ? 1 : -1);
 export const borraTodo = async () => { datos = {}; try { localStorage.removeItem(CLAVE); await pide('readwrite', s => s.clear()); } catch {} };
+// Al quitar a alguien, lo suyo se apunta y se borra un poco después, por si se deshace o se cierra la app antes
+const BORRAR = 'mydiet.quitados', quitados = () => { try { const xs = JSON.parse(localStorage.getItem(BORRAR)); return Array.isArray(xs) ? xs.filter(x => ID.test(x)) : []; } catch { return []; } };
+export const porBorrar = id => { try { localStorage.setItem(BORRAR, JSON.stringify([...new Set([...quitados(), id])])); } catch {} };
+export async function borraQuitados(sigue) {
+  const xs = quitados(); if (!xs.length) return; try { localStorage.removeItem(BORRAR); } catch {}
+  for (const id of xs) if (!sigue(id)) { delete datos[id]; guarda(); try { for (const { f, v } of await fotosDe(id)) await quitaFoto(id, f, v); } catch {} }
+}
 // Quien entra en una familia puede cambiar de clave: sus datos van con él
 export async function mueve(a, b) { if (a === b) return; if (datos[a]) { datos[b] = datos[a]; delete datos[a]; guarda(); } try { for (const { f, v } of await fotosDe(a)) { await ponFoto(b, f, v, await leeFoto(a, f, v)); await quitaFoto(a, f, v); } } catch {} }

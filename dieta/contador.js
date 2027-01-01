@@ -18,7 +18,7 @@ export function limpiaDiario(o) {
     if (!F.test(f) || !d || typeof d !== 'object') continue; const y = {};
     for (const m of M.MOMENTOS) if (d[m] && typeof d[m] === 'object') { const q = num(d[m].q, 0, 3, 1), z = { ...(q !== 1 ? { q } : {}), ...(d[m].c ? { c: 1 } : {}) }; if (Object.keys(z).length) y[m] = z; }
     const xs = Object.entries(d.x || {}).filter(([u, x]) => /^[a-z0-9]{2,12}$/.test(u) && M.MOMENTOS.includes(x?.m) && Array.isArray(x.n) && x.n.length === 4 && x.n.every(v => num(v, 0, 1e4, -1) >= 0)).slice(0, 60)
-      .map(([u, x]) => [u, { m: x.m, t: String(x.t ?? '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Sin nombre', n: x.n.map(Number), q: num(x.q, .05, 100, 1), ...(typeof x.u === 'string' && x.u ? { u: x.u.slice(0, 40) } : {}), ...(typeof x.k === 'string' && Object.hasOwn(ALIMENTOS, x.k) ? { k: x.k } : {}), ...(typeof x.r === 'string' && Object.hasOwn(POR_ID, x.r) ? { r: x.r } : {}), h: num(x.h, 0, 1e14, 0) }]);
+      .map(([u, x]) => [u, { m: x.m, t: String(x.t ?? '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Sin nombre', n: x.n.map(Number), q: num(x.q, .001, 100, 1), ...(typeof x.u === 'string' && x.u ? { u: x.u.slice(0, 40) } : {}), ...(typeof x.k === 'string' && Object.hasOwn(ALIMENTOS, x.k) ? { k: x.k } : {}), ...(typeof x.r === 'string' && Object.hasOwn(POR_ID, x.r) ? { r: x.r } : {}), h: num(x.h, 0, 1e14, 0) }]);
     if (xs.length) y.x = Object.fromEntries(xs);
     if (d.no) y.no = 1;
     if (Object.keys(y).length) out[f] = y;
@@ -33,7 +33,7 @@ export const suma = x => x.n.map(v => v * x.q);
 export function cuenta(e, q, f, hoy) {
   const l = M.lunesDe(f), sem = e.semanas[l], i = M.entre(l, f), d = q.diario?.[f] || {}, xs = Object.entries(d.x || {}).map(([id, x]) => ({ id, ...x })).sort((a, b) => a.h - b.h);
   const menu = sem ? M.macros(e, sem, q, i).comidas : M.MOMENTOS.map(m => ({ m, h: null, n: null }));
-  const o = M.topeDia(sem, q, i), meta = { kcal: o.kcal, prot: o.prot, hid: o.hid, grasa: o.grasa };
+  const o = M.topeDia(sem, M.deEntonces(q, f), i), meta = { kcal: o.kcal, prot: o.prot, hid: o.hid, grasa: o.grasa };
   const t = { comido: CERO(), queda: CERO() };
   const comidas = menu.map(({ m, h, n }) => {
     const z = d[m] || {}, parte = z.q ?? 1, cap = !!n && M.esCapricho(h), hecho = !!n && (h.hecho || z.c || f < hoy) ? true : false, extra = xs.filter(x => x.m === m);

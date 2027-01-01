@@ -67,3 +67,12 @@ test('el diario guardado se valida', () => {
   const d = { '2027-01-11': { C: { q: 9 }, N: { q: .5, c: 1 }, x: { ab: { m: 'C', t: ' Pan  con <b> ', n: [100, 1, 2, 3], q: 1, h: 5 }, mal: { m: 'Z', n: [1, 2, 3, 4] }, ma2: { m: 'C', n: [1, 'a', 3, 4] } }, no: 1 }, nada: {}, '2027-01-12': {} }, x = K.limpiaDiario(d);
   assert.deepEqual(x, { '2027-01-11': { N: { q: .5, c: 1 }, x: { ab: { m: 'C', t: 'Pan con <b>', n: [100, 1, 2, 3], q: 1, h: 5 } }, no: 1 } }); assert.deepEqual(K.limpiaDiario(x), x); assert.deepEqual(K.limpiaDiario(null), {});
 });
+test('unos gramos de aceite siguen siendo unos gramos al volver a abrir la app', () => {
+  const hoy = M.iso(new Date()), q = { diario: {} }; K.apunta(q, hoy, { m: 'C', t: 'Aceite', n: [899, 0, 0, 100], q: .04 }, 'aaa');
+  assert.equal(K.limpiaDiario(q.diario)[hoy].x.aaa.q, .04);
+});
+test('cambiar de objetivo no cambia los días de antes', () => {
+  const p = { sexo: 'h', edad: 30, altura: 178, peso: 80, objetivo: 'perder', actividad: 'media', entrenos: [0, 0, 0, 0, 0, 0, 0], pesos: [] }, q = { id: 'aaa', perfil: p }, e = { semanas: {}, personas: [q] };
+  const a = K.cuenta(e, q, '2026-12-20', '2027-01-01').meta.kcal; q.hist = [{ f: '2026-12-30', p }]; q.perfil = { ...p, objetivo: 'ganar' };
+  assert.equal(K.cuenta(e, q, '2026-12-20', '2027-01-01').meta.kcal, a); assert.ok(K.cuenta(e, q, '2026-12-30', '2027-01-01').meta.kcal > a + 200);
+});

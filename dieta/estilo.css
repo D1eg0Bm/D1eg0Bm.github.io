@@ -207,7 +207,7 @@ dialog{border:0;padding:0;color:inherit;background:var(--fondo);width:100%;max-w
 .abriendo{min-height:70dvh;display:grid;gap:16px;place-content:center;justify-items:center;color:var(--suave);animation:asoma 200ms 250ms both}.abriendo img{border-radius:20px}
 @keyframes asoma{from{opacity:0}}
 :where([data-tema=oscuro]) .panel{--fondo:#151B18;--sup:#151B18;--tinte:#212A25;--alza:#2F3833;--linea:#2A332E}
-#aviso{position:fixed;inset:auto 16px calc(var(--barra) + 12px);margin:0 auto;width:auto;max-width:560px;border:0;background:#13241B;color:#fff;border-radius:22px;padding:15px 20px;display:flex;align-items:center;justify-content:space-between;gap:14px;opacity:0;transform:translateY(16px);pointer-events:none;transition:opacity 220ms,transform 280ms var(--sale);z-index:20;box-shadow:0 6px 22px rgb(20 24 21/.35)}
+#aviso{touch-action:none;-webkit-user-select:none;user-select:none;position:fixed;inset:auto 16px calc(var(--barra) + 12px);margin:0 auto;width:auto;max-width:560px;border:0;background:#13241B;color:#fff;border-radius:22px;padding:15px 20px;display:flex;align-items:center;justify-content:space-between;gap:14px;opacity:0;transform:translateY(16px);pointer-events:none;transition:opacity 220ms,transform 280ms var(--sale);z-index:20;box-shadow:0 6px 22px rgb(20 24 21/.35)}
 #aviso.ve{opacity:1;transform:none;pointer-events:auto}
 #aviso button{color:#9FE3BF;font-weight:600;padding:8px 4px;margin:-8px 0}
 :where([data-tema=oscuro]) #aviso{background:#F3F3EF;color:var(--negro)}:where([data-tema=oscuro]) #aviso button{color:#00693C}

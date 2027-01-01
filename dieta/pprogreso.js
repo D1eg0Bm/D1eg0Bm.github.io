@@ -23,7 +23,7 @@ const ORDEN_ANTES = 'peso,nutricion,objetivo,balance,plan,micros,habitos,medidas
 const FIJOS0 = ['fibra', 'ca', 'fe', 'mg', 'c', 'd'];
 const NOTA_FOTOS = 'Las fotos, las medidas, los pasos y el ciclo se quedan en este móvil. No se comparten con la familia.';
 
-export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nombre, ligada, cambia, ir, pinta, recalcula, verDia }) {
+export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nombre, ligada, cambia, ir, pinta, recalcula, conMenu, verDia }) {
   let pag = '', id = '', rango = 90, dato = 0, contra = 'gasto', nmic = 7, mk = 'fibra', med = '', mes = '', par = [], ctx = null, visto = 0;
   const hoy = () => M.iso(new Date()), e = () => datos(), quien = () => persona(id) || yo(), deMi = () => quien().id === yo().id;
   // Todo lo de quien se mira, calculado una vez por pantalla y solo lo que haga falta
@@ -47,7 +47,8 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
   const cFecha = (f, n = 'Fecha') => `<div class="campo"><label for="fdia">${n}</label><input id="fdia" name="fdia" type="date" value="${f}" max="${hoy()}" required></div>`;
   const leeFecha = x => /^\d{4}-\d\d-\d\d$/.test(x.value) && x.value <= hoy() ? x.value : '';
   const envia = (id, fn) => { $('#' + id, panel).onsubmit = ev => { ev.preventDefault(); ev.stopPropagation(); fn(ev.target); }; };
-  const falla = (t, k) => { $('#ferr', panel).textContent = t; $('#' + k, panel)?.focus(); };
+  const semanas = d => { const n = Math.max(1, Math.round(d / 7)); return n === 1 ? 'una semana' : `${n} semanas`; }, cuantosDias = n => `${n} ${n === 1 ? 'día' : 'días'}`;
+  const falla = (t, k) => { $('#ferr', panel).textContent = t; if (k) $('#' + k, panel)?.focus(); };
   const ERR = '<p class="error" id="ferr" role="alert"></p>', coma = v => v === undefined || v === '' ? '' : String(v).replace('.', ',');
 
   // ——— Panel
@@ -121,8 +122,8 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
     cambia(() => {
       p.pesos = [...p.pesos.filter(x => x.f !== f), { f, kg: v }].sort((a, b) => a.f < b.f ? -1 : 1);
       // Si la tendencia ya se ha alejado un kilo del peso con el que se calculó todo, se pone al día
-      const t = Math.round(tendencia(p.pesos).at(-1).t * 10) / 10; if (p.pesos.length < 3 || Math.abs(t - p.peso) < 1) return false; p.peso = t; recalcula(); return true;
-    }, callado ? '' : si => si ? 'Peso apuntado y raciones al día' : 'Peso apuntado'); return true;
+      const t = Math.round(tendencia(p.pesos).at(-1).t * 10) / 10; if (p.pesos.length < 3 || Math.abs(t - p.peso) < 1) return null; p.peso = t; return recalcula();
+    }, callado ? '' : conMenu('Peso apuntado')); return true;
   }
   function pPesos() {
     const { p } = c(), ps = [...p.pesos].sort((a, b) => a.f < b.f ? 1 : -1);
@@ -131,7 +132,7 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
   }
 
   // ——— Gasto
-  const faltan = r => junta([r.faltan.pesos ? `${r.faltan.pesos} ${r.faltan.pesos === 1 ? 'pesada' : 'pesadas'}` : '', r.faltan.comida ? `${r.faltan.comida} ${r.faltan.comida === 1 ? 'día' : 'días'} de comida completos` : '', !r.faltan.pesos && r.faltan.dias ? `que pasen ${r.faltan.dias} días más entre la primera pesada y la última` : ''].filter(Boolean));
+  const faltan = r => junta([r.faltan.pesos ? `${r.faltan.pesos} ${r.faltan.pesos === 1 ? 'pesada' : 'pesadas'}` : '', r.faltan.comida ? `${r.faltan.comida} ${r.faltan.comida === 1 ? 'día' : 'días'} de comida completos` : '', !r.faltan.pesos && r.faltan.dias ? `que ${r.faltan.dias === 1 ? 'pase' : 'pasen'} ${cuantosDias(r.faltan.dias)} más entre la primera pesada y la última` : ''].filter(Boolean));
   function vGasto() {
     const t = cab('Gasto'), { q, p, o } = c(); if (p.simple) return sinPeso(t);
     const r = K.revision(e(), q, hoy(), c().pasos().kcal), g = c().h(rango).gasto, i = g.findIndex(x => x.medido), xs = i < 0 ? [] : g.slice(i), toca = tocaRevisar(p, hoy()), hecho = 1 - (r.faltan.dias / 14 + r.faltan.pesos / 5 + r.faltan.comida / MIN_COMIDA) / 3, ps = c().pasos();
@@ -153,7 +154,7 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
     return `${t}<section>${num(`${Math.round(k.hecho * 100)}`, '%', `${dec1(Math.abs(k.ahora - k.m.de))} de ${dec1(Math.abs(k.total))} kg`)}<div class="progreso alta2" style="margin-top:10px" aria-hidden="true"><i style="transform:scaleX(${k.hecho.toFixed(3)})"></i></div><div class="extremos"><span>${dec1(k.m.de)} kg</span><span>${dec1(k.m.kg)} kg</span></div></section>
     ${k.listo ? `<div class="nota-b"><p><b>Objetivo conseguido.</b> Ahora toca mantenerlo.</p><button type="button" class="b" data-a="pgmantener">Mantener este peso</button></div>` : ''}
     ${ss.length > 1 ? `<section><h2>Semana a semana</h2>${barras('metas', { titulo: `Cambio de peso de cada semana, de ${dec1(k.m.de)} a ${dec1(k.ahora)} kilos`, suelta: true, xs: ss.map(x => ({ f: x.f, de: x.v - x.dif, v: x.v, dif: x.dif, claro: Math.sign(x.dif) !== Math.sign(k.total) })), niveles: [{ v: k.m.kg, t: 'Objetivo' }], fmt: dec1, dice: x => `Semana hasta el ${larga(x.f)}: ${mas(x.dif, dec2)} kg, hasta ${dec1(x.v)}.`, pie: `Cada barra es lo que ha cambiado la tendencia esa semana. Las claras van al revés de lo que ${deMi() ? 'buscas' : 'busca'}.` })}</section>` : ''}
-    ${k.listo ? '' : tabla([['Fecha prevista', k.fecha ? conAnio(k.fecha) : 'Sin fecha', k.fecha ? `Faltan unas ${Math.max(1, Math.round(k.dias / 7))} semanas` : o.avisos.length ? 'Ahora mismo no se recorta comida' : ''], ['Ritmo del plan', g], ...(r === null ? [] : [['Ritmo real', `${mas(r, dec2)} kg a la semana`, 'Los últimos 20 días']]), ['Calorías, como tope', `${miles(o.kcal)} kcal al día`]])}
+    ${k.listo ? '' : tabla([['Fecha prevista', k.fecha ? conAnio(k.fecha) : 'Sin fecha', k.fecha ? `Falta${Math.round(k.dias / 7) > 1 ? 'n unas' : ''} ${semanas(k.dias)}` : o.avisos.length ? 'Ahora mismo no se recorta comida' : ''], ['Ritmo del plan', g], ...(r === null ? [] : [['Ritmo real', `${mas(r, dec2)} kg a la semana`, 'Los últimos 20 días']]), ['Calorías, como tope', `${miles(o.kcal)} kcal al día`]])}
     ${avisos}<p class="suave">Si una semana sale peor, no se recorta más para compensar: solo se mueve la fecha.</p>${boton}`;
   }
   function pMeta() {
@@ -166,18 +167,18 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
     const ver = cambio => {
       const g = RANGO[obj]; $('#mrit', panel).hidden = !g; $('#mkg', panel).hidden = obj === 'recomponer'; if (g) { r.min = g.min; r.max = g.max; if (cambio) pct = ritmoDe(p, obj); r.value = pct; mueveRitmo(r, obj, pct, ahora); }
       const x = nuevo(), d = x.meta && (obj === 'perder' ? x.meta.kg < ahora : x.meta.kg > ahora) ? llegada(x, ahora) : null;
-      $('#mprev', panel).innerHTML = `${cifrasDe({ ...x, antes: p.prog }, deMi())}<p>${d ? `Llegada prevista: <b>${conAnio(M.sumaDias(hoy(), d))}</b>, unas ${Math.max(1, Math.round(d / 7))} semanas.` : RANGO[obj] ? 'Pon el peso y saldrá la fecha.' : obj === 'mantener' ? 'Si te alejas más de 0,7 kg del peso elegido, las calorías se corrigen solas.' : 'Un déficit pequeño: el peso baja despacio mientras se gana músculo.'}</p>`;
+      $('#mprev', panel).innerHTML = `${cifrasDe({ ...x, antes: p.prog }, deMi())}<p>${d ? `Llegada prevista: <b>${conAnio(M.sumaDias(hoy(), d))}</b>, en ${Math.round(d / 7) > 1 ? 'unas ' : ''}${semanas(d)}.` : RANGO[obj] ? 'Pon el peso y saldrá la fecha.' : obj === 'mantener' ? 'Si te alejas más de 0,7 kg del peso elegido, las calorías se corrigen solas.' : 'Un déficit pequeño: el peso baja despacio mientras se gana músculo.'}</p>`;
     };
     f.oninput = ev => { if (ev.target.name === 'obj') { obj = ev.target.value; ver(true); } else { if (ev.target === r) pct = +r.value; $('#ferr', panel).textContent = ''; ver(); } };
     envia('fmeta', () => {
       const m = kgs(), hay = !Number.isNaN(m); if (obj !== 'recomponer' && hay && !(m >= 35 && m <= 250)) return falla('Escribe el peso en kilos, entre 35 y 250.', 'mpeso');
       if (hay && obj === 'perder' && m >= ahora) return falla(`Para perder, tiene que ser menos de ${dec1(ahora)} kg.`, 'mpeso'); if (hay && obj === 'ganar' && m <= ahora) return falla(`Para ganar, tiene que ser más de ${dec1(ahora)} kg.`, 'mpeso');
       if (hay && obj !== 'ganar' && obj !== 'recomponer' && m < min) return falla(`Es muy poco para ${deMi() ? 'tu' : 'su'} altura. Lo mínimo sano son ${dec1(min)} kg.`, 'mpeso');
-      const x = nuevo(); cierra(); cambia(() => { q.perfil = x; recalcula(); }, 'Objetivo guardado y raciones ajustadas');
+      const x = nuevo(); cierra(); cambia(() => { q.perfil = x; return recalcula(); }, conMenu('Objetivo guardado'));
     });
     ver();
   }
-  const mantener = () => { const { q, p } = c(), kgm = p.meta?.kg; if (kgm) cambia(() => { const x = { ...p, objetivo: 'mantener', meta: { kg: kgm, de: kgm, f: hoy() } }; delete x.pct; q.perfil = x; recalcula(); }, 'Ahora toca mantenerse. Raciones ajustadas'); };
+  const mantener = () => { const { q, p } = c(), kgm = p.meta?.kg; if (kgm) cambia(() => { const x = { ...p, objetivo: 'mantener', meta: { kg: kgm, de: kgm, f: hoy() } }; delete x.pct; q.perfil = x; return recalcula(); }, conMenu('Objetivo cambiado a mantenerse')); };
 
   // ——— Balance
   function vBalance() {
@@ -248,7 +249,7 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
     <p class="suave ley">${p.simple ? '' : '<u class="kp"></u>Peso '}<u class="kc"></u>Comida <u class="kx"></u>Medidas o pasos${ciclo ? ' <u class="kr"></u>Regla' : ''}</p><p class="suave">Toca un día para apuntar o corregir.</p></section>
     <section><h2>Últimos 30 días</h2>${tabla([...(p.simple ? [] : [['Días con peso', `${h.peso.dias} de 30`]]), ['Días de comida completos', `${h.comida.dias} de 30`]])}</section>
     <section><h2>El último año</h2><div class="grafica">${anio(hoy(), nd)}<p class="suave peq">${p.simple ? 'Más oscuro, comida completa.' : 'Más oscuro, peso y comida; más claro, una de las dos cosas.'}</p></div></section>
-    ${p.sexo === 'h' ? '' : `<section><h2>Ciclo menstrual</h2>${ciclo ? `<p>${cc.ultimo ? `La última regla empezó el ${larga(cc.ultimo)}, hace ${cc.van} días.${cc.media ? ` El ciclo dura ${cc.media} días de media: la siguiente, hacia el ${larga(cc.siguiente)}.` : ''}` : 'Toca un día del calendario para marcar la regla.'}</p><p class="suave">En la gráfica del peso salen esos días, porque entonces es normal pesar algo más.</p>` : '<p class="suave">Si quieres, marca los días de regla en el calendario. Salen en la gráfica del peso, porque entonces es normal pesar algo más.</p>'}<div class="botones" style="margin-top:12px"><button type="button" class="b sec" data-a="pgciclo">${ciclo ? 'Dejar de verlo' : 'Activar'}</button></div></section>`}<p class="suave">${NOTA_FOTOS}</p>`;
+    ${p.sexo === 'h' ? '' : `<section><h2>Ciclo menstrual</h2>${ciclo ? `<p>${cc.ultimo ? `La última regla empezó el ${larga(cc.ultimo)}, hace ${cuantosDias(cc.van)}.${cc.media ? ` El ciclo dura ${cc.media} días de media: la siguiente, hacia el ${larga(cc.siguiente)}.` : ''}` : 'Toca un día del calendario para marcar la regla.'}</p><p class="suave">En la gráfica del peso salen esos días, porque entonces es normal pesar algo más.</p>` : '<p class="suave">Si quieres, marca los días de regla en el calendario. Salen en la gráfica del peso, porque entonces es normal pesar algo más.</p>'}<div class="botones" style="margin-top:12px"><button type="button" class="b sec" data-a="pgciclo">${ciclo ? 'Dejar de verlo' : 'Activar'}</button></div></section>`}<p class="suave">${NOTA_FOTOS}</p>`;
   }
   function pDia(f) {
     const { q, p, z } = c(), x = P.marcaDia(q, z, f), viejo = M.entre(f, hoy()) > K.GUARDA - 15;
@@ -302,6 +303,7 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
     if (dueno !== quien().id) { galeria = null; suelta(); dueno = quien().id; }
     const boton = `<div class="botones"><button type="button" class="b" data-a="pgfoto">${ico('mas')}Añadir fotos</button></div>`;
     if (!galeria) { const de = dueno; V.fotosDe(de).then(xs => { if (de === dueno) { galeria = xs; if (pag === 'fotos' && visible()) pinta(); } }).catch(() => { galeria = []; aviso('Este navegador no deja guardar fotos.'); }); return `${cab('Fotos')}<p class="suave">Abriendo…</p>`; }
+    const conDos = V.VISTAS.map(x => x[0]).filter(v => galeria.filter(x => x.v === v).length > 1); if (conDos.length && !conDos.includes(vistaF)) vistaF = conDos[0];
     const ds = [...new Set(galeria.map(x => x.f))], con = galeria.filter(x => x.v === vistaF).map(x => x.f), a = con.includes(parF[0]) ? parF[0] : con.at(-1), b = con.includes(parF[1]) ? parF[1] : con[0], vs = V.VISTAS.filter(([v]) => galeria.filter(x => x.v === v).length > 1);
     return `${cab('Fotos')}${boton}${ds.length ? '' : '<p>Una foto cada dos o cuatro semanas, con la misma luz, a la misma distancia y con ropa parecida. En el espejo no se nota el cambio; en dos fotos juntas, sí.</p>'}
     ${vs.length ? `<section><h2>Antes y después</h2>${vs.length > 1 ? grupo('pgvistaf', vistaF, vs, 'Postura') : ''}${con.length > 1 ? `<div class="campos dosc" style="margin-top:12px">${elegir('cfa', 'Antes', a, [...con].reverse())}${elegir('cfb', 'Después', b, [...con].reverse())}</div><div class="antes">${hueca(a, vistaF, `Antes, ${conAnio(a)}`)}${hueca(b, vistaF, `Después, ${conAnio(b)}`)}</div><div class="botones"><button type="button" class="b sec" data-a="pgtarjeta" data-f="${a}" data-g="${b}">${ico('enviar')}Hacer una imagen</button></div>` : ''}</section>` : ''}
@@ -380,7 +382,7 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
     const mal = () => !prog ? null : prog === 'manual' && !(val('okcal') >= 800 && val('okcal') <= 7000) ? ['okcal', 'Escribe las calorías, entre 800 y 7000.'] : !(val('oprot') >= 20 && val('oprot') <= 500) ? ['oprot', 'Escribe la proteína en gramos, entre 20 y 500.'] : !(val('ograsa') >= GRASA[0] && val('ograsa') <= GRASA[1]) ? ['ograsa', `La grasa, entre un ${GRASA[0]} y un ${GRASA[1]} %.`] : null;
     const ver = () => { ponGramos(panel, { ...nuevo(), peso: p.peso }); panel.querySelectorAll('.dg').forEach(x => { x.hidden = !!prog && !(prog === 'medias' && x.classList.contains('dm')); }); panel.querySelectorAll('.da').forEach(x => { x.hidden = !prog; }); $('#okcal', panel).closest('.campo').hidden = prog !== 'manual'; if (mal()) return $('#oprev', panel).textContent = 'Revisa los números para ver cómo queda.'; const n = objetivos(nuevo()); $('#oprev', panel).innerHTML = `${num(miles(n.kcal), 'kcal al día')}<p>${miles(n.prot)} g de proteína, ${miles(n.hid)} de hidratos y ${miles(n.grasa)} de grasa.</p>${n.avisos.map(a => `<p><b>${esc(a)}</b></p>`).join('')}`; };
     f.oninput = ev => { const t = ev.target; if (t.name === 'prog') prog = t.value; if (t.name === 'prot') prot = t.value; if (t.name === 'dieta') dieta = t.value; if (t.name === 'suelo') suelo = t.value; $('#ferr', panel).textContent = ''; ver(); };
-    envia('fprog', () => { const x = mal(); if (x) return falla(x[1], x[0]); const n = nuevo(); cierra(); cambia(() => { q.perfil = n; recalcula(); }, 'Programa guardado y raciones ajustadas'); });
+    envia('fprog', () => { const x = mal(); if (x) return falla(x[1], x[0]); const n = nuevo(); cierra(); cambia(() => { q.perfil = n; return recalcula(); }, conMenu('Programa guardado')); });
     ver();
   }
   // Reparto: lo que sube un día baja de los demás, y los que tienen candado no se tocan
@@ -395,7 +397,7 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
       const n = v.map((x, j) => j === i ? x + d : otros.includes(j) ? x - d / otros.length : x); if (n.some(x => Math.abs(x) > 250)) return aviso('Un día no puede alejarse más de un 25 % de la media.'); v = n; base = false; ver(`[data-i="${i}"][data-d="${b.dataset.d}"]`);
     };
     panel.querySelectorAll('[data-pre]').forEach(b => { b.onclick = () => { const r = PRE[b.dataset.pre](); base = !r; v = r || M.DIAS.map((_, i) => Math.round(reparto({ ...p, rep: null }, i, o.entrenos) * 1000)); fijo.clear(); ver(); }; });
-    $('[data-x=si]', panel).onclick = () => { cierra(); cambia(() => { const x = { ...p }; if (base) delete x.rep; else x.rep = repartoDe(v); q.perfil = x; recalcula(); }, 'Reparto guardado y raciones ajustadas'); };
+    $('[data-x=si]', panel).onclick = () => { cierra(); cambia(() => { const x = { ...p }; if (base) delete x.rep; else x.rep = repartoDe(v); q.perfil = x; return recalcula(); }, conMenu('Reparto guardado')); };
     ver();
   }
 
@@ -421,7 +423,7 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
       ${tabla([lin('Gasto diario', a.gasto, b.gasto, 'kcal'), lin('Calorías, como tope', a.kcal, b.kcal, 'kcal'), lin('Proteína', a.prot, b.prot, 'g'), lin('Hidratos', a.hid, b.hid, 'g'), lin('Grasa', a.grasa, b.grasa, 'g')])}${meta}${dl ? `<p>Con esto, la llegada sería el <b>${conAnio(M.sumaDias(hoy(), dl))}</b>.</p>` : ''}
       <p class="suave">${manual ? 'Con el programa manual las calorías no cambian solas.' : `Con esto ${Math.abs(quiere) < .02 ? 'se mantendría el peso' : `el peso ${quiere < 0 ? 'bajaría' : 'subiría'} unos ${miles(Math.round(Math.abs(quiere) * 100) * 10)} g a la semana`}. El cambio es gradual: sube 100 kcal como mucho y baja hasta 150${Math.abs(c().pasos().kcal) >= 20 ? ', algo más si los pasos van en la misma dirección' : ''}.`} ${Object.values(e().semanas).some(s => s.compra.veces && s.lunes === M.lunesDe(hoy())) ? 'La semana que ya está comprada no cambia.' : ''}</p>`, '<button type="button" class="b sec" data-x="luego">Dejarlo igual</button><button type="button" class="b" data-x="si">Aplicar</button>');
       $('[data-x=luego]', panel).onclick = () => { cierra(); cambia(() => { q.perfil.revisa = hoy(); }, 'La siguiente, dentro de una semana'); };
-      $('[data-x=si]', panel).onclick = () => { cierra(); cambia(() => { const p = q.perfil; p.gasto = { k: r.k, f: hoy() }; p.revisa = hoy(); p.peso = r.peso; recalcula(); }, 'Objetivos al día y raciones ajustadas'); };
+      $('[data-x=si]', panel).onclick = () => { cierra(); cambia(() => { const p = q.perfil; p.gasto = { k: r.k, f: hoy() }; p.revisa = hoy(); p.peso = r.peso; return recalcula(); }, conMenu('Objetivos al día')); };
     }
     pasos[0]();
   }
@@ -434,7 +436,7 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
     ${duda('El gasto', ['Se compara lo que comes con lo que hace el peso. Si comes 2.200 kcal y no cambias de peso, gastas 2.200. Es mejor que una fórmula, y que un reloj.', 'Usa los últimos 28 días y necesita 14 días entre pesadas, 5 pesadas y 10 días de comida completos. Mientras tanto se usa una fórmula, a la baja.'])}
     ${duda('La tendencia del peso', ['El peso sube y baja uno o dos kilos por agua, sal y digestión. La tendencia quita ese ruido, y es lo que se usa para todo.'])}
     ${duda('La revisión de la semana', ['Una vez a la semana, el gasto medido pasa a los objetivos y las raciones del menú se ajustan. El cambio es pequeño para que un dato raro no lo descoloque todo.', 'Si te sales del plan, no se castiga: se recalcula con lo que ha pasado y la fecha se mueve.'])}
-    ${duda('El objetivo', ['Perder entre un 0,25 y un 0,75 % del peso a la semana es lo que mejor conserva el músculo. Para ganar, entre un 0,1 y un 0,3 %.', 'Hay un mínimo de calorías que no se cruza nunca, aunque el ritmo elegido pida menos.'])}
+    ${duda('El objetivo', ['Para perder grasa sin perder músculo se aconseja entre un 0,5 y un 1 % del peso a la semana. Más despacio también vale, y por encima de un 0,75 % la app avisa de que es rápido. Para ganar, entre un 0,1 y un 0,3 %.', 'Hay un mínimo de calorías que no se cruza nunca, aunque el ritmo elegido pida menos.'])}
     ${duda('Las vitaminas y los minerales', ['Salen de los ingredientes del menú y de los alimentos que apuntas, con la tabla del Departamento de Agricultura de Estados Unidos. Los objetivos son los de la EFSA, la autoridad europea, para cada edad y sexo.', 'Son aproximados: cambian con la variedad, la marca y la forma de cocinar.'])}
     ${duda('Qué se comparte', ['El peso, el objetivo y lo comido se guardan con el resto de tu perfil, así que tu familia puede verlos.', NOTA_FOTOS])}</section><p class="suave">Esto no sustituye a un nutricionista ni a un médico.</p>`;
 
@@ -450,7 +452,7 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
     pgqueda: d => { const z = c().z; if (+d.v) z.ver.queda = 1; else delete z.ver.queda; V.guarda(); pinta(); }, pgmicro: d => { mk = d.k; va('micro'); }, pgmeta2: pCifras,
     pgfija: () => { const xs = c().z.ver.fijos || FIJOS0; if (xs.includes(mk)) return apunta(z => { z.ver.fijos = xs.filter(k => k !== mk); }, 'Quitado del panel'); if (xs.length >= 8) return aviso('Caben ocho. Quita antes alguno.'); apunta(z => { z.ver.fijos = [...xs, mk]; }, 'Fijado en el panel'); },
     pgmes: d => { const m = mes || hoy().slice(0, 7), n = d.d > 0 ? M.sumaDias(`${m}-01`, 32) : M.sumaDias(`${m}-01`, -1); mes = n.slice(0, 7); pinta(); }, pgdia: d => pDia(d.f), pgciclo: () => apunta(z => { if (z.ver.ciclo) delete z.ver.ciclo; else z.ver.ciclo = 1; }, c().z.ver.ciclo ? 'El ciclo ya no se ve. Los días marcados se guardan' : 'Ya puedes marcar los días en el calendario'),
-    pgmedida: d => va('medidas', d.k), pgmedidas: () => pMedidas(), pgcuales: pCuales, pggrasa: d => { const q = quien(); cambia(() => { q.perfil.grasa = +d.v; recalcula(); }, 'Grasa corporal guardada y raciones ajustadas'); },
+    pgmedida: d => va('medidas', d.k), pgmedidas: () => pMedidas(), pgcuales: pCuales, pggrasa: d => { const q = quien(); cambia(() => { q.perfil.grasa = +d.v; return recalcula(); }, conMenu('Grasa corporal guardada')); },
     pgfoto: () => pFoto(), pgverfoto: d => pVerFoto(d.f, d.v), pgvistaf: d => { vistaF = d.v; pinta(); }, pgtarjeta: d => pTarjeta(d.f, d.g).catch(() => aviso('No se han podido abrir las fotos.')), pgpasos: () => pPasos(),
     pgmeta: pMeta, pgmantener: mantener, pgprog: pPrograma, pgreparto: pReparto, pgpersonaliza: pPersonaliza, pgpesos: pPesos, cpeso: () => pPeso(), crevision: pRevision,
     pghoja: d => { alDia(); const q = quien(), t = P.hojaDe(d.k, e(), q, V.de(q.id), hoy(), rango); if (t.trim().split('\r\n').length < 2) return aviso('Todavía no hay datos para esa hoja.'); entrega(new Blob([t], { type: 'text/csv' }), `mydiet-${d.k}-${hoy()}.csv`); }

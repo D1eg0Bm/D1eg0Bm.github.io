@@ -123,7 +123,7 @@ export function creaContador({ app, panel, abre, cierra, datos, yo, persona, nom
     if (inp) inp.oninput = () => { const v = leeNum(inp.value); if (v > 0 && v <= 5000) { c = v; ver(); } };
     for (const [n, d] of [['menos', -1], ['mas', 1]]) $(`[data-x=${n}]`, panel).onclick = () => { c = Math.min(peso ? 5000 : 20, Math.max(paso, Math.round((c + d * paso) * 100) / 100)); if (inp) inp.value = deci(c).replace('.', ''); ver(); };
     $('[data-x=pon]', panel).onclick = () => {
-      if (inp && !(leeNum(inp.value) > 0 && leeNum(inp.value) <= 5000)) { aviso('Escribe la cantidad, entre 1 y 5000.'); return inp.focus(); }
+      if (inp && !(leeNum(inp.value) >= 1 && leeNum(inp.value) <= 5000)) { aviso('Escribe la cantidad, entre 1 y 5000.'); return inp.focus(); }
       const q = quien(), d = f, m = mm; cierra();
       cambia(() => { if (x.u0) { const y = q.diario?.[d]?.x?.[x.u0]; if (y) y.q = veces(); } else K.apunta(q, d, { m, t: x.t, n: x.n.map(v => Math.round(v * 10) / 10), q: veces(), ...(x.u ? { u: x.u } : {}), ...(x.k ? { k: x.k } : {}), ...(x.r ? { r: x.r } : {}) }); }, x.u0 ? 'Cantidad guardada' : `${x.t}: apuntado`);
     };
