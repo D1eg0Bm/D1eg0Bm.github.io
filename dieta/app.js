@@ -457,6 +457,7 @@ function pPlato(dia, m, p, todas = false) {
     const sec = $(`#otrosplatos[data-vez="${vez}"]`, panel); if (!sec) return;
     const alts = xs.map(x => ({ ...x, r: POR_ID[x.id] })), ver = alts.slice(0, todas ? 40 : 4); sec.removeAttribute('aria-busy');
     sec.innerHTML = alts.length ? `<h3>Cambiar por otro ${r.cap ? 'capricho' : 'plato'}</h3>${notaVarios}<ul class="filas">${ver.map(fila).join('')}</ul>${alts.length > ver.length ? `<button type="button" class="b tx" data-a="vertodas" ${j}>Ver ${alts.length - ver.length} más</button>` : ''}` : h.est || r.cap ? `<p class="suave">No hay más ${r.cap ? 'caprichos' : 'platos'}${h.est ? ' de este estilo' : ''} con ${varios ? 'los gustos de todos' : 'tus gustos'}.</p>` : '';
+    if (r.cap) sec.insertAdjacentHTML('beforeend', `<div class="botones" style="margin-top:14px">${aNormal(m, j)}</div>`);
     if (y && todas) $('.pcue', panel).scrollTop = y;
   }).catch(() => {});
 }
@@ -488,16 +489,18 @@ function pMacros(l, dia, q) {
     <p class="suave peq">Son valores aproximados, calculados con la ración de cada uno. No cuentan la sal, las especias ni lo que se come fuera: eso se apunta en el contador.</p>`, '', () => pMacros(l, dia, q));
 }
 
-async function pNoApetece(dia, m, p) {
+const aNormal = (m, j) => `<button type="button" class="b sec" data-a="normal" ${j}>${m === 'M' ? 'Prefiero una merienda normal' : 'Prefiero un plato normal'}</button>`;
+// «normal»: en lugar de un capricho, un plato de los de siempre
+async function pNoApetece(dia, m, p, normal = false, todos = false) {
   const s = semDe(), h = H(s.dias[dia], m, p), c = s.compra.veces > 0, j = juega(dia, m, p), varios = familia() && M.compartido(m);
   const q = M.compartido(m) ? null : p, vez = ++nPlato, titulo = varios ? '¿Qué os apetece más?' : '¿Qué te apetece más?';
   abre(titulo, `<div data-vez="${vez}" class="espera" aria-busy="true"><p class="suave">Buscando platos…</p></div>`);
-  const xs = await calcula('alternativas', { e, lunes: s.lunes, dia, m, est: '', p: q }, () => M.alternativas(e, cat, s, dia, m, '', q).map(({ r, subs, faltan }) => ({ id: r.id, subs, faltan }))).catch(() => []);
+  const xs = await calcula('alternativas', { e, lunes: s.lunes, dia, m, est: '', p: q, que: normal ? 'normal' : '' }, () => M.alternativas(e, cat, s, dia, m, '', q, normal ? 'normal' : '').map(({ r, subs, faltan }) => ({ id: r.id, subs, faltan }))).catch(() => []);
   if (!$(`[data-vez="${vez}"]`, panel) || !panel.open) return; // se ha cerrado mientras tanto
   let alts = xs.map(x => ({ ...x, r: POR_ID[x.id] })); const con = alts.filter(a => !a.faltan.length);
   if (c && con.length) alts = con;
-  const cosa = M.esCapricho(h) ? 'capricho' : 'plato';
-  abre(titulo, `<p class="suave">${!alts.length ? `No hay más ${cosa}s con ${varios ? 'los gustos de todos' : 'tus gustos'}.` : c ? con.length ? 'Todo esto sale con lo que tienes en casa, sin tocar los platos de los demás días.' : `Con lo que hay libre en casa no sale otro ${cosa} completo. A estos les falta algo.` : 'Aún no has comprado, así que la lista se ajusta sola.'}${varios && alts.length ? ` Solo salen ${cosa}s que pueden comer todos los que comen ese día.` : ''}</p><ul class="filas">${alts.slice(0, 3).map(a => `<li><button type="button" class="fila" data-a="elige" data-cierra="1" data-r="${a.r.id}" ${j}>${dibuja(deAlt(a))}<span><b>${esc(M.nombrePlato(deAlt(a)))}</b><small>${a.r.cap ? 'Capricho, ' : ''}${a.r.min} min${a.faltan.length ? `. Falta ${esc(a.faltan.map(k => minus(ALIMENTOS[k].nombre)).join(', '))}` : ''}</small></span></button></li>`).join('')}</ul><div class="botones"><button type="button" class="b sec" data-a="plato" ${j}>Ver más opciones</button>${varios ? (h.no[yo().id] ? '' : `<button type="button" class="b sec" data-a="quien" data-q="${yo().id}" data-cierra="1" ${j}>Al final como fuera</button>`) : `<button type="button" class="b sec" data-a="fuera" ${j}>Al final como fuera</button>`}</div>`);
+  const cap = M.esCapricho(h), cosa = cap && !normal ? 'capricho' : 'plato', n = todos ? 40 : 3;
+  abre(titulo, `<p class="suave">${!alts.length ? `No hay más ${cosa}s con ${varios ? 'los gustos de todos' : 'tus gustos'}.` : c ? con.length ? 'Todo esto sale con lo que tienes en casa, sin tocar los platos de los demás días.' : `Con lo que hay libre en casa no sale otro ${cosa} completo. A estos les falta algo.` : 'Aún no has comprado, así que la lista se ajusta sola.'}${varios && alts.length ? ` Solo salen ${cosa}s que pueden comer todos los que comen ese día.` : ''}</p><ul class="filas">${alts.slice(0, n).map(a => `<li><button type="button" class="fila" data-a="elige" data-cierra="1" data-r="${a.r.id}" ${j}>${dibuja(deAlt(a))}<span><b>${esc(M.nombrePlato(deAlt(a)))}</b><small>${a.r.cap ? 'Capricho, ' : ''}${a.r.min} min${a.faltan.length ? `. Falta ${esc(a.faltan.map(k => minus(ALIMENTOS[k].nombre)).join(', '))}` : ''}</small></span></button></li>`).join('')}</ul><div class="botones">${normal ? `${alts.length > n ? `<button type="button" class="b sec" data-a="normal" data-todos="1" ${j}>Ver más opciones</button>` : ''}<button type="button" class="b sec" data-a="noapetece" ${j}>Volver a los caprichos</button>` : `<button type="button" class="b sec" data-a="plato" ${j}>Ver más opciones</button>${cap ? aNormal(m, j) : ''}`}${varios ? (h.no[yo().id] ? '' : `<button type="button" class="b sec" data-a="quien" data-q="${yo().id}" data-cierra="1" ${j}>Al final como fuera</button>`) : `<button type="button" class="b sec" data-a="fuera" ${j}>Al final como fuera</button>`}</div>`);
 }
 function pIngrediente(dia, m, k, p) {
   const s = semDe(), h = H(s.dias[dia], m, p), lib = M.libre(e, s, h), eq = M.equivalentes(gente(h, m, p), k, Object.keys(h.ing));
@@ -747,7 +750,7 @@ function pCopia(o, priv) {
 const A = {
   cerrar: cierra,
   plato: d => pPlato(+d.dia, d.m, d.p), vertodas: d => pPlato(+d.dia, d.m, d.p, true),
-  noapetece: d => pNoApetece(+d.dia, d.m, d.p), cambiaing: d => pIngrediente(+d.dia, d.m, d.k, d.p),
+  noapetece: d => pNoApetece(+d.dia, d.m, d.p), normal: d => pNoApetece(+d.dia, d.m, d.p, true, !!d.todos), cambiaing: d => pIngrediente(+d.dia, d.m, d.k, d.p),
   elige: d => { const s = semDe(), dia = +d.dia; if (d.cierra) cierra(); cambia(() => { pone(s, dia, d.m, d.r, undefined, d.p); return M.nombrePlato(H(s.dias[dia], d.m, d.p)); }, n => `${n}${esRepetido(d.m) && !POR_ID[d.r].cap ? ', en todos esos días' : ''}`); if (panel.open) { pPlato(dia, d.m, d.p); $('.pcue', panel).scrollTop = 0; } },
   sustituye: d => { const s = semDe(), dia = +d.dia; const dias = diasIguales(s, dia, d.m, d.p); cambia(() => dias.forEach(i => { if (H(s.dias[i], d.m, d.p).ing[d.k]) M.sustituir(e, cat, s, i, d.m, d.k, d.k2, d.p); }), `Cambiado por ${minus(ALIMENTOS[d.k2].nombre)}`); pPlato(dia, d.m, d.p); },
   fuera: d => { const s = semDe(); cierra(); cambia(() => M.comerFuera(e, cat, s, +d.dia, d.m, hoy(), M.compartido(d.m) ? undefined : d.p), textoFuera); },

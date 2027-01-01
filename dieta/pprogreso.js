@@ -16,7 +16,8 @@ const OBJ = { perder: 'Perder grasa', mantener: 'Mantener el peso', ganar: 'Gana
 const RANGOS = [[30, '1 mes'], [90, '3 meses'], [180, '6 meses'], [365, '1 año']];
 // Cantidades de vitaminas y minerales: con decimales solo si hacen falta
 const cant = (v, u) => `${v >= 100 ? miles(v) : v >= 10 ? kg(Math.round(v)) : dec1(v)}${u ? ` ${u}` : ''}`;
-const SECCIONES = [['peso', 'Peso'], ['gasto', 'Gasto'], ['objetivo', 'Objetivo'], ['balance', 'Balance'], ['nutricion', 'Calorías y macros'], ['micros', 'Vitaminas y minerales'], ['habitos', 'Hábitos'], ['medidas', 'Medidas'], ['fotos', 'Fotos'], ['pasos', 'Pasos'], ['estrategia', 'Estrategia']];
+// «plan» es lo que toca comer y «nutricion» lo que se ha comido. Gasto no sale de primeras: se pone en Personalizar o se abre desde Balance
+const SECCIONES = [['peso', 'Peso'], ['nutricion', 'Comido'], ['objetivo', 'Objetivo'], ['balance', 'Balance'], ['plan', 'Calorías y macros'], ['micros', 'Vitaminas y minerales'], ['habitos', 'Hábitos'], ['medidas', 'Medidas'], ['fotos', 'Fotos'], ['pasos', 'Pasos'], ['estrategia', 'Estrategia'], ['gasto', 'Gasto']];
 const FIJOS0 = ['fibra', 'ca', 'fe', 'mg', 'c', 'd'];
 const NOTA_FOTOS = 'Las fotos, las medidas, los pasos y el ciclo se quedan en este móvil. No se comparten con la familia.';
 
@@ -48,7 +49,11 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
   const ERR = '<p class="error" id="ferr" role="alert"></p>', coma = v => v === undefined || v === '' ? '' : String(v).replace('.', ',');
 
   // ——— Panel
-  const orden = v => { const ks = SECCIONES.map(x => x[0]), o = (v.orden || []).filter(k => ks.includes(k)); return [...o, ...ks.filter(k => !o.includes(k))]; };
+  // Los paneles ordenados antes de que existiera «plan» guardan el sitio: Comido va donde estaba Gasto
+  const panelDe = v => {
+    const ks = SECCIONES.map(x => x[0]), nuevo = v.orden?.includes('plan'), pasa = xs => nuevo ? xs || [] : (xs || []).map(k => k === 'gasto' ? 'nutricion' : k === 'nutricion' ? 'plan' : k), o = pasa(v.orden).filter(k => ks.includes(k));
+    return { ks: [...o, ...ks.filter(k => !o.includes(k))], fuera: nuevo ? pasa(v.ocultas) : [...pasa(v.ocultas), 'gasto'] };
+  };
   const estadoGasto = () => { const { q, p } = c(), r = K.revision(e(), q, hoy(), c().pasos().kcal); return r.listo ? p.gasto ? 'Medido' : 'Listo para medir' : 'Reuniendo datos'; };
   const FICHA = {
     peso: () => { const ts = c().h().todos, u = ts.at(-1), r = P.ritmo(ts, hoy()); return [u ? `${dec1(u.t)} kg` : 'Sin datos', r === null ? 'Tendencia' : Math.abs(r) < .05 ? 'Estable' : `${mas(r, dec2)} kg por semana`, chispa(ts.slice(-40).map(x => x.t))]; },
@@ -59,14 +64,15 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
     habitos: () => { const h = P.habitos(c().q, c().z, hoy()), x = c().p.simple ? h.comida : h.peso; return [`${x.racha} ${x.racha === 1 ? 'semana' : 'semanas'}`, c().p.simple ? 'De racha con la comida' : 'De racha pesándote'.replace('pesándote', deMi() ? 'pesándote' : 'con el peso'), '']; },
     medidas: () => { const ks = elegidas(), s = [...ks.filter(k => k === 'cintura'), ...ks].map(k => [k, P.serieMedida(c().z, k)]).find(x => x[1].length); return s ? [`${dec1(s[1].at(-1).v)} ${V.unidadDe(s[0])}`, V.NOMBRE_MEDIDA[s[0]], chispa(s[1].map(x => x.v))] : ['Sin datos', 'Cintura, brazo, muslo…', '']; },
     fotos: () => ['Antes y después', 'De frente, de lado y de espaldas', ''], pasos: () => { const x = c().pasos(); return [x.semana === null ? 'Sin datos' : miles(x.semana), 'Pasos al día, esta semana', chispa(x.xs.slice(-30).map(y => y.n))]; },
-    estrategia: () => [`${miles(c().o.kcal)} kcal`, `${PROG[c().p.prog || '']}. ${comeAsi(c().p)}`, '']
+    plan: () => { const o = c().o; return [`${miles(o.kcal)} kcal`, `${deMi() ? 'Tu' : 'Su'} objetivo, de media`, `<span class="metas">${[['Proteína', o.prot], ['Hidratos', o.hid], ['Grasa', o.grasa]].map(([n, v]) => `<span>${n} <i>${miles(v)} g</i></span>`).join('')}</span>`]; },
+    estrategia: () => [PROG[c().p.prog || ''], comeAsi(c().p), '']
   };
   const media = (xs, k) => xs.length ? xs.reduce((a, x) => a + x[k], 0) / xs.length : 0;
   const linea2 = v => `<span class="progreso" aria-hidden="true"><i style="transform:scaleX(${Math.max(0, Math.min(1, v)).toFixed(3)})"></i></span>`;
   const elegidas = () => c().z.ver.medidas || V.MEDIDAS0;
   function vPanel() {
     alDia(); ctx = null;
-    const { q, p, z } = c(), gente = e().personas.filter(x => !ligada(x.id)), fuera = z.ver.ocultas || [], ks = orden(z.ver).filter(k => !fuera.includes(k) && !(p.simple && ['peso', 'gasto', 'objetivo', 'balance'].includes(k)));
+    const { q, p, z } = c(), gente = e().personas.filter(x => !ligada(x.id)), { ks: todas, fuera } = panelDe(z.ver), ks = todas.filter(k => !fuera.includes(k) && !(p.simple && ['peso', 'gasto', 'objetivo', 'balance'].includes(k)));
     const toca = !p.simple && p.pesos.length > 1 && tocaRevisar(p, hoy()), k = !p.simple && c().camino();
     return `<header class="cab"><h1>Progreso</h1><button type="button" class="b tx" data-a="pgpersonaliza">Personalizar</button></header>
     ${gente.length > 1 ? `<div class="op" role="group" aria-label="Persona">${gente.map(x => `<button type="button" data-a="pgquien" data-q="${x.id}" aria-pressed="${x === q}">${esc(nombre(x))}</button>`).join('')}</div>` : ''}
@@ -77,7 +83,7 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
     <ul class="filas"><li><button type="button" class="fila" data-a="pgir" data-p="exportar"><span><b>Descargar los datos</b><small>En hojas de cálculo, para Excel o Numbers</small></span>${ico('sigue')}</button></li><li><button type="button" class="fila" data-a="pgir" data-p="como"><span><b>Cómo funciona todo esto</b><small>De dónde sale cada número</small></span>${ico('sigue')}</button></li></ul>`;
   }
   function pPersonaliza() {
-    const { z } = c(); let ks = orden(z.ver), fuera = new Set(z.ver.ocultas || []);
+    const { z } = c(); let { ks, fuera } = panelDe(z.ver); fuera = new Set(fuera);
     abre('Personalizar', '<p class="suave">Elige qué sale en Progreso y en qué orden.</p><ul class="filas mueve"></ul>', '<button type="button" class="b sec" data-x="igual">Restablecer</button><button type="button" class="b" data-x="si">Guardar</button>');
     const ul = $('.mueve', panel), N = Object.fromEntries(SECCIONES), ver = foco => { ul.innerHTML = ks.map((k, i) => `<li class="item"><label class="tic"><input type="checkbox" data-k="${k}" ${fuera.has(k) ? '' : 'checked'}><span>${ico('ok')}</span><span class="oculto">Ver ${N[k]}</span></label><b>${N[k]}</b><button type="button" class="redondo sube" data-i="${i}" data-d="-1" aria-label="Subir ${N[k]}" ${i ? '' : 'disabled'}>${ico('atras')}</button><button type="button" class="redondo baja" data-i="${i}" data-d="1" aria-label="Bajar ${N[k]}" ${i < ks.length - 1 ? '' : 'disabled'}>${ico('atras')}</button></li>`).join(''); if (foco) (ul.querySelector(`${foco}:not(:disabled)`) || ul.querySelector('button:not(:disabled)')).focus(); };
     ul.onchange = ev => { const k = ev.target.dataset.k; if (ev.target.checked) fuera.delete(k); else fuera.add(k); };
@@ -173,12 +179,13 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
   // ——— Balance
   function vBalance() {
     const t = cab('Balance de energía'), { p } = c(); if (p.simple) return sinPeso(t);
+    const alGasto = `<ul class="filas"><li><button type="button" class="fila" data-a="pgir" data-p="gasto"><span><b>${deMi() ? 'Tu gasto' : 'Su gasto'}</b><small>${miles(c().o.gasto)} kcal al día. ${estadoGasto()}</small></span>${ico('sigue')}</button></li></ul>`;
     const n = Math.min(rango, 180), b = P.balance(c().h(rango), contra, rango, hoy()), con = contra === 'gasto' ? 'el gasto' : 'el tope';
     return `${t}<p class="suave">Lo que ${deMi() ? 'comes' : 'come'} menos lo que ${contra === 'gasto' ? deMi() ? 'gastas' : 'gasta' : 'marca el plan'}.</p>${grupo('pgcontra', contra, [['gasto', 'Frente al gasto'], ['tope', 'Frente al tope']], 'Comparar con')}${rangos()}
     ${b.ds.length ? `<section>${num(mas(b.dif), 'kcal al día', b.dif < 0 ? `De media, por debajo ${contra === 'gasto' ? 'del gasto' : 'del tope'}` : `De media, por encima ${contra === 'gasto' ? 'del gasto' : 'del tope'}`)}</section>
     ${barras('balance', { titulo: `Diferencia de cada día con ${con}`, xs: b.ds.map(x => ({ f: x.f, v: x.come - x.frente, come: x.come, frente: x.frente })), fmt: miles, dice: x => `${larga(x.f)}: ${miles(x.come)} comidas y ${miles(x.frente)} de ${contra === 'gasto' ? 'gasto' : 'tope'}, ${mas(x.v)} kcal.`, pie: 'Por debajo de la línea, menos de lo que toca. Toca para ver cada día.' })}
-    ${tabla([['Comido, de media', `${miles(b.come)} kcal`], [contra === 'gasto' ? 'Gastado, de media' : 'Tope, de media', `${miles(b.frente)} kcal`], ...(contra === 'gasto' ? [['Equivale a', `${mas(b.dif * 7 / KG, dec2)} kg a la semana`]] : []), ['Días contados', b.ds.length, 'Solo los que están completos']])}
-    ${datosDe(['Día', 'Comido', contra === 'gasto' ? 'Gasto' : 'Tope', 'Diferencia'], [...b.ds].reverse().map(x => [corta(x.f), miles(x.come), miles(x.frente), mas(x.come - x.frente)]))}` : sinDias()}`;
+    ${tabla([['Comido, de media', `${miles(b.come)} kcal`], [contra === 'gasto' ? 'Gastado, de media' : 'Tope, de media', `${miles(b.frente)} kcal`], ...(contra === 'gasto' ? [['Equivale a', `${mas(b.dif * 7 / KG, dec2)} kg a la semana`]] : []), ['Días contados', b.ds.length, 'Solo los que están completos']])}${alGasto}
+    ${datosDe(['Día', 'Comido', contra === 'gasto' ? 'Gasto' : 'Tope', 'Diferencia'], [...b.ds].reverse().map(x => [corta(x.f), miles(x.come), miles(x.frente), mas(x.come - x.frente)]))}` : sinDias() + alGasto}`;
   }
   const sinDias = () => '<p>Todavía no hay días completos. El menú cuenta solo; si comes fuera, apúntalo en el contador y ese día entrará aquí.</p><div class="botones"><button type="button" class="b sec" data-a="contador">Abrir el contador</button></div>';
 
@@ -187,7 +194,7 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
   function vNutricion() {
     const { q, z, o } = c(), queda = !!z.ver.queda, k = K.cuenta(e(), q, hoy(), hoy()), [cl, n, u] = MAC[dato], xs = c().h(rango).comido, ok = xs.filter(x => x.ok), meta = [o.kcal, o.prot, o.hid, o.grasa], m = [k.meta.kcal, k.meta.prot, k.meta.hid, k.meta.grasa];
     const kcal = m[0] - k.comido[0], mac = (i, t) => { const r = m[i] - k.comido[i]; return queda ? `<div class="mac"><b>${t}</b><span><strong>${miles(Math.abs(r))}</strong> g ${r < 0 ? 'de más' : ''}</span>${linea2(r / m[i])}</div>` : barra(t, k.comido[i], m[i], k.queda[i]); };
-    return `${cab('Calorías y macros')}<section class="conta"><div class="cab"><h2>Hoy</h2>${grupo('pgqueda', queda ? 1 : 0, [[0, 'Comido'], [1, 'Lo que queda']], 'Qué se ve')}</div>${num(miles(queda ? Math.abs(kcal) : k.comido[0]), 'kcal', queda ? kcal < 0 ? 'De más' : 'Por comer hoy' : `De ${miles(m[0])}`)}<div class="tres">${mac(1, 'Proteína')}${mac(2, 'Hidratos')}${mac(3, 'Grasa')}</div></section>
+    return `${cab(deMi() ? 'Lo que has comido' : 'Lo que ha comido')}<section class="conta"><div class="cab"><h2>Hoy</h2>${grupo('pgqueda', queda ? 1 : 0, [[0, 'Comido'], [1, 'Lo que queda']], 'Qué se ve')}</div>${num(miles(queda ? Math.abs(kcal) : k.comido[0]), 'kcal', queda ? kcal < 0 ? 'De más' : 'Por comer hoy' : `De ${miles(m[0])}`)}<div class="tres">${mac(1, 'Proteína')}${mac(2, 'Hidratos')}${mac(3, 'Grasa')}</div></section>
     ${ok.length ? `<h2>Historial</h2>${grupo('pgdato', dato, MAC.map((x, i) => [i, x[1]]), 'Dato')}${rangos()}
     <section>${num(miles(media(ok, cl)), `${u} al día`, `Media de ${ok.length} ${ok.length === 1 ? 'día completo' : 'días completos'}. Objetivo, ${miles(meta[dato])}`)}</section>
     ${barras('macros', { titulo: `${n} de cada día`, xs: xs.map(x => ({ f: x.f, v: x[cl], claro: !x.ok })), niveles: [{ v: meta[dato], t: 'Objetivo' }], fmt: miles, dice: x => `${larga(x.f)}: ${miles(x.v)} ${u}${x.claro ? ', sin apuntar del todo' : ''}.`, pie: xs.length > ok.length ? 'Las barras claras son días sin apuntar del todo y no cuentan en la media.' : 'Toca una barra para ver el día.' })}
@@ -354,7 +361,7 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
   const kcalDia = (p, i) => objetivoDia(p, i).kcal;
   function vEstrategia() {
     const { q, p, o } = c(), g = x => x / o.kcal * 100, por = x => p.simple ? '' : `, ${deci(Math.round(x / p.peso * 10) / 10)} g por kilo`, prog = p.prog || '', fila = (a, t, s, d = '') => `<li><button type="button" class="fila" data-a="${a}" ${d}><span><b>${t}</b><small>${s}</small></span>${ico('sigue')}</button></li>`, max = Math.max(...M.DIAS.map((_, i) => kcalDia(p, i)));
-    return `${cab('Estrategia')}<section>${num(miles(o.kcal), 'kcal al día', 'Tope, de media en la semana')}${tabla([['Proteína', `${miles(o.prot)} g`, `${Math.round(g(o.prot * 4))} % de la energía${por(o.prot)}`], ['Hidratos', `${miles(o.hid)} g`, `${Math.round(g(o.hid * 4))} % de la energía${por(o.hid)}`], ['Grasa', `${miles(o.grasa)} g`, `${Math.round(g(o.grasa * 9))} % de la energía${por(o.grasa)}`]])}</section>${o.avisos.map(a => `<p class="nota-b">${esc(a)}</p>`).join('')}
+    return `${cab(pag === 'plan' ? 'Calorías y macros' : 'Estrategia')}<section>${num(miles(o.kcal), 'kcal al día', 'Tope, de media en la semana')}${tabla([['Proteína', `${miles(o.prot)} g`, `${Math.round(g(o.prot * 4))} % de la energía${por(o.prot)}`], ['Hidratos', `${miles(o.hid)} g`, `${Math.round(g(o.hid * 4))} % de la energía${por(o.hid)}`], ['Grasa', `${miles(o.grasa)} g`, `${Math.round(g(o.grasa * 9))} % de la energía${por(o.grasa)}`]])}</section>${o.avisos.map(a => `<p class="nota-b">${esc(a)}</p>`).join('')}
     <section><h2>Cada día</h2><div class="grafica"><div class="semk">${M.DIAS.map((d, i) => `<span><small>${miles(kcalDia(p, i))}</small><i style="height:${(kcalDia(p, i) / max * 74).toFixed(0)}px"></i><b aria-label="${d}">${'LMXJVSD'[i]}</b></span>`).join('')}</div></div></section>
     <ul class="filas">${p.simple ? '' : fila('pgmeta', 'Objetivo', `${OBJ[p.objetivo]}${p.meta ? `, ${dec1(p.meta.kg)} kg` : ''}`) + (RANGO[p.objetivo] ? fila('pgmeta', 'Ritmo', textoRitmo(p)) : '') + fila('pgprog', 'Programa', `${PROG[prog]}. ${prog ? prog === 'manual' ? 'Calorías y macros puestos a mano' : 'Las calorías se ajustan solas; los macros, a mano' : `Todo se ajusta solo. ${comeAsi(p)}`}`)}${fila('pgreparto', 'Reparto de la semana', p.rep ? p.rep.every(x => !x) ? 'Igual todos los días' : 'A medida' : o.entrenos && o.entrenos < 7 ? 'Más los días de entreno' : 'Igual todos los días')}${fila('objetivo', p.simple ? 'Proteína y grasa' : 'Proteína, grasa y entrenos', comeAsi(p), `data-q="${q.id}"`)}</ul>
     <p class="suave">Al guardar, cambian las raciones del menú que aún no está comprado.</p>`;
@@ -428,7 +435,7 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
     ${duda('Las vitaminas y los minerales', ['Salen de los ingredientes del menú y de los alimentos que apuntas, con la tabla del Departamento de Agricultura de Estados Unidos. Los objetivos son los de la EFSA, la autoridad europea, para cada edad y sexo.', 'Son aproximados: cambian con la variedad, la marca y la forma de cocinar.'])}
     ${duda('Qué se comparte', ['El peso, el objetivo y lo comido se guardan con el resto de tu perfil, así que tu familia puede verlos.', NOTA_FOTOS])}</section><p class="suave">Esto no sustituye a un nutricionista ni a un médico.</p>`;
 
-  const VISTA = { '': vPanel, peso: vPeso, gasto: vGasto, objetivo: vObjetivo, balance: vBalance, nutricion: vNutricion, micros: vMicros, micro: vMicro, habitos: vHabitos, medidas: vMedidas, fotos: vFotos, pasos: vPasos, estrategia: vEstrategia, exportar: vExportar, como: vComo };
+  const VISTA = { '': vPanel, peso: vPeso, gasto: vGasto, objetivo: vObjetivo, balance: vBalance, nutricion: vNutricion, micros: vMicros, micro: vMicro, habitos: vHabitos, medidas: vMedidas, fotos: vFotos, pasos: vPasos, estrategia: vEstrategia, plan: vEstrategia, exportar: vExportar, como: vComo };
   const visible = () => !!app.querySelector('[data-pg-raiz]');
   function vista() { ctx = null; if (!persona(id) || ligada(id)) id = yo().id; if (pag && Date.now() - visto > 6e4) { alDia(); visto = Date.now(); } return `<span data-pg-raiz hidden></span>${VISTA[pag]()}`; }
   // Al cambiar de página se vuelve arriba y el foco va al título

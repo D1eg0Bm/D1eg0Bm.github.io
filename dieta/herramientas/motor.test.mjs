@@ -340,6 +340,11 @@ test('un capricho solo se cambia por otro capricho, salado o dulce, con la compr
   e.semanas[L] = s; M.comprado(e, cat, s, M.lista(e, cat, s).filter(x => x.id), L); mira();
   assert.ok(M.alternativas(e, cat, s, 0, 'N').some(a => !a.r.cap));
 });
+test('si se prefiere un plato normal, no sale ningún capricho, el día cuadra y la merienda es la de siempre', () => {
+  const e = nuevo(), s = M.planificar(e, cat, L), q = yo(e), caps = capr(s); assert.equal(caps.length, 2);
+  for (const { i, m } of caps) { const p = M.compartido(m) ? null : q.id, xs = M.alternativas(e, cat, s, i, m, '', p, 'normal'); assert.ok(xs.length > 5 && xs.every(a => !a.r.cap)); if (p) assert.ok(s.dias.some(d => d.M[p].r === xs[0].r.id)); M.cambiar(e, cat, s, i, m, xs[0].r.id, undefined, p); }
+  assert.equal(capr(s).length, 0); for (let i = 0; i < 7; i++) { const x = M.macros(e, s, q, i); assert.ok(Math.abs(x.total[0] / x.meta.kcal - 1) < .06, `${i} ${x.total[0]} ${x.meta.kcal}`); }
+});
 test('si nadie puede comer ningún otro capricho, el hueco no se queda vacío', () => {
   const e = nuevo(), s = M.planificar(e, cat, L), { i, m } = capr(s).find(x => M.compartido(x.m)); e.semanas[L] = s;
   for (const r of RECETAS) if (r.cap) M.marcar(yo(e), r.id, -2);
