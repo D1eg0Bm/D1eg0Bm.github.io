@@ -41,7 +41,7 @@ export function docsDe(e) {
   // Cada cosa por su clave, no en una lista: si dos añaden algo a la vez, entran las dos
   d['casa/despensa'] = { lotes: Object.fromEntries(e.stock.map(({ u, ...l }) => [u, l])), cosas: porClave(e.otros || []) };
   d['casa/compras'] = { cosas: porClave(e.extra) };
-  d['casa/ajustes'] = { ultima: e.ultima, orden: e.personas.map(p => p.id) };
+  d['casa/ajustes'] = { ultima: e.ultima, orden: e.personas.map(p => p.id), ...(e.pausas?.length ? { pausas: e.pausas } : {}) };
   return JSON.parse(JSON.stringify(d));
 }
 export function estadoDe(r) {
@@ -50,7 +50,7 @@ export function estadoDe(r) {
   const semanas = {};
   for (const [k, v] of Object.entries(r)) if (k.startsWith('semanas/')) { const { d0, d1, d2, d3, d4, d5, d6, ...resto } = v; semanas[k.slice(8)] = { ...resto, dias: [d0, d1, d2, d3, d4, d5, d6] }; }
   const d = r['casa/despensa'] || {}, c = r['casa/compras'] || {};
-  return { v: 2, personas, semanas, stock: d.lotes ? Object.entries(d.lotes).map(([u, l]) => ({ ...l, u })) : d.stock || [], otros: d.lotes ? Object.values(d.cosas || {}) : d.otros || [], extra: c.cosas ? Object.values(c.cosas) : c.extra || [], ultima: r['casa/ajustes']?.ultima ?? null };
+  return { v: 2, personas, semanas, stock: d.lotes ? Object.entries(d.lotes).map(([u, l]) => ({ ...l, u })) : d.stock || [], otros: d.lotes ? Object.values(d.cosas || {}) : d.otros || [], extra: c.cosas ? Object.values(c.cosas) : c.extra || [], ultima: r['casa/ajustes']?.ultima ?? null, ...(r['casa/ajustes']?.pausas ? { pausas: r['casa/ajustes'].pausas } : {}) };
 }
 // Lo que cambia de un documento a otro, campo a campo: así dos personas pueden tocar platos distintos a la vez
 export function cambios(a, b, pre = [], out = []) {

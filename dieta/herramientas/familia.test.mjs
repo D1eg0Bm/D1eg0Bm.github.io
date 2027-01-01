@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as M from '../motor.js';
+import * as K from '../contador.js';
 import { POR_ID } from '../datos/recetas.js';
 import { docsDe, estadoDe, cambios, deAntes } from '../nube.js';
 const cat = JSON.parse(readFileSync(new URL('../datos/catalogo.json', import.meta.url)));
@@ -259,4 +260,32 @@ test('si el día del capricho se come fuera con la compra hecha, lo demás deja 
   const e = casa(g => g.slice(0, 1)), s = M.planificar(e, cat, L), q = e.personas[0]; e.semanas[L] = s; M.comprado(e, cat, s, M.lista(e, cat, s).filter(x => x.id), L);
   const dia = s.dias.findIndex(d => ['C', 'N'].some(m => M.esCapricho(d[m]))), m = ['C', 'N'].find(m => M.esCapricho(s.dias[dia][m])), come = () => M.macros(e, s, q, dia).comidas.filter(c => c.n && c.m !== m).reduce((t, c) => t + c.n[0], 0), antes = come();
   M.comerFuera(e, cat, s, dia, m, L); assert.ok(come() > antes * 1.02, `${antes} ${come()}`);
+});
+test('en pausa no se compra, no se gasta la despensa ni se cuenta; al volver sigue todo', () => {
+  for (const comprada of [false, true]) for (const q of [1, 3]) {
+    const e = casa(g => g.slice(0, q)), s = M.planificar(e, cat, L), d = i => M.sumaDias(L, i), p = e.personas[0]; e.semanas[L] = s; if (comprada) M.comprado(e, cat, s, M.lista(e, cat, s).filter(x => x.id), L);
+    M.ponerAlDia(e, d(2)); const platos = JSON.stringify(s.dias.map(x => [x.C.r, x.N.r])), lista = M.lista(e, cat, s).length, foto = JSON.stringify(s.dias.slice(0, 2));
+    M.pausar(e, d(2), d(5)); assert.ok(M.ponPausas(e, cat, d(2))); assert.ok(!M.ponPausas(e, cat, d(2)), 'la segunda vez no cambia nada');
+    assert.ok(!M.enPausa(e, d(1)) && M.enPausa(e, d(2)) && M.enPausa(e, d(4)) && !M.enPausa(e, d(5)));
+    assert.ok(M.activos(s).every(x => x.dia >= 5)); assert.equal(JSON.stringify(s.dias.slice(0, 2)), foto, 'lo pasado no se toca'); if (!comprada) assert.ok(M.lista(e, cat, s).length < lista);
+    const st = JSON.stringify(M.stockTotal(e)); M.ponerAlDia(e, d(5)); assert.equal(JSON.stringify(M.stockTotal(e)), st, 'la despensa no baja');
+    const c = K.cuenta(e, p, d(3), d(5)); assert.equal(c.comido[0], 0); assert.ok(c.pausa && !c.ok);
+    M.ponerAlDia(e, d(6)); assert.notEqual(JSON.stringify(M.stockTotal(e)) === st, comprada, 'al volver vuelve a gastarse');
+    // Se vuelve antes de lo previsto: los mismos platos, y cada uno con su ración
+    const f = casa(g => g.slice(0, q)), t = M.planificar(f, cat, L); f.semanas[L] = t; if (comprada) M.comprado(f, cat, t, M.lista(f, cat, t).filter(x => x.id), L); const nec = JSON.stringify(t.dias.slice(3));
+    M.pausar(f, d(2)); M.ponPausas(f, cat, d(2)); assert.equal(M.activos(t).filter(x => x.dia > 1).length, 0); M.reanudar(f, d(3)); M.ponPausas(f, cat, d(3));
+    assert.equal(JSON.stringify(t.dias.map(x => [x.C.r, x.N.r])), platos); assert.ok(M.activos(t).filter(x => x.dia > 2).every(x => M.suma(f, x.h, x.m, x.p))); if (comprada && !t.dias.slice(2).some(x => [x.C, x.N, ...Object.values(x.M)].some(M.esCapricho))) assert.equal(JSON.stringify(t.dias.slice(3)), nec);
+    assert.ok(t.dias[2].C.pausa && !t.dias[3].C.pausa); assert.deepEqual(f.pausas, [{ f: d(2), h: d(3) }]);
+  }
+});
+test('en pausa, la semana de la vuelta empieza el día que se vuelve', () => {
+  const e = casa(), s = M.planificar(e, cat, L, { inicio: 3 }); e.semanas[L] = s; M.pausar(e, M.sumaDias(L, -3), M.sumaDias(L, 3)); const nec = JSON.stringify(M.necesidades(s));
+  M.ponPausas(e, cat, M.sumaDias(L, -3)); assert.equal(JSON.stringify(M.necesidades(s)), nec); assert.equal(s.inicio, 3); assert.ok(s.dias[2].C.pausa && !s.dias[3].C.pausa);
+  M.reanudar(e, M.sumaDias(L, 1)); M.ponPausas(e, cat, M.sumaDias(L, 1)); const xs = s.dias.slice(1).flatMap(d => [d.C.r, d.N.r]); assert.ok(xs.every(Boolean)); assert.equal(new Set(xs).size, 12); assert.equal(s.inicio, 1);
+  for (const q of e.personas) for (let i = 1; i < 7; i++) assert.ok(M.macros(e, s, q, i).total[0] > 900);
+  const f = casa(); M.pausar(f, L); M.reanudar(f, L); assert.equal(f.pausas, undefined);
+});
+test('en pausa lo saben todos los móviles, y al quitarla también', () => {
+  const e = casa(); M.pausar(e, L, '2027-01-07'); const d = docsDe(e); assert.deepEqual(estadoDe(d).pausas, e.pausas);
+  const antes = d; M.reanudar(e, L); assert.ok(cambios(antes, docsDe(e)).some(([p]) => p.join('/') === 'casa/ajustes/pausas')); assert.equal(estadoDe(docsDe(e)).pausas, undefined);
 });

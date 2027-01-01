@@ -115,3 +115,7 @@ test('con un menú de verdad: historial, vitaminas y hojas', () => {
   const a = P.aportan(ds, 'fe'); assert.equal(a.alimentos.length, 3); cerca(a.momentos.reduce((t, x) => t + x.parte, 0), 1, 1e-9);
   for (const k of ['todo', 'comidas', 'micros', 'medidas']) { const t = P.hojaDe(k, e, q, z, h, 30); assert.ok(t.startsWith('\uFEFFFecha') && !/NaN|undefined/.test(t), k); } assert.match(P.hojaDe('comidas', e, q, z, h, 30), /"'=HOLA;""x"""/);
 });
+test('una pausa no corta la racha', () => {
+  const hoy = '2027-03-01', z = { dias: {} }; for (let i = 1; i <= 35; i++) if (i < 8 || i > 14) z.dias[M.sumaDias(hoy, -i)] = [2000, 1, 1, 1, 2000, 1];
+  const q = { perfil: { pesos: [] } }, par = f => f >= M.sumaDias(hoy, -14) && f < M.sumaDias(hoy, -7), a = P.habitos(q, z, hoy).comida, b = P.habitos(q, z, hoy, 30, par).comida; assert.equal(a.racha, 1); assert.equal(b.racha, 4); assert.equal(b.mejor, 4);
+});

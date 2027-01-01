@@ -44,12 +44,13 @@ export function camino(p, hoy) {
 }
 
 // ——— Hábitos
-export function habitos(q, z, hoy, n = 30) {
+// parado: los días en pausa. Una semana con tres o más no suma ni corta la racha
+export function habitos(q, z, hoy, n = 30, parado = () => false) {
   const pesos = new Set((q.perfil.pesos || []).map(x => x.f)), ok = f => z.dias[f]?.[5] === 1, ult = Array.from({ length: n }, (_, i) => M.sumaDias(hoy, i - n + (n === 30 ? 1 : 0)));
   // Rachas por semanas, para que un día suelto sin pesarse no lo tire todo: tres pesadas y cinco días de comida completos
-  const buena = l => { const ds = Array.from({ length: 7 }, (_, i) => M.sumaDias(l, i)); return { peso: ds.filter(f => pesos.has(f)).length >= 3, comida: ds.filter(ok).length >= 5 }; };
-  const racha = k => { let l = M.lunesDe(hoy), s = buena(l)[k] ? 1 : 0; for (let i = 0; i < 260; i++) { l = M.sumaDias(l, -7); if (!buena(l)[k]) break; s++; } return s; };
-  const mejor = k => { const fs = [...pesos, ...Object.keys(z.dias)].sort(); if (!fs.length) return 0; let l = M.lunesDe(fs[0]), m = 0, s = 0; for (let i = 0; l <= hoy && i < 400; i++, l = M.sumaDias(l, 7)) { s = buena(l)[k] ? s + 1 : 0; m = Math.max(m, s); } return m; };
+  const buena = l => { const ds = Array.from({ length: 7 }, (_, i) => M.sumaDias(l, i)); return { peso: ds.filter(f => pesos.has(f)).length >= 3, comida: ds.filter(ok).length >= 5, salta: ds.filter(parado).length >= 3 }; };
+  const racha = k => { let l = M.lunesDe(hoy), s = buena(l)[k] ? 1 : 0; for (let i = 0; i < 260; i++) { l = M.sumaDias(l, -7); const b = buena(l); if (b[k]) s++; else if (!b.salta) break; } return s; };
+  const mejor = k => { const fs = [...pesos, ...Object.keys(z.dias)].sort(); if (!fs.length) return 0; let l = M.lunesDe(fs[0]), m = 0, s = 0; for (let i = 0; l <= hoy && i < 400; i++, l = M.sumaDias(l, 7)) { const b = buena(l); s = b[k] ? s + 1 : b.salta ? s : 0; m = Math.max(m, s); } return m; };
   return { peso: { dias: ult.filter(f => pesos.has(f)).length, racha: racha('peso'), mejor: mejor('peso') }, comida: { dias: ult.filter(ok).length, racha: racha('comida'), mejor: mejor('comida') }, n };
 }
 export const marcaDia = (q, z, f) => ({ peso: q.perfil.pesos?.find(x => x.f === f)?.kg, comida: z.dias[f]?.[5] === 1, algo: !!z.dias[f]?.[0], regla: !!z.regla[f], medidas: z.med[f], pasos: z.pasos[f] });
@@ -101,7 +102,7 @@ export const medidasEn = (z, f) => { const o = {}; for (const [d, m] of Object.e
 
 // ——— Revisión: qué días conviene mirar antes de cambiar nada
 export function dudosos(e, q, hoy, n = 7) {
-  return K.diasComidos(e, q, hoy, n).filter(d => e.semanas[M.lunesDe(d.f)] && !d.c.no && (d.c.faltan.length || d.c.comido[0] < d.c.meta.kcal * .6)).map(d => ({ f: d.f, kcal: d.c.comido[0], meta: d.c.meta.kcal, faltan: d.c.faltan }));
+  return K.diasComidos(e, q, hoy, n).filter(d => e.semanas[M.lunesDe(d.f)] && !d.c.no && !d.c.pausa && (d.c.faltan.length || d.c.comido[0] < d.c.meta.kcal * .6)).map(d => ({ f: d.f, kcal: d.c.comido[0], meta: d.c.meta.kcal, faltan: d.c.faltan }));
 }
 
 // ——— Hojas de cálculo: separadas por punto y coma y con coma decimal, que es lo que abre bien Excel en español

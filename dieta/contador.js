@@ -43,7 +43,7 @@ export function cuenta(e, q, f, hoy) {
   });
   // Está completo si se sabe qué se ha comido en el desayuno, la comida y la cena
   const ok = !d.no && comidas.every(c => c.m === 'M' || c.n || c.xs.length || c.nada);
-  return { f, comidas, meta, ...t, cede: o.cede, sube: o.sube, sobra: o.sobra, no: !!d.no, ok, faltan: comidas.filter(c => c.m !== 'M' && !c.n && !c.xs.length && !c.nada).map(c => c.m) };
+  return { f, comidas, meta, ...t, cede: o.cede, sube: o.sube, sobra: o.sobra, no: !!d.no, pausa: M.enPausa(e, f), ok, faltan: comidas.filter(c => c.m !== 'M' && !c.n && !c.xs.length && !c.nada).map(c => c.m) };
 }
 // Si con lo que queda del menú uno se pasa, qué parte de cada plato hay que servirse para no pasarse. Los caprichos no se tocan
 export function reajuste(c) {

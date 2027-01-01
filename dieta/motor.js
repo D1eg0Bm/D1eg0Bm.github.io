@@ -960,6 +960,38 @@ export function volverACasa(e, cat, sem, dia, m, quien) {
   if (!sem.compra.veces) ajustar(e, cat, sem);
 }
 
+// ——— Pausa: unos días sin seguir el menú (vacaciones). pausas: [{f: desde, h: día en que se vuelve, o '' si no se sabe}]
+export const pausaDe = (e, f) => e.pausas?.find(x => x.f <= f && (!x.h || f < x.h)) || null;
+export const enPausa = (e, f) => !!pausaDe(e, f);
+export function pausar(e, hoy, h = '') { const x = pausaDe(e, hoy); if (x) x.h = h; else e.pausas = [...(e.pausas || []), { f: hoy, h }].slice(-12); }
+export function reanudar(e, hoy) { const x = pausaDe(e, hoy); if (!x) return; x.h = hoy; e.pausas = e.pausas.filter(y => !y.h || y.h > y.f); if (!e.pausas.length) delete e.pausas; }
+// Pone las semanas de acuerdo con las pausas, de hoy en adelante: esos platos no se cocinan, no se compran y no gastan despensa, pero se guardan por si se vuelve antes.
+// Se puede llamar siempre: si ya está todo en su sitio no toca nada. Devuelve si ha cambiado algo
+export function ponPausas(e, cat, hoy) {
+  let algo = false;
+  for (const l of Object.keys(e.semanas).sort()) {
+    if (sumaDias(l, 6) < hoy) continue;
+    const sem = e.semanas[l], van = [], vuelven = [], cae = dia => enPausa(e, sumaDias(l, dia));
+    for (const x of todos(sem)) { if (sumaDias(l, x.dia) < hoy || x.h.hecho) continue; if (cae(x.dia)) { if (!x.h.fuera || (!x.h.pausa && !x.h.r && x.dia < sem.inicio)) van.push(x); } else if (x.h.pausa) vuelven.push(x); }
+    if (!van.length && !vuelven.length) continue;
+    algo = true;
+    const goloso = van.some(x => !x.h.fuera && esCapricho(x.h)), cambia = vuelven.length || van.some(x => !x.h.fuera);
+    for (const { h } of van) { h.fuera = true; h.pausa = 1; }
+    for (const { h, m } of vuelven) { delete h.pausa; h.fuera = compartido(m) && e.personas.every(q => h.no[q.id]); }
+    // La semana que aún no ha empezado empieza el día que se vuelve
+    const primero = [0, 1, 2, 3, 4, 5, 6].find(i => !cae(i)); if (l > hoy) sem.inicio = primero ?? 0; else for (const x of vuelven) sem.inicio = Math.min(sem.inicio, x.dia);
+    if (!cambia) continue; // solo había huecos vacíos: las cantidades no se tocan
+    for (const { h, dia, m, p } of vuelven) {
+      if (h.fuera) continue;
+      const otra = compartido(m) && activos(sem).some(x => x.h !== h && compartido(x.m) && x.h.r === h.r);
+      if (!h.r || otra || !comen(e, h, m, p).every(q => permitida(q, POR_ID[h.r], h.subs))) { const a = relevo(e, cat, sem, dia, m, h.est, p); if (a) { h.r = a.r.id; h.subs = a.subs; h.por = {}; } }
+      if (h.r && !suma(e, h, m, p)) racionaHueco(e, sem, h, dia, m, p);
+    }
+    if (!sem.compra.veces) ajustar(e, cat, sem); else if (goloso || vuelven.some(x => esCapricho(x.h))) for (let i = 0; i < 7; i++) if (sumaDias(l, i) >= hoy && !cae(i)) recuadra(e, sem, i);
+  }
+  return algo;
+}
+
 // Avisos de congelar y descongelar para un día concreto de la semana
 export function tareas(e, sem, dia) {
   const cong = [], saca = [];
