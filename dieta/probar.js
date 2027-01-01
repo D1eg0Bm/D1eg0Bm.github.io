@@ -22,8 +22,7 @@ export const marcados = (e, soloNuevos) => RECETAS.filter(r => sirve(e, r) && (!
 export function textoMarcas(e) {
   const con = v => ORDEN.filter(r => sirve(e, r) && M.marcaDe(e, r.id) === v).map(r => r.nombre), al = v => Object.keys(e.gustos).filter(k => e.gustos[k] === v).map(k => ALIMENTOS[k].nombre);
   const l = (t, xs) => xs.length ? `${t} (${xs.length}):\n${xs.map(x => `- ${x}`).join('\n')}` : '';
-  // «Me gusta» y «No me gusta» incluyen «Me encanta» y «No lo como»: así lo leen las herramientas que usan este texto
-  return ['Mis marcas de MyDiet', l('Me gusta', [...con(2), ...con(1)]), l('No me gusta', [...con(-1), ...con(-2)]), `Sin marcar: ${con(0).length}`, l('Platos que me encantan', con(2)), l('Platos que no como', con(-2)), l('Alimentos que me encantan', al(4)), l('Alimentos que me gustan poco', al(1)), l('Alimentos que no como', al(0))].filter(Boolean).join('\n\n');
+  return ['Mis marcas de MyDiet', l('Top', con(2)), l('Me gusta', con(1)), l('No', con(-1)), `Sin marcar: ${con(0).length}`, l('Alimentos que me encantan', al(4)), l('Alimentos que me gustan poco', al(1)), l('Alimentos que no como', al(0))].filter(Boolean).join('\n\n');
 }
 
 export function creaProbar({ app, estado, guarda, fi, volver }) {
@@ -38,7 +37,7 @@ export function creaProbar({ app, estado, guarda, fi, volver }) {
 
   const tarjeta = (r, clase) => `<article class="carta ${clase}" ${clase === 'sig' ? 'aria-hidden="true"' : ''}>${dibuja(r, '(min-width: 620px) 580px, 100vw')}
     <div class="txt"><p class="suave">${cuando(r)}, ${r.min} min</p><h2>${esc(nombreDe(estado(), r))}</h2><p class="suave lleva">${esc(lista(r))}</p></div>
-    <span class="sello si" aria-hidden="true">Me gusta</span><span class="sello no" aria-hidden="true">No me gusta</span></article>`;
+    <span class="sello si" aria-hidden="true">Me gusta</span><span class="sello no" aria-hidden="true">No</span></article>`;
 
   function cuenta() {
     const v = visibles(), n = v.filter(r => M.marcaDe(estado(), r.id)).length, t = $('#pcuenta'); if (!t) return;
@@ -50,7 +49,7 @@ export function creaProbar({ app, estado, guarda, fi, volver }) {
     m.querySelectorAll('.carta:not(.vuela)').forEach(x => x.remove());
     m.querySelector('.vacio')?.remove();
     $('.manda').hidden = !a;
-    if (!a) m.insertAdjacentHTML('afterbegin', `<div class="vacio"><span class="redondo gr">${ico('ok')}</span><h2>No queda ninguno por marcar${filtro ? ' aquí' : ''}</h2><p>Los que te gustan entran en tus próximos menús. Copia tus marcas y pégaselas a Claude para que busque más platos así.</p></div>`);
+    if (!a) m.insertAdjacentHTML('afterbegin', `<div class="vacio"><span class="redondo gr">${ico('ok')}</span><h2>No queda ninguno por marcar${filtro ? ' aquí' : ''}</h2><p>Los Top saldrán más y los que no quieres, nunca. Copia tus marcas y pégaselas a Claude para que busque más platos así.</p></div>`);
     else m.insertAdjacentHTML('afterbegin', (b ? tarjeta(b, 'sig') : '') + tarjeta(a, 'top'));
     $('[data-p=deshacer]').disabled = !hechos.length;
     cuenta();
@@ -64,11 +63,11 @@ export function creaProbar({ app, estado, guarda, fi, volver }) {
     hechos.push({ id, antes: e.notas[id], paso: !v });
     cola.shift(); if (v) { M.marcar(e, id, v); guarda(); } else cola.push(id);
     c.classList.remove('top'); c.classList.add('vuela'); c.setAttribute('aria-hidden', 'true');
-    const desde = c.style.transform || 'none', w = innerWidth, dx = v ? v * Math.max(w * 1.15, 480) : 0;
+    const desde = c.style.transform || 'none', w = innerWidth, dx = v ? Math.sign(v) * Math.max(w * 1.15, 480) : 0;
     const ms = v && vel ? Math.min(260, Math.max(140, (Math.abs(dx) - Math.abs(x)) / Math.abs(vel))) : 240;
-    const an = quieto() ? c.animate([{ opacity: 1 }, { opacity: 0 }], 120) : c.animate(v ? [{ transform: desde }, { transform: `translateX(${dx}px) rotate(${v * 12}deg)` }] : [{ transform: 'none', opacity: 1 }, { transform: 'translateY(24px) scale(.97)', opacity: 0 }], { duration: ms, easing: vel ? 'linear' : 'cubic-bezier(.23,1,.32,1)' });
+    const an = quieto() ? c.animate([{ opacity: 1 }, { opacity: 0 }], 120) : c.animate(v === 2 ? [{ transform: desde }, { transform: 'translateY(-115%) scale(.96)' }] : v ? [{ transform: desde }, { transform: `translateX(${dx}px) rotate(${v * 12}deg)` }] : [{ transform: 'none', opacity: 1 }, { transform: 'translateY(24px) scale(.97)', opacity: 0 }], { duration: ms, easing: vel ? 'linear' : 'cubic-bezier(.23,1,.32,1)' });
     an.onfinish = an.oncancel = () => c.remove();
-    mazo(); di(`${POR_ID[id].nombre}: ${v > 0 ? 'me gusta' : v < 0 ? 'no me gusta' : 'para luego'}. ${cola[0] ? `Ahora, ${POR_ID[cola[0]].nombre}` : 'No queda ninguno'}`);
+    mazo(); di(`${POR_ID[id].nombre}: ${v ? M.PLATO[v] : 'para luego'}. ${cola[0] ? `Ahora, ${POR_ID[cola[0]].nombre}` : 'No queda ninguno'}`);
   }
   function deshace() {
     const h = hechos.pop(); if (!h) return;
@@ -108,27 +107,26 @@ export function creaProbar({ app, estado, guarda, fi, volver }) {
     try { await navigator.clipboard.writeText(t); aviso('Copiado. Pégalo en el chat con Claude'); }
     catch { prompt('Copia este texto:', t); }
   }
-  // En la lista, cada botón tiene dos niveles: un toque «Me gusta», otro «Me encanta»; un toque «No me gusta», otro «No lo como»
-  const dice = { 2: 'Te encanta', 1: 'Te gusta', [-1]: 'No te gusta', [-2]: 'No lo comes' };
-  const fila = r => { const v = M.marcaDe(estado(), r.id), nom = esc(nombreDe(estado(), r)); return `<li class="marcaf"><span class="fila">${dibuja(r)}<span><b>${nom}</b><small>${cuando(r)}, ${r.min} min</small><small class="dicho">${dice[v] || ''}</small></span></span><span class="dos" role="group" aria-label="${nom}">${[[-1, 'cerrar', 'No me gusta', 'No lo como'], [1, 'corazon', 'Me gusta', 'Me encanta']].map(([n, i, t, t2]) => { const on = Math.sign(v) === n, mas = on && Math.abs(v) === 2; return `<button type="button" class="redondo ${n > 0 ? 'si' : 'no'} ${mas ? 'mas' : ''}" data-p="fila" data-id="${r.id}" data-v="${n}" aria-pressed="${on}" aria-label="${on && !mas ? `${t}. Otro toque: ${t2.toLowerCase()}` : mas ? t2 : t}">${ico(i)}</button>`; }).join('')}</span></li>`; };
+  const fila = r => { const v = M.marcaDe(estado(), r.id), nom = esc(nombreDe(estado(), r)); return `<li class="marcaf"><span class="fila">${dibuja(r)}<span><b>${nom}</b><small>${cuando(r)}, ${r.min} min</small></span></span><span class="niv tres" role="group" aria-label="${nom}">${[-1, 1, 2].map(n => `<button type="button" class="m${n}" data-p="fila" data-id="${r.id}" data-v="${n}" aria-pressed="${v === n}">${M.PLATO[n]}</button>`).join('')}</span></li>`; };
+  const ayuda = '<b>No</b>, nunca sale. <b>Top</b>, sale más.';
 
   function vista() {
     const uno = modo === 'uno';
     return `<div class="probar ${uno ? 'uno' : ''}"><header class="cab"><button type="button" class="redondo" data-p="volver" aria-label="Volver al perfil">${ico('atras')}</button><h1 tabindex="-1">¿Qué te gusta?</h1><button type="button" class="redondo" data-p="modo" aria-label="${uno ? 'Ver en lista' : 'Ver de uno en uno'}">${ico(uno ? 'filas' : 'cartas')}</button></header>
     <div class="op corre" role="group" aria-label="Qué platos ver">${FILTROS.map(([k, n]) => `<button type="button" data-p="filtro" data-k="${k}" aria-pressed="${k === filtro}">${n}</button>`).join('')}</div>
     <div class="avance"><span id="pcuenta"></span><button type="button" class="b tx" data-p="copiar">Copiar mis marcas</button><div class="progreso" role="progressbar" aria-label="Platos marcados" aria-valuemin="0"><i></i></div></div>
-    ${uno ? `<div class="mazo"></div><div class="manda"><button type="button" class="redondo gr2" data-p="deshacer" aria-label="Volver al anterior">${ico('vuelta')}</button><button type="button" class="b no" data-p="no">${ico('cerrar')}No</button><button type="button" class="b" data-p="si">${ico('corazon')}Me gusta</button><button type="button" class="redondo gr2" data-p="paso" aria-label="Dejar para luego">${ico('sigue')}</button></div><p class="oculto" id="pdice" role="status"></p>`
-      : `<ul class="filas">${visibles().map(fila).join('')}</ul>`}</div>`;
+    ${uno ? `<div class="mazo"></div><div class="manda"><button type="button" class="b no" data-p="no">${ico('cerrar')}No</button><button type="button" class="b" data-p="si">${ico('corazon')}Me gusta</button><button type="button" class="b top" data-p="top">${ico('estrella')}Top</button><div class="otras"><button type="button" class="redondo" data-p="deshacer" aria-label="Volver al anterior">${ico('vuelta')}</button><p class="suave">${ayuda}</p><button type="button" class="redondo" data-p="paso" aria-label="Dejar para luego">${ico('sigue')}</button></div></div><p class="oculto" id="pdice" role="status"></p>`
+      : `<p class="suave">${ayuda} Toca otra vez para quitar la marca.</p><ul class="filas">${visibles().map(fila).join('')}</ul>`}</div>`;
   }
   function pinta() { app.innerHTML = vista(); if (modo === 'uno') mazo(); else cuenta(); }
   app.addEventListener('click', ev => {
     const b = ev.target.closest('[data-p]'); if (!b) return; const d = b.dataset;
     if (d.p === 'volver') volver();
-    if (d.p === 'si') decide(1); if (d.p === 'no') decide(-1); if (d.p === 'paso') decide(0); if (d.p === 'deshacer') deshace();
+    if (d.p === 'si') decide(1); if (d.p === 'top') decide(2); if (d.p === 'no') decide(-1); if (d.p === 'paso') decide(0); if (d.p === 'deshacer') deshace();
     if (d.p === 'copiar') copia();
     if (d.p === 'modo') { modo = modo === 'uno' ? 'lista' : 'uno'; hechos = []; rellena(); pinta(); scrollTo(0, 0); $('[data-p=modo]').focus({ preventScroll: true }); }
     if (d.p === 'filtro') { const x = $('.corre').scrollLeft; filtro = d.k; hechos = []; rellena(); pinta(); $('.corre').scrollLeft = x; const n = $(`[data-p=filtro][data-k="${filtro}"]`); n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
-    if (d.p === 'fila') { const e = estado(), v = +d.v, ya = M.marcaDe(e, d.id), nuevo = Math.sign(ya) !== v ? v : Math.abs(ya) === 1 ? 2 * v : 0; M.marcar(e, d.id, nuevo); guarda(); const li = b.closest("li"); li.outerHTML = fila(POR_ID[d.id]); $(`[data-p=fila][data-id="${d.id}"][data-v="${v}"]`)?.focus({ preventScroll: true }); cuenta(); }
+    if (d.p === 'fila') { const e = estado(), v = +d.v; M.marcar(e, d.id, M.marcaDe(e, d.id) === v ? 0 : v); guarda(); const li = b.closest("li"); li.outerHTML = fila(POR_ID[d.id]); $(`[data-p=fila][data-id="${d.id}"][data-v="${v}"]`)?.focus({ preventScroll: true }); cuenta(); }
   });
   return { pinta, abre() { hechos = []; modo = 'uno'; filtro = ''; rellena(); } };
 }

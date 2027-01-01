@@ -182,3 +182,8 @@ test('dos cambios de plato a la vez: las cantidades se recalculan igual en todos
   for (const z of [x, y]) { M.recomponer(z, cat, ref(z)); for (const { h, dia, m, p } of M.activos(ref(z))) assert.ok(M.suma(z, h, m, p)); }
   assert.deepEqual(ref(x).dias, ref(y).dias);
 });
+test('el «No» de uno a un plato solo cuenta los días que come en casa', () => {
+  const e = casa(), s = M.planificar(e, cat, L); e.semanas[L] = s; const id = s.dias[2].C.r; M.marcar(e.personas[0], id, -1);
+  const f = structuredClone(e), sf = f.semanas[L]; sf.dias[2].C.no.dieg = 1;
+  M.quitaNo(f, cat, sf); assert.equal(sf.dias[2].C.r, id); M.quitaNo(e, cat, s); assert.notEqual(s.dias[2].C.r, id);
+});

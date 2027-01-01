@@ -28,9 +28,13 @@ const guarda = (sube = true) => {
 };
 // Descuenta lo comido los días que ya han pasado. En familia, cuando ya se sabe lo último que han hecho los demás
 function pasaElDia() {
-  const f = sube => { if (!M.ponerAlDia(e, hoy())) return; guarda(sube); if (!panel.open && !cocina.open && !enAlta && pest !== 'probar') pinta(); };
+  const f = sube => { if (![M.ponerAlDia(e, hoy()), quitaNo().length].some(Boolean)) return; guarda(sube); if (!panel.open && !cocina.open && !enAlta && pest !== 'probar') pinta(); };
   if (nube?.activa()) nube.alDia(f); else f(true);
 }
+// Los platos marcados con «No» salen también de las semanas ya hechas
+const quitaNo = () => Object.entries(e.semanas).flatMap(([l, s]) => l >= lunesHoy() ? M.quitaNo(e, cat, s, l === lunesHoy() ? diaHoy() : 0) : []);
+const enSuSitio = xs => { const ys = [...new Set(xs.map(x => POR_ID[x[1]].nombre))]; return ys.length > 2 ? `${ys.length} platos nuevos en su lugar` : `En su lugar, ${ys.map(minus).join(' y ')}`; };
+const marcaPlato = (id, v) => cambia(() => { M.marcar(yo(), id, v); return v < 0 ? quitaNo() : []; }, xs => v < 0 ? `No volverá a salir${familia() ? ' cuando comas en casa' : ''}. ${xs.length ? enSuSitio(xs) : ''}`.trim() : `${POR_ID[id].nombre}: ${v > 1 ? 'saldrá más a menudo' : 'seguirá saliendo'}`);
 // Si han llegado mezclados dos cambios hechos a la vez, o la semana es de una versión anterior, se recalculan las cantidades. Devuelve si ha hecho falta
 function compon() {
   let algo = false;
@@ -167,7 +171,7 @@ function pinta() {
   repinta(app, { hoy: vHoy, semana: vSemana, lista: vLista, despensa: vDespensa, progreso: progreso.vista, perfil: vPerfil }[pest]());
   document.title = `${pest === 'progreso' && progreso.titulo() || PEST.find(p => p[0] === pest)[1]} | MyDiet`; if (pest === 'progreso') progreso.tras();
 }
-const probar = creaProbar({ app, estado: () => yo(), guarda, fi: (k, tam) => fi(k, tam), volver: () => { ir('perfil'); $('[data-a=probar]', app).focus({ preventScroll: true }); } });
+const probar = creaProbar({ app, estado: () => yo(), guarda, fi: (k, tam) => fi(k, tam), volver: () => { const xs = quitaNo(); if (xs.length) { guarda(); aviso(enSuSitio(xs).replace('En su lugar', 'He quitado del menú lo que no quieres. En su lugar')); } ir('perfil'); $('[data-a=probar]', app).focus({ preventScroll: true }); } });
 const contador = creaContador({ app, panel, abre: (...a) => abre(...a), cierra: () => cierra(), datos: () => e, yo, persona, nombre, ligada: id => ligada(id), cambia, ir: p => { ir(p); $('h1', app).tabIndex = -1; $('h1', app).focus({ preventScroll: true }); }, dibuja: h => dibuja(h, MINI), fi: k => fi(k, 'chica'), pinta, verPlato: (dia, m, p) => pPlato(dia, m, M.compartido(m) ? undefined : p), recalcula: () => recalcula() });
 const progreso = creaProgreso({ app, panel, abre: (...a) => abre(...a), cierra: () => cierra(), datos: () => e, yo, persona, nombre, ligada: id => ligada(id), cambia, ir: p => { ir(p); $('h1', app).tabIndex = -1; $('h1', app).focus({ preventScroll: true }); }, pinta, recalcula: () => recalcula(), verDia: (f, q) => contador.abreEn(f, q) });
 function ir(p) { const de = pest; pest = p; enAlta = false; pinta(); scrollTo(0, 0); if (de === 'probar') nube?.alCerrar(); }
@@ -198,7 +202,7 @@ function vHoy() {
   for (const x of t.saca) li.push(`Pasa a la nevera ${M.conNombre(x.k, x.g)} para ${x.m === 'C' ? 'la comida' : x.m === 'N' ? 'la cena' : 'el desayuno'} de mañana.`);
   if (li.length) avs.push(`<section><h2>Para tenerlo a punto</h2><ul class="filas">${li.map(x => `<li class="tarea">${ico('frio')}<span>${esc(x)}</span></li>`).join('')}</ul></section>`);
   const nuevos = sinMarcar(yo(), true);
-  if (nuevos && marcados(yo(), true) < 20) avs.push(`<button type="button" class="fila suelta" data-a="probar"><span class="redondo">${ico('corazon')}</span><span><b>${nuevos} platos nuevos por marcar</b><small>Los que te gusten saldrán más a menudo</small></span>${ico('sigue')}</button>`);
+  if (nuevos && marcados(yo(), true) < 20) avs.push(`<button type="button" class="fila suelta" data-a="probar"><span class="redondo">${ico('corazon')}</span><span><b>${nuevos} platos nuevos por marcar</b><small>Los Top salen más, y los que no quieras, nunca</small></span>${ico('sigue')}</button>`);
   const mom = m ? M.NOMBRE_MOMENTO[m] : '';
   const resto = M.MOMENTOS.filter(x => x !== m && (H(d, x).r || H(d, x).fuera));
   const mini = x => { const q = H(d, x), fuera = q.fuera || !meToca(q, x); return `<li><button type="button" class="mini ${q.hecho ? 'hecho' : ''}" data-a="${q.fuera ? 'vuelvo' : 'plato'}" ${juega(i, x)}>${q.fuera ? `<span class="hueco">${ico('fuera')}</span>` : dibuja(q, MINI)}<small>${M.NOMBRE_MOMENTO[x]}${q.fuera ? '' : cap(q)}${q.hecho ? ', hecho' : fuera && !q.fuera ? ', comes fuera' : ''}</small><b>${q.fuera ? 'Fuera de casa' : esc(M.nombrePlato(q))}</b></button></li>`; };
@@ -366,6 +370,7 @@ function vPerfil() {
   <p>Comida de fuera: las cifras son aproximadas y tiran por lo alto.</p>
   <p>Ración sin peso: se calcula con un peso y una altura de referencia para la edad y el sexo, sin objetivo. La pequeña es un 15 % menos y la grande un 15 % más.</p>
   <p>Gustos: lo que alguien marca con «Nunca» no sale cuando come en casa. Si come con más gente, lo que marca con «Poco» tampoco: se deja para los días que come fuera, y así los demás aprovechan para comer lo que a esa persona no le gusta. Si come solo, lo que marca con «Poco» sale como mucho una vez a la semana.</p>
+  <p>Platos: uno marcado con «No» nunca sale cuando esa persona come en casa, y se quita también de la semana ya hecha. Los de «Me gusta» salen, y los «Top» salen más: en desayunos y meriendas, el triple. En comidas y cenas depende también de lo que marquen los demás. Los nuevos que nadie ha marcado salen poco, para que los pruebes.</p>
   <p>Nota de los productos: 45 puntos por perfil nutricional, 35 por ingredientes y procesado, 10 por micronutrientes y 10 por origen y etiqueta. Los pesos son un criterio propio de esta app, no un estándar científico. Datos de Mercadona y de <a href="https://es.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (licencia ODbL).</p>
   <p>Esta app es personal y no tiene relación con Mercadona.</p>
   <p>Esto no sustituye a un nutricionista. Si tienes una enfermedad, tomas medicación o estás embarazada, consulta antes.</p></div></details>
@@ -438,7 +443,7 @@ function pPlato(dia, m, p, todas = false) {
   const comen = varios && !h.hecho ? fQuien(h, j) : '';
   const rep = varios ? M.reparto(e, h, m) : [];
   const reparto = rep.length > 1 ? `<section><h3>Cuánto le toca a cada uno</h3><p class="suave">Cocina todo junto y sirve a cada uno su parte del total.</p><ul class="filas">${rep.sort((a, b) => b.parte - a.parte).map(x => `<li class="fila reparto"><span class="cara si"><i aria-hidden="true">${esc(inicial(x.p))}</i></span><span><b>${esc(nombre(x.p))}: ${Math.round(x.parte * 100)} %</b><small>${esc(suParte(h, x))}</small></span></li>`).join('')}</ul></section>` : '';
-  const nota = mio && !esRepetido(m) || (esRepetido(m) && p === yo().id) ? `<fieldset class="op"><legend>${familia() ? 'A ti este plato' : '¿Te gusta este plato?'}</legend>${[[2, 'Me encanta'], [1, 'Me gusta'], [-1, 'No me gusta'], [-2, 'No lo como']].map(([v, n]) => `<label><input type="radio" name="nota" data-c="nota" data-r="${r.id}" value="${v}" ${M.marcaDe(yo(), r.id) === v ? 'checked' : ''}>${n}</label>`).join('')}</fieldset>` : '';
+  const nota = mio && !esRepetido(m) || (esRepetido(m) && p === yo().id) ? `<fieldset class="op"><legend>${familia() ? 'A ti este plato' : '¿Te gusta este plato?'}</legend>${[-1, 1, 2].map(v => [v, M.PLATO[v]]).map(([v, n]) => `<label><input type="radio" name="nota" data-c="nota" data-r="${r.id}" value="${v}" ${M.marcaDe(yo(), r.id) === v ? 'checked' : ''}>${n}</label>`).join('')}</fieldset>` : '';
   const fuera = h.hecho ? '<p class="suave">Ya hecho</p>' : varios ? '' : `<button type="button" class="b tx" data-a="fuera" ${j}>${de && de.id !== yo().id ? `Ese día ${esc(nombre(de))} come fuera` : 'Ese día como fuera'}</button>`;
   abre(M.nombrePlato(h), `
     <div class="dplato">${conFoto(h)}<div><p>${M.NOMBRE_MOMENTO[m]} del ${minus(M.DIAS[dia])}${de && de.id !== yo().id ? `, de ${esc(nombre(de))}` : ''}</p><p class="suave">${r.cap ? 'Capricho. ' : ''}${r.min} minutos. ${r.estilo.split(' ').map(x => ESTILOS[x]).join(', ').toLowerCase().replace(/^./, c => c.toUpperCase())}</p>${fuera}</div></div>
@@ -813,7 +818,7 @@ const A = {
   fincocina: () => {
     const { s, dia, m, p } = ck, id = H(s.dias[dia], m, p).r; cocina.close(); acabaCocina();
     cambia(() => M.cocinado(e, s, dia, m, p), 'Hecho. Descontado de la despensa');
-    if ('CN'.includes(m)) { abre(familia() ? '¿Qué te ha parecido?' : '¿Qué tal estaba?', `<div class="dplato"><p>${esc(POR_ID[id].nombre)}</p></div>`, [['1.5', 'Quiero más'], ['0', 'Bien'], ['-1', 'No repetir']].map(([v, n]) => `<button type="button" class="b ${v === '1.5' ? '' : 'sec'}" style="padding-inline:8px" data-v="${v}">${n}</button>`).join('')); panel.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { cierra(); const v = +b.dataset.v; if (v) cambia(() => M.puntuar(yo(), id, v), v > 0 ? 'Saldrá más a menudo' : familia() ? 'No volverá a salir cuando comas en casa' : 'No volverá a salir'); }); }
+    if ('CN'.includes(m)) { abre(familia() ? '¿Qué te ha parecido?' : '¿Qué tal estaba?', `<div class="dplato"><p>${esc(POR_ID[id].nombre)}</p></div>`, [-1, 1, 2].map(v => `<button type="button" class="b ${v > 0 ? '' : 'sec'}" style="padding-inline:8px" data-v="${v}">${M.PLATO[v]}</button>`).join('')); panel.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { cierra(); marcaPlato(id, +b.dataset.v); }); }
   }
 };
 document.addEventListener('click', ev => {
@@ -824,7 +829,7 @@ Object.assign(A, contador.acciones, progreso.acciones);
 document.addEventListener('change', ev => {
   const t = ev.target, d = t.dataset; contador.cambio(t);
   if (d.c === 'gusto' && editando) { const v = +t.value; if (v === 2) delete editando.gustos[d.k]; else editando.gustos[d.k] = v; cuentaGustos(); if (e.personas.includes(editando)) guarda(); }
-  if (d.c === 'nota') { const v = +t.value, r = POR_ID[d.r]; cambia(() => M.marcar(yo(), d.r, v), `${r.nombre}: ${M.PLATO[v].toLowerCase()}`); }
+  if (d.c === 'nota') { if (marcaPlato(d.r, +t.value).length && abierto) abierto(); }
   if (d.c === 'marca' || d.c === 'marcax') { if (d.c === 'marcax') e.extra[d.i].ya = t.checked ? 1 : 0; else { const c = semana(d.l).compra; if (t.checked) c.marcados[d.k] = 1; else delete c.marcados[d.k]; } guarda(); t.closest('.item').classList.toggle('ya', t.checked); const todos = app.querySelectorAll('.tic input'), n = [...todos].filter(x => x.checked).length, pr = $('.progreso', app); pr?.setAttribute('aria-valuenow', n); if (pr) $('#cuantos').textContent = `${n} de ${todos.length} cogidos`; if (pr) pr.firstElementChild.style.transform = `scaleX(${n / todos.length})`; }
   if (d.c === 'estilo') {
     const s = semDe(), dia = +d.dia, m = d.m, h = s.dias[dia][m], est = t.value, varios = familia();
@@ -855,7 +860,7 @@ document.addEventListener('submit', async ev => {
     M.DIAS.forEach((_, i) => ['C', 'N'].forEach(m => { const v = d.get(`s${i}${m}`); if (!v) return; sel[i + m] = v; if (v === 'fuera') fuera[i + m] = 1; else estilo[i + m] = v; }));
     if (familia()) for (const x of e.personas) for (const k in leeHorario(d, ini, x.id)) (no[k] ??= {})[x.id] = 1;
     const antes = JSON.stringify(e);
-    try { yo().perfil.entrenos = M.DIAS.map((_, i) => d.has('e' + i) ? 1 : 0); await mientras($('[form=fplan]', panel), () => creaSemana(l, { modo: d.get('modo'), quierePrep: !!d.get('prep'), fuera, estilo, no })); } catch { e = JSON.parse(antes); return aviso(familia() ? 'Con los gustos de todos no sale un menú completo. Pasad algún alimento de «Nunca» a «Poco».' : 'Con tus gustos no sale un menú completo. Pasa algún alimento de «Nunca» a «Poco».'); }
+    try { yo().perfil.entrenos = M.DIAS.map((_, i) => d.has('e' + i) ? 1 : 0); await mientras($('[form=fplan]', panel), () => creaSemana(l, { modo: d.get('modo'), quierePrep: !!d.get('prep'), fuera, estilo, no })); } catch { e = JSON.parse(antes); return aviso(familia() ? 'Con los gustos de todos no sale un menú completo. Pasad algún alimento de «Nunca» a «Poco» o quitad el «No» a algún plato.' : 'Con tus gustos no sale un menú completo. Pasa algún alimento de «Nunca» a «Poco» o quita el «No» a algún plato.'); }
     e.ultima = { modo: d.get('modo'), quierePrep: !!d.get('prep'), sel };
     const v = version; guarda(); cierra(); semVista = l; ir('semana'); aviso('Menú listo, con su lista de la compra', 'Deshacer', () => deshaz(antes, v)); return;
   }

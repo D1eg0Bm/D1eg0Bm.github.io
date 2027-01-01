@@ -45,6 +45,7 @@ export const ICO = {
   cerrar: '<path d="M6 6l12 12M18 6 6 18"/>', ok: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', mas: '<path d="M12 5v14M5 12h14"/>', menos: '<path d="M5 12h14"/>',
   reloj: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', fuera: '<path d="M4 20V5.5A1.5 1.5 0 0 1 5.5 4H14v16M4 20h16M17 8l3.5 3.5L17 15M20 11.5h-7"/>',
   cambia: '<path d="M4 8h15M15.5 4.5 19 8l-3.5 3.5M20 16H5M8.5 12.5 5 16l3.5 3.5"/>', sigue: '<path d="m9.5 5 7 7-7 7"/>', frio: '<path d="M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9"/>', enviar: '<path d="M12 15V4M8 7.5 12 3.5l4 4M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/>',
+  estrella: '<path d="m12 4 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8L12 4Z"/>',
   corazon: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z"/>', vuelta: '<path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3"/>',
   filas: '<path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>', cartas: '<rect x="5" y="7.5" width="14" height="13" rx="3"/><path d="M8 4h8"/>',
   progreso: '<path d="M4 19.5h16M6.5 16v-4M12 16V6M17.5 16V9"/>', bajar: '<path d="M12 4v11M8 11.5l4 4 4-4M5 19.5h14"/>', candado: '<rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>', abierto: '<rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5"/><path d="M8.5 10.5V7a3.5 3.5 0 0 1 6.6-1.6"/>',

@@ -152,12 +152,29 @@ test('no se repite proteína el mismo día y las sustituciones tienen sentido', 
 test('cada semana entran unos pocos platos sin probar, y los que se marcan salen más', () => {
   const nuevos = s => s.dias.flatMap(d => huecos(d).map(([h]) => h.r)).filter(r => r && POR_ID[r].o && !POR_ID[r].cap);
   for (const p of PERFILES) { const n = nuevos({ dias: planifica(nuevo(p)).dias.map(d => ({ ...d, D: d.C, M: d.C })) }); assert.ok(new Set(n).size >= 1 && new Set(n).size <= 3, n.join()); }
-  const e = nuevo(), q = yo(e); M.marcar(q, 't-pisto', 1); M.marcar(q, 'w-larb', -2); assert.equal(M.marcaDe(q, 't-pisto'), 1); assert.equal(M.marcaDe(q, 'w-larb'), -2); assert.ok(!M.permitida(q, POR_ID['w-larb']));
-  M.marcar(q, 'w-larb', -1); assert.equal(M.marcaDe(q, 'w-larb'), -1); assert.ok(M.permitida(q, POR_ID['w-larb'])); M.marcar(q, 't-pisto', 2); assert.equal(M.marcaDe(q, 't-pisto'), 2);
+  const e = nuevo(), q = yo(e); M.marcar(q, 't-pisto', 1); M.marcar(q, 'w-larb', -1); assert.equal(M.marcaDe(q, 't-pisto'), 1); assert.equal(M.marcaDe(q, 'w-larb'), -1); assert.ok(!M.permitida(q, POR_ID['w-larb']));
+  q.notas['w-larb'] = -2; assert.equal(M.marcaDe(q, 'w-larb'), -1); assert.ok(!M.permitida(q, POR_ID['w-larb'])); M.marcar(q, 't-pisto', 2); // un «No me gusta» de antes también es un «No»
+  assert.equal(M.marcaDe(q, 't-pisto'), 2);
   assert.ok([0, 1, 2, 3].some(vuelta => nuevos(M.planificar(e, cat, L, { vuelta })).includes('t-pisto')));
   for (const r of RECETAS) if (!r.o) M.marcar(q, r.id, -2); // aunque digas que no a todo lo de antes, hay menú
   assert.equal(M.planificar(e, cat, L).dias.filter(d => d.C.r && d.N.r && d.D.yo.r && d.M.yo.r).length, 7);
   M.marcar(q, 'w-larb', 0); assert.equal(M.marcaDe(q, 'w-larb'), 0);
+});
+test('«No» no sale nunca, «Me gusta» sale y «Top» sale más, también en desayunos y meriendas', () => {
+  const e = nuevo(), q = yo(e), n = {}, t = {};
+  for (const m of ['C', 'D', 'M']) RECETAS.filter(r => !r.cap && r.m.includes(m)).sort((a, b) => a.id < b.id ? -1 : 1).forEach((r, i) => { const v = [2, 1, -1, 1, 0, 0, 1, 0, 0, 0][i % 10]; M.marcar(q, r.id, v); (n[m] ??= {})[v] = (n[m][v] || 0) + 1; });
+  for (let w = 0; w < 6; w++) { const l = M.sumaDias(L, 7 * w), s = M.planificar(e, cat, l); e.semanas[l] = s; for (const d of s.dias) for (const [h, m] of huecos(d)) { if (M.esCapricho(h)) continue; const g = m === 'N' ? 'C' : m, v = M.marcaDe(q, h.r); (t[g] ??= {})[v] = (t[g][v] || 0) + 1; } }
+  for (const m of ['C', 'D', 'M']) { const x = v => (t[m][v] || 0) / n[m][v]; console.log('  ', m, 'por plato: Top', x(2).toFixed(2), 'Me gusta', x(1).toFixed(2), 'sin marcar', x(0).toFixed(2)); assert.equal(t[m][-1], undefined); assert.ok(x(1) > 0 && x(2) > 1.2 * x(1) && x(1) > x(0), m); }
+});
+test('al marcar «No», el plato sale también de la semana ya hecha y el día cuadra', () => {
+  for (const comprada of [false, true]) {
+    const e = nuevo(), s = M.planificar(e, cat, L), q = yo(e); e.semanas[L] = s; if (comprada) M.comprado(e, cat, s, M.lista(e, cat, s).filter(x => x.id), L);
+    const no = [s.dias[3].C.r, s.dias[5].D.yo.r, s.dias[4].M.yo.r, capr(s)[0].r]; s.dias[0].D.yo.hecho = true; const antes = s.dias[0].D.yo.r;
+    for (const id of no) M.marcar(q, id, -1); assert.ok(M.quitaNo(e, cat, s, 1).length >= 4); assert.deepEqual(M.quitaNo(e, cat, s, 1), []); assert.equal(s.dias[0].D.yo.r, antes);
+    for (const { h, dia } of M.activos(s)) if (dia > 0) assert.ok(!no.includes(h.r), h.r);
+    assert.equal(new Set(s.dias.slice(1).map(d => d.D.yo.r)).size, 2);
+    if (!comprada) for (let i = 1; i < 7; i++) { const x = M.macros(e, s, q, i); assert.ok(Math.abs(x.total[0] / x.meta.kcal - 1) < .06, `${i} ${x.total[0]} ${x.meta.kcal}`); }
+  }
 });
 test('con todo el recetario aprobado la semana sigue equilibrada', () => {
   const vistos = new Set(); let c = 0, u = 0, t = 0;
