@@ -713,7 +713,7 @@ function vAlta() {
   barra.hidden = true; document.title = 'Empezar | MyDiet'; enAlta = true;
   const entra = e.personas.length > 0, boton = (t, atras) => `<div class="botones"><button class="b" type="submit">${t}</button>${atras ? '<button class="b tx" type="button" data-a="altaatras">Atrás</button>' : ''}</div>`;
   app.innerHTML = [
-    `<header class="alta">${marca}<h1>${entra ? 'Tus datos' : 'Tu menú y tu compra, resueltos'}</h1><p class="min">${entra ? 'Con ellos sale tu ración de cada plato. Tu familia también puede verlos.' : 'Dinos cómo eres y qué te gusta. Cada domingo tendrás la semana lista.'}</p></header><form id="falta" novalidate style="display:grid;gap:22px">${fNombre(alta.nombre, true)}${fDatos(alta.perfil, entra)}${boton('Continuar')}</form>${entra ? '' : nube?.entrada() || ''}`,
+    `<header class="alta">${marca}<h1>${entra ? 'Tus datos' : 'Tu menú y tu compra, resueltos'}</h1><p class="min">${entra ? 'Con ellos sale tu ración de cada plato. Tu familia también puede verlos.' : 'Dinos cómo eres y qué te gusta. Cada domingo tendrás la semana lista.'}</p></header>${entra ? '' : nube?.entrada() || ''}<form id="falta" novalidate style="display:grid;gap:22px">${fNombre(alta.nombre, true)}${fDatos(alta.perfil, entra)}${boton('Continuar')}</form>`,
     `<header><h1>${alta.perfil.simple ? 'Tu dieta' : 'Tu objetivo'}</h1><p class="suave">De aquí salen las calorías, la proteína, los hidratos y la grasa de cada día. El menú ya viene contado.</p></header><form id="falta" novalidate style="display:grid;gap:26px">${fObjetivo(alta.perfil)}${boton('Continuar', 1)}</form>`,
     `<header><h1>Tus gustos</h1><p class="suave">Marca lo que te encanta y lo que no quieres ver. El resto se queda en «Normal» y lo puedes cambiar cuando quieras.</p>${explicaGustos(true)}</header><form id="falta" class="fg">${fGustos(alta)}${boton(entra ? 'Entrar' : 'Crear mi primer menú', 1)}</form>`][pasoAlta];
   scrollTo(0, 0);
@@ -941,6 +941,7 @@ document.addEventListener('submit', async ev => {
 });
 
 function delEnlace() {
+  if (nube?.invitado()) return;
   const h = location.hash, url = location.href; if (!h.startsWith('#compra=')) return; history.replaceState(null, '', location.pathname);
   const o = M.leerEnlace(cat, h.slice(8)); if (!o) return aviso('No se ha podido leer ese enlace de la compra.');
   if (e.personas.length) return recibida(o);
@@ -971,9 +972,9 @@ try {
     // Entra en la familia con lo que tenía en este móvil: sus datos, sus gustos y sus marcas
     traer: p => { const x = { ...p, id: M.personaDe(e, p.id) ? M.idNueva() : p.id, fuera: {} }; try { e.personas.push(x); for (const [l, s] of Object.entries(e.semanas)) if (l >= lunesHoy()) M.sumarPersona(e, cat, s, x, l === lunesHoy() ? diaHoy() : 0); } catch { e.personas = e.personas.filter(y => y !== x); return aviso('Con tus gustos no salen desayunos. Deja algún alimento más.'); } ponYo(x.id); V.mueve(p.id, x.id); nube.soy(x.id); guarda(); ir('hoy'); aviso('Ya estás dentro. Replanificad la semana para contar con tus gustos'); }
   });
-  if (e.personas.length && !M.personaDe(e, yoId) && !(yoId && nube?.activa())) ponYo(e.personas[0].id);
+  if (e.personas.length && !M.personaDe(e, yoId) && !nube?.activa()) ponYo(e.personas[0].id);
   nube?.inicia();
-  if (e.personas.length) { compon(); guarda(false); pasaElDia(); pinta(); delEnlace(); if (!panel.open) sigueCocinando(); } else { vAlta(); delEnlace(); }
+  if (e.personas.length) { compon(); guarda(false); pasaElDia(); pinta(); if (nube?.activa() && !yoId) nube.pregunta(); else delEnlace(); if (!panel.open) sigueCocinando(); } else { vAlta(); delEnlace(); }
   setTimeout(limpiaQuitados, 1200);
   setTimeout(() => progreso.alDia(), 1500); // guarda el historial antes de que el menú borre las semanas viejas
   setTimeout(abreHilo, 2500); // se prepara cuando ya se ve la pantalla

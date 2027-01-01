@@ -112,6 +112,7 @@ export function creaNube(api) {
   }
   function falla(err) {
     console.error(err);
+    if (esperando) return; // aún está entrando: lo cuenta la pantalla del código
     if (err?.code === 'permission-denied' && fam) return fuera();
     api.aviso('No se ha podido guardar en la familia. Vuelve a intentarlo.');
   }
@@ -129,7 +130,7 @@ export function creaNube(api) {
       if (vistos.size === 4 && (cambia || antes !== vistos.size + servidos.size)) { listo = true; programa(); }
     };
     const todo = { includeMetadataChanges: true }; // para saber cuándo lo confirma el servidor
-    quitar.push(fb.onSnapshot(fr, todo, s => { meta = s.data() || null; marca('familia', s, true); }, falla));
+    quitar.push(fb.onSnapshot(fr, todo, s => { const antes = [...ligadas()].join(); meta = s.data() || null; if (panelEleccion && antes !== [...ligadas()].join()) pQuienEres(); marca('familia', s, true); }, falla));
     for (const c of ['personas', 'semanas', 'casa']) quitar.push(fb.onSnapshot(fb.collection(fr, c), todo, s => {
       const cs = s.docChanges();
       for (const ch of cs) { const p = c + '/' + ch.doc.id; if (ch.type === 'removed') delete remoto[p]; else remoto[p] = ch.doc.data(); }
@@ -192,14 +193,16 @@ export function creaNube(api) {
     await tope(fb.updateDoc(fb.doc(db, 'familias', fid), { miembros: fb.arrayUnion(uid), entra: codigo }));
     const e = api.estado(); previo = e.personas.length ? JSON.parse(JSON.stringify(api.yo())) : null;
     fam = { fid, codigo }; guardaLocal(LOCAL, fam); base = {}; fiable = false;
-    await Promise.race([new Promise(ok => { esperando = ok; escucha(); }), espera(20000)]);
+    const llega = await Promise.race([new Promise(ok => { esperando = () => ok(true); escucha(); }), espera(25000)]);
     esperando = null;
     const r = estadoDe(remoto);
-    if (!r.personas.length || !api.pon(r, true)) return 'vacia';
+    // Si no ha llegado todo, este móvil no se queda a medias: sigue como estaba y se puede volver a probar
+    if (!llega || !r.personas.length || !api.pon(r, true)) { clearTimeout(t); t = 0; quitar.forEach(f => f()); quitar = []; listo = false; fam = null; guardaLocal(LOCAL, null); guardaLocal(BASE, null); return llega ? 'vacia' : 'tarda'; }
+    api.ponYo(''); guardado(previo); // hasta que elija quién es, no es nadie: aunque se cierre la app, al volver se pregunta
     base = docsDe(api.estado()); fiable = true; guardaLocal(BASE, base);
     return 'ok';
   }
-  function soy(pid) { if (db && fam && uid) fb.updateDoc(famRef(), new fb.FieldPath('quien', uid), pid).catch(falla); }
+  function soy(pid) { guardado(null); if (db && fam && uid) fb.updateDoc(famRef(), new fb.FieldPath('quien', uid), pid).catch(falla); }
   async function salir() {
     if (!fam) return;
     try { if (db) await Promise.race([fb.updateDoc(famRef(), new fb.FieldPath('miembros'), fb.arrayRemove(uid), new fb.FieldPath('quien', uid), fb.deleteField()), espera(4000)]); } catch {}
@@ -213,14 +216,29 @@ export function creaNube(api) {
   const { abre, cierra, aviso, esc, ico } = api;
   const fila = () => `<button type="button" class="fila suelta familia" data-n="panel"><span class="redondo">${ico('enviar')}</span><span><b>${fam ? 'Conectado con tu familia' : 'Usar MyDiet en familia'}</b><small>${fam ? navigator.onLine ? 'Lo que cambia uno lo ven todos al momento' : 'Sin conexión. Se enviará al volver' : 'Cada uno desde su móvil, y lo que cambia uno lo ven todos al momento'}</small></span>${ico('sigue')}</button>`;
   const entrada = () => `<section class="entrada"><h2>¿En casa ya usáis MyDiet?</h2><p class="suave">Entra con el código que te pase alguien de tu familia.</p><button type="button" class="b sec" data-n="unirme">Tengo un código</button></section>`;
-  const comoEntrar = c => `Para entrar en nuestra familia de MyDiet: abre https://d1eg0bm.github.io/dieta/ en el móvil, añádela a la pantalla de inicio, ábrela desde ahí y toca «Tengo un código». El código es ${c}.`;
+  const comoEntrar = c => `Entra en nuestra familia de MyDiet con este enlace. En el iPhone, ábrelo con Safari.\nhttps://d1eg0bm.github.io/dieta/#familia=${c}\nSi te pide un código, es ${c}.`;
   function panel() {
-    if (fam) return abre('Tu familia', `<p>Código para entrar</p><p class="codigo" aria-label="${fam.codigo.split('').join(' ')}">${esc(fam.codigo)}</p><p class="suave">Quien quiera entrar tiene que abrir MyDiet en su móvil, añadirla a la pantalla de inicio, abrirla desde ahí y tocar «Tengo un código».</p><div class="botones" style="margin-top:16px"><button type="button" class="b" data-n="invitar">Enviar el código</button></div><div class="botones" style="margin-top:8px"><button type="button" class="b tx peligro" data-n="salir">Sacar este móvil de la familia</button></div>`);
+    if (fam) return abre('Tu familia', `<p>Código para entrar</p><p class="codigo" aria-label="${fam.codigo.split('').join(' ')}">${esc(fam.codigo)}</p><p class="suave">Envíaselo a quien quiera entrar. Le llega un enlace con el código ya puesto y los pasos para tener MyDiet en su móvil.</p><div class="botones" style="margin-top:16px"><button type="button" class="b" data-n="invitar">Enviar el código</button></div><div class="botones" style="margin-top:8px"><button type="button" class="b tx peligro" data-n="salir">Sacar este móvil de la familia</button></div>`);
     abre('Usar MyDiet en familia', `<p>Cada uno tiene su perfil, sus gustos y sus desayunos y meriendas. Comida, cena, lista de la compra y despensa son de todos. Lo que cambia uno lo ven los demás al momento, cada uno en su móvil.</p><p class="suave">Tu familia podrá ver tus datos (edad, altura, peso, objetivo y gustos): hacen falta en todos los móviles para calcular la ración de cada uno.</p>`, `<button type="button" class="b sec" data-n="unirme">Tengo un código</button><button type="button" class="b" data-n="crear">Dar un código</button>`);
   }
-  function pUnirse() {
+  // El enlace de la invitación lleva el código. En el iPhone, lo que se hace en Safari no pasa a la app de la pantalla de inicio:
+  // allí primero se añade, y el icono guarda la dirección con el código (arranque.js) para entrar sin escribirlo
+  function invitado() {
+    const c = /^#familia=([A-HJ-NP-Z2-9]{6})$/i.exec(location.hash)?.[1].toUpperCase(); if (!c) return false;
+    const iphone = 'standalone' in navigator && navigator.maxTouchPoints > 0;
+    if (iphone && !navigator.standalone) { pAnadir(c); return true; }
+    if (!iphone) history.replaceState(null, '', location.pathname);
+    if (fam) { if (!iphone) aviso(fam.codigo === c ? 'Este móvil ya está en esa familia' : 'Este móvil ya está en otra familia. Sácalo de ella en Perfil y abre otra vez el enlace.'); return !iphone; }
+    if (iphone && api.estado().personas.length) return false; // el icono lleva siempre el código: solo cuenta mientras la app esté vacía
+    pUnirse(c); return true;
+  }
+  function pAnadir(c) {
+    const paso = (n, t) => `<li style="grid-template-columns:26px 1fr"><b>${n}</b><span>${t}</span></li>`;
+    abre('Entra en tu familia', `<p>Primero, ten MyDiet en tu iPhone como una app más:</p><ol class="puntos" style="margin-top:10px">${paso(1, 'En Safari, toca el botón de compartir. Si no lo ves, toca antes los tres puntos.')}${paso(2, 'Elige «Añadir a pantalla de inicio» y luego «Añadir».')}${paso(3, 'Abre MyDiet desde el icono nuevo y toca «Entrar».')}</ol><p class="suave" style="margin-top:18px">Si te pide el código, es este:</p><p class="codigo" aria-label="${c.split('').join(' ')}">${c}</p><p class="suave">Si ya tienes el icono, ábrelo, toca «Tengo un código» y escríbelo.</p>`, `<button type="button" class="b sec" data-n="aqui" data-c="${c}">Entrar sin icono</button><button type="button" class="b" data-n="copiar" data-c="${c}">Copiar código</button>`);
+  }
+  function pUnirse(c = '') {
     const hay = api.estado().personas.length > 0;
-    abre('Entrar con un código', `<form id="funirse" novalidate style="display:grid;gap:16px"><div class="campo"><label for="fcod">Código de tu familia</label><input id="fcod" name="c" class="cod" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="400" enterkeyhint="go"></div><p class="error" id="ferr" role="alert"></p>${hay ? '<p class="nota-b">Lo que hay en este móvil se cambia por lo de tu familia. Podrás llevarte tus datos y tus gustos.</p>' : ''}</form>`, '<button type="submit" form="funirse" class="b">Entrar</button>');
+    abre('Entrar con un código', `<form id="funirse" novalidate style="display:grid;gap:16px"><div class="campo"><label for="fcod">Código de tu familia</label><input id="fcod" name="c" class="cod" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="400" enterkeyhint="go" value="${c}"></div><p class="error" id="ferr" role="alert"></p>${hay ? '<p class="nota-b">Lo que hay en este móvil se cambia por lo de tu familia. Podrás llevarte tus datos y tus gustos.</p>' : ''}</form>`, '<button type="submit" form="funirse" class="b">Entrar</button>');
   }
   let motivo = '';
   // Sus datos se guardan hasta que elija, aunque cierre la app antes
@@ -244,7 +262,8 @@ export function creaNube(api) {
   const sinRed = err => aviso(navigator.onLine ? `No se ha podido crear el código. Prueba otra vez. (${err?.code || err?.name || 'error'})` : 'No hay conexión. Prueba otra vez cuando tengas internet.');
 
   const acciones = {
-    panel, unirme: pUnirse, invitar,
+    panel, unirme: () => pUnirse(), invitar, aqui: d => pUnirse(d.c),
+    copiar: async d => { try { await navigator.clipboard.writeText(d.c); aviso('Código copiado'); } catch { prompt('Copia el código:', d.c); } },
     crear: async (d, b) => {
       if (!api.yo().nombre) return abre('Tu nombre', `<form id="fnomfam" novalidate style="display:grid;gap:16px"><p class="suave">Así sabrá tu familia de quién es cada ración.</p><div class="campo"><label for="fnf">Tu nombre</label><input id="fnf" name="n" autocomplete="given-name" autocapitalize="words" maxlength="24"></div><p class="error" id="ferr" role="alert"></p></form>`, '<button type="submit" form="fnomfam" class="b">Seguir</button>');
       try { await ocupa(b, 'Creando…', crear); panel(); api.pinta(); } catch (err) { console.error(err); sinRed(err); }
@@ -279,13 +298,14 @@ export function creaNube(api) {
       try { r = await ocupa(b, 'Entrando…', () => unirse(c)); } catch (e) { console.error(e); return err(navigator.onLine ? `No se ha podido entrar. Prueba otra vez. (${e?.code || e?.name || 'error'})` : 'No hay conexión. Prueba otra vez cuando tengas internet.'); }
       if (r === 'no') return err('Ese código no existe. Revisa que esté bien escrito.');
       if (r === 'vacia') return err('Esa familia aún no tiene datos. Prueba otra vez en un momento.');
-      pQuienEres();
+      if (r === 'tarda') return err('Los datos de tu familia tardan en llegar. Comprueba la conexión y prueba otra vez.');
+      pQuienEres('');
     }
   });
   addEventListener('online', () => api.pinta()); addEventListener('offline', () => api.pinta());
 
   return {
-    activa: () => !!fam, ligadas, fila, entrada, sube, soy, salir, inicia, alDia, despierta,
+    activa: () => !!fam, invitado, pregunta: () => { previo = guardado(); pQuienEres(''); }, ligadas, fila, entrada, sube, soy, salir, inicia, alDia, despierta,
     eligiendo: () => panelEleccion,
     // «¿Quién eres?» no se puede saltar: sin elegir, este móvil no sabe de quién es cada ración
     alCerrar() { if (panelEleccion) { panelEleccion = false; return pQuienEres(); } if (pendiente) programa(); }

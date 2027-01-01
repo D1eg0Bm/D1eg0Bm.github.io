@@ -1,5 +1,12 @@
 // Se carga antes que lo demás: arregla el arranque si algo falla y pone la versión nueva cuando no molesta.
 (function () {
+  // Invitación a una familia abierta en Safari: sin el manifiesto, el icono guarda esta misma dirección, con el código, y no la de la portada
+  function conCodigo() {
+    if (navigator.standalone !== false || !/^#familia=/.test(location.hash)) return;
+    var l = document.querySelector('link[rel=manifest]'); if (!l) return; l.remove();
+    var m = document.createElement('meta'); m.name = 'apple-mobile-web-app-capable'; m.content = 'yes'; document.head.appendChild(m);
+  }
+  conCodigo(); addEventListener('hashchange', conCodigo);
   if (!Object.hasOwn) Object.hasOwn = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   var CLAVE = 'puchero.arranque', hecho = false;
   function vacia() { var a = document.getElementById('app'); return !a || !a.children.length || !!a.querySelector('[data-abriendo]'); }
