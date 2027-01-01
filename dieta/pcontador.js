@@ -44,11 +44,14 @@ export function creaContador({ app, panel, abre, cierra, datos, yo, persona, nom
   // ——— Tarjeta de Hoy
   function tarjeta() {
     const q = yo(), c = cuenta(q, hoy()), r = c.meta.kcal - c.comido[0], p = q.perfil;
-    const rev = !p.simple && tocaRevisar(p, hoy()) && K.revision(e(), q, hoy());
     return `<section class="conta"><button type="button" class="ver2" data-a="contador" aria-label="Abrir el contador. ${r >= 0 ? 'Te quedan' : 'Te pasas'} ${miles(Math.abs(r))} kilocalorías"><span class="kcal"><small>${r >= 0 ? 'Te quedan' : 'Te pasas'}</small><b>${miles(Math.abs(r))}</b> kcal</span><span class="suave">${miles(c.comido[0])} de ${miles(c.meta.kcal)}</span>${ico('sigue')}</button>${lineaKcal(c)}${tres(c)}
     <div class="botones"><button type="button" class="b sec" data-a="capuntar">Apuntar comida</button>${p.simple ? '' : `<button type="button" class="b sec" data-a="cpeso">Apuntar peso</button>`}</div></section>
-    ${preguntas()}
-    ${rev?.listo ? `<button type="button" class="fila suelta" data-a="crevision"><span class="redondo">${ico('vuelta')}</span><span><b>Tu revisión de la semana está lista</b><small>Tus objetivos se ajustan a tu gasto real</small></span>${ico('sigue')}</button>` : ''}`;
+    ${preguntas()}`;
+  }
+  // Va con lo demás que está pendiente, al final de Hoy
+  function revision() {
+    const q = yo(), p = q.perfil, rev = !p.simple && tocaRevisar(p, hoy()) && K.revision(e(), q, hoy());
+    return rev?.listo ? `<button type="button" class="fila suelta" data-a="crevision"><span class="redondo">${ico('semana')}</span><span><b>Tu revisión de la semana está lista</b><small>Tus objetivos se ajustan a tu gasto real</small></span>${ico('sigue')}</button>` : '';
   }
 
   // Qué se ha hecho para compensar un capricho, dicho corto
@@ -167,7 +170,7 @@ export function creaContador({ app, panel, abre, cierra, datos, yo, persona, nom
     cajusta: () => { const r = K.reajuste(cuenta()), q = quien(), dd = f; if (r) cambia(() => { for (const m of r.ms) K.ponParte(q, dd, m, { q: r.f }); }, 'Raciones ajustadas'); }
   };
   const cambio = t => { if (t.dataset.c !== 'comido') return; const q = quien(), dd = f, m = t.dataset.m, si = t.checked; cambia(() => K.ponParte(q, dd, m, { c: si })); };
-  return { vista, tarjeta, acciones, cambio, lunes: () => M.lunesDe(f || hoy()), abreEn };
+  return { vista, tarjeta, revision, acciones, cambio, lunes: () => M.lunesDe(f || hoy()), abreEn };
 }
 // Cuánto peso a la semana supone cada ritmo, para elegirlo
 // La barra para elegir a qué ritmo cambiar de peso, y lo que supone en comida. La usan Perfil, el alta y Progreso

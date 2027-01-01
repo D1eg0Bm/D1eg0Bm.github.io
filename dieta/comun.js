@@ -21,9 +21,11 @@ export const cuantoExtra = (x, P, k) => P ? formato(k, P, x.n) : `${x.n} ${x.n >
 export const fotoExtra = (P, k) => P ? foto(P, k) : `<span class="foto nota-x">${ico('lista')}</span>`;
 // Foto de un plato solo si corresponde a la receta. Si no, sus ingredientes principales tal como se compran.
 const BASICOS = ['aove', 'ajo', 'limon', 'caldo', 'soja', 'cebolla', 'tomatetri', 'parmesano', 'leche'];
+// Platos con pan o tortitas apoyados por fuera del borde
+const ASOMA = new Set(['v2-cowboy', 'v2-green-goddess', 't-pisto', 't-picadillo', 'l-pizza-coliflor', 't-ajoblanco', 'v2-kebab-aplastado', 'k2-huevos-purgatorio']);
 export function fotoPlato(r, claves, fi, sizes = '84px', capas = []) {
   const chica = sizes === '84px', pide = `alt="" ${chica ? 'loading="lazy" ' : ''}decoding="async"`;
-  if (FOTOS.has(r) && capas) return `<span class="fp"><img src="fotos/${r}-480.webp" srcset="fotos/${r}-480.webp 480w, fotos/${r}.webp 1080w" sizes="${sizes}" ${pide}>${capas.map(c => `<img class="capa" src="fotos/capas/${c}.webp" ${pide}>`).join('')}</span>`;
+  if (FOTOS.has(r) && capas) return `<span class="fp${ASOMA.has(r) ? ' asoma' : ''}"><img src="fotos/${r}-480.webp" srcset="fotos/${r}-480.webp 480w, fotos/${r}.webp 1080w" sizes="${sizes}" ${pide}>${capas.map(c => `<img class="capa" src="fotos/capas/${c}.webp" ${pide}>`).join('')}</span>`;
   const ks = [...claves.filter(k => !BASICOS.includes(k)), ...claves.filter(k => BASICOS.includes(k))].slice(0, chica ? 1 : 3);
   return `<span class="fp ing n${ks.length}">${ks.map(k => fi(k, chica ? '' : 'media')).join('')}</span>`;
 }

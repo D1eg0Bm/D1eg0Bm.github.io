@@ -11,7 +11,7 @@ import { miles, kg, deci, leeNum, barra, DIETAS, PROT, comeAsi, pideMacros, ponG
 import { esc, minus, ico, aviso } from './comun.js';
 const $ = (s, d) => d.querySelector(s), junta = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`;
 const larga = f => M.fecha(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }), corta = f => M.fecha(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }), conAnio = f => M.fecha(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
-const mas = (x, f = miles) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${f(Math.abs(x))}`, dec1 = x => kg(Math.round(x * 10) / 10), dec2 = x => kg(Math.round(x * 100) / 100, 2);
+const mas = (x, f = miles) => { const t = f(Math.abs(x)); return `${!/[1-9]/.test(t) ? '' : x > 0 ? '+' : '−'}${t}`; }, dec1 = x => kg(Math.round(x * 10) / 10), dec2 = x => kg(Math.round(x * 100) / 100, 2);
 const OBJ = { perder: 'Perder grasa', mantener: 'Mantener el peso', ganar: 'Ganar músculo', recomponer: 'Perder grasa y ganar músculo' }, PROG = { '': 'Guiado', medias: 'A medias', manual: 'Manual' };
 const RANGOS = [[30, '1 mes'], [90, '3 meses'], [180, '6 meses'], [365, '1 año']];
 // Cantidades de vitaminas y minerales: con decimales solo si hacen falta
@@ -71,7 +71,7 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
     return `<header class="cab"><h1>Progreso</h1><button type="button" class="b tx" data-a="pgpersonaliza">Personalizar</button></header>
     ${gente.length > 1 ? `<div class="op" role="group" aria-label="Persona">${gente.map(x => `<button type="button" data-a="pgquien" data-q="${x.id}" aria-pressed="${x === q}">${esc(nombre(x))}</button>`).join('')}</div>` : ''}
     ${k?.listo ? `<div class="nota-b"><p><b>${deMi() ? 'Has llegado' : 'Ha llegado'} a ${dec1(k.m.kg)} kg.</b> Ahora toca mantenerlo, o poner otro peso.</p><div class="botones"><button type="button" class="b" data-a="pgmantener">Mantener este peso</button><button type="button" class="b tx" data-a="pgmeta">Poner otro</button></div></div>` : ''}
-    ${toca ? `<button type="button" class="fila suelta" data-a="crevision"><span class="redondo">${ico('vuelta')}</span><span><b>Revisión de la semana</b><small>Repasa los días y pon los objetivos al día</small></span>${ico('sigue')}</button>` : ''}
+    ${toca ? `<button type="button" class="fila suelta" data-a="crevision"><span class="redondo">${ico('semana')}</span><span><b>Revisión de la semana</b><small>Repasa los días y pon los objetivos al día</small></span>${ico('sigue')}</button>` : ''}
     ${p.simple ? `<div class="nota-b"><p><b>Con el peso y la altura hay mucho más:</b> tendencia, gasto real, balance y objetivo con fecha.</p><button type="button" class="b" data-a="datos" data-q="${q.id}">Poner peso y altura</button></div>` : ''}
     <div class="fichas">${ks.map(k => k === 'micros' ? fMicros() : (([v, s, g]) => `<button type="button" class="ficha" data-a="pgir" data-p="${k}"><small>${SECCIONES.find(x => x[0] === k)[1]}</small><b>${v}</b>${g}<span>${s}</span></button>`)(FICHA[k]())).join('')}</div>
     <ul class="filas"><li><button type="button" class="fila" data-a="pgir" data-p="exportar"><span><b>Descargar los datos</b><small>En hojas de cálculo, para Excel o Numbers</small></span>${ico('sigue')}</button></li><li><button type="button" class="fila" data-a="pgir" data-p="como"><span><b>Cómo funciona todo esto</b><small>De dónde sale cada número</small></span>${ico('sigue')}</button></li></ul>`;

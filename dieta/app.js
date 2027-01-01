@@ -119,7 +119,7 @@ const semana = l => e.semanas[l || lunesHoy()];
 const vista = () => semVista && semana(semVista) ? semVista : semana() ? lunesHoy() : Object.keys(e.semanas).filter(l => l > hoy()).sort()[0] || lunesHoy();
 const dm = s => M.fecha(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
 const dc = s => M.fecha(s).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
-const GRANDE = '(min-width: 620px) 620px, 100vw';
+const GRANDE = "(min-width: 480px) 620px, 145vw";
 const PROP = (r, subs) => M.ingredientes(r, subs).map(i => i.k);
 const dibuja = (h, sizes) => { const r = POR_ID[h.r]; return fotoPlato(h.r, PROP(r, h.subs), fi, sizes, capasDe(r, h.subs)); };
 const deAlt = a => ({ r: a.r.id, subs: a.subs });
@@ -184,7 +184,7 @@ function vHoy() {
   const fechaHoy = M.fecha(hoy()).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
   if (!s) {
     const prox = semana(sig);
-    return `<header><h1>Hoy</h1><p class="suave cuando">${fechaHoy}</p></header>${contador.tarjeta()}<article class="mesa"><div class="txt"><h2>${prox ? 'Tu menú empieza el lunes' : 'Esta semana está sin planificar'}</h2><p class="suave">${prox ? 'Ya puedes ver la semana y la lista de la compra.' : 'Dinos qué días comes en casa y sale el menú con la compra.'}</p>${prox ? '<button type="button" class="b" data-pest="semana">Ver la semana</button>' : `<button type="button" class="b" data-a="planificar" data-l="${lunesHoy()}">Planificar la semana</button>`}</div></article>`;
+    return `<header><h1>Hoy</h1><p class="suave cuando">${fechaHoy}</p></header><article class="mesa"><div class="txt"><h2>${prox ? 'Tu menú empieza el lunes' : 'Esta semana está sin planificar'}</h2><p class="suave">${prox ? 'Ya puedes ver la semana y la lista de la compra.' : 'Dinos qué días comes en casa y sale el menú con la compra.'}</p>${prox ? '<button type="button" class="b" data-pest="semana">Ver la semana</button>' : `<button type="button" class="b" data-a="planificar" data-l="${lunesHoy()}">Planificar la semana</button>`}</div></article>${contador.tarjeta()}${contador.revision()}`;
   }
   const d = s.dias[i], hora = new Date().getHours();
   const orden = hora < 11 ? 'DCMN' : hora < 17 ? 'CMN' : hora < 20 ? 'MN' : 'N';
@@ -203,10 +203,10 @@ function vHoy() {
   const resto = M.MOMENTOS.filter(x => x !== m && (H(d, x).r || H(d, x).fuera));
   const mini = x => { const q = H(d, x), fuera = q.fuera || !meToca(q, x); return `<li><button type="button" class="mini ${q.hecho ? 'hecho' : ''}" data-a="${q.fuera ? 'vuelvo' : 'plato'}" ${juega(i, x)}>${q.fuera ? `<span class="hueco">${ico('fuera')}</span>` : dibuja(q, MINI)}<small>${M.NOMBRE_MOMENTO[x]}${q.fuera ? '' : cap(q)}${q.hecho ? ', hecho' : fuera && !q.fuera ? ', comes fuera' : ''}</small><b>${q.fuera ? 'Fuera de casa' : esc(M.nombrePlato(q))}</b></button></li>`; };
   return `<header><h1>Hoy</h1><p class="suave cuando">${fechaHoy}</p></header>
-  ${contador.tarjeta()}
   ${h ? `<article class="mesa"><button type="button" class="ver" data-a="plato" ${juega(i, m)} aria-label="Ver ${esc(M.nombrePlato(h))}">${dibuja(h, GRANDE)}</button><div class="txt"><p class="suave">${mom}${cap(h)}, ${POR_ID[h.r].min} minutos${quienes(h, m) ? `, ${quienes(h, m)}` : ''}</p><h2>${esc(M.nombrePlato(h))}</h2><div class="botones"><button type="button" class="b" data-a="cocinar" ${juega(i, m)}>${'CN'.includes(m) ? 'Cocinar' : 'Preparar'}</button><button type="button" class="b sec" data-a="noapetece" ${juega(i, m)}>${familia() && M.compartido(m) ? 'Cambiar' : 'No me apetece'}</button></div></div></article>` : `<article class="mesa"><div class="txt"><h2>Ya está todo hecho</h2><p class="suave">${i < 6 ? `Mañana: ${esc(['C', 'N'].map(x => s.dias[i + 1][x]).filter(x => x.r && !x.fuera).map(x => minus(M.nombrePlato(x))).join(' y ') || 'comes fuera')}.` : 'Mañana empieza una semana nueva.'}</p></div></article>`}
+  ${contador.tarjeta()}
   ${resto.length ? `<section><h2>El resto del día</h2><ul class="carril" tabindex="0" aria-label="El resto del día">${resto.map(mini).join('')}</ul></section>` : ''}
-  ${avs.join('')}`;
+  ${contador.revision()}${avs.join('')}`;
 }
 
 const casilla = (h, dia, m, pasado) => {
@@ -354,8 +354,8 @@ function vPerfil() {
   <ul class="filas">${otros.map(x => `<li><button type="button" class="fila" data-a="persona" data-q="${x.id}">${cara(x)}<span><b>${esc(nombre(x))}</b><small>${textoHorario(x)}</small></span>${ico('sigue')}</button></li>`).join('')}
   <li><button type="button" class="fila" data-a="nueva"><span class="redondo">${ico('mas')}</span><span><b>Añadir a alguien</b><small>Para repartir las raciones en casa</small></span></button></li></ul>
   ${nube?.fila() || ''}</section>
-  <section><h2>En qué se basa el menú</h2><p>Las cantidades salen del peso, el objetivo, la proteína y la grasa elegidas y los entrenos de cada uno. Las calorías son un tope y la proteína, un mínimo; en hidratos y grasa hay algo de margen de un día a otro.</p><p>Una vez por semana sale un capricho salado y otro dulce. Salen enteros, para disfrutarlos. Para compensarlos, el resto de ese día es más ligero (hasta un 30 % menos) y, si hace falta, los demás días bajan como mucho un 6 %. Se quitan hidratos y grasa, y se guarda la proteína todo lo posible.</p>
-  <details class="plega"><summary>Ver criterios y fuentes</summary><div>
+  <section class="sobre"><h2>Sobre MyDiet</h2><details class="grupo"><summary>En qué se basa el menú</summary><div><p>Las cantidades salen del peso, el objetivo, la proteína y la grasa elegidas y los entrenos de cada uno. Las calorías son un tope y la proteína, un mínimo; en hidratos y grasa hay algo de margen de un día a otro.</p><p>Una vez por semana sale un capricho salado y otro dulce. Salen enteros, para disfrutarlos. Para compensarlos, el resto de ese día es más ligero (hasta un 30 % menos) y, si hace falta, los demás días bajan como mucho un 6 %. Se quitan hidratos y grasa, y se guarda la proteína todo lo posible.</p></div></details>
+  <details class="grupo"><summary>Criterios y fuentes</summary><div>
   <p>Proteína: si entrenas dos días o más, 2 g por kilo para perder grasa, 1,8 para ganar músculo y 1,7 para mantenerte. Por encima de 1,6 g ya no se gana más músculo (<a href="https://pubmed.ncbi.nlm.nih.gov/28698222/" target="_blank" rel="noopener">Morton y otros, 2018</a>), pero al recortar calorías conviene algo más: de 2,3 a 3,1 g por kilo de masa magra en deportistas (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4033492" target="_blank" rel="noopener">Helms y otros, 2014</a>). Si no entrenas, entre 1,3 y 1,6 g. Eso es la proteína «Alta»; la «Normal» es un 10 % menos, la «Baja» un 20 % menos y la «Muy alta» un 20 % más.</p>
   <p>Grasa e hidratos: la grasa se lleva un 22, un 30 o un 40 % de la energía, según la que elijas, y los hidratos el resto. Nunca baja de 0,7 g por kilo. Con pocas o con muchas grasas se pierde más o menos lo mismo si las calorías son iguales (<a href="https://pubmed.ncbi.nlm.nih.gov/28630601/" target="_blank" rel="noopener">Sociedad Internacional de Nutrición Deportiva, 2017</a>). Los días que entrenas suben los hidratos.</p>
   <p>Ritmo: para perder grasa sin perder músculo se aconseja entre un 0,5 y un 1 % del peso a la semana (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4033492" target="_blank" rel="noopener">Helms y otros, 2014</a>). Aquí el rápido es un 0,75 %. Para ganar músculo, el exceso es como mucho de un 12 % de las calorías (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6680710" target="_blank" rel="noopener">Iraki y otros, 2019</a>).</p>
@@ -367,8 +367,8 @@ function vPerfil() {
   <p>Gustos: lo que alguien marca con «Nunca» no sale cuando come en casa. Si come con más gente, lo que marca con «Poco» tampoco: se deja para los días que come fuera, y así los demás aprovechan para comer lo que a esa persona no le gusta. Si come solo, lo que marca con «Poco» sale como mucho una vez a la semana.</p>
   <p>Nota de los productos: 45 puntos por perfil nutricional, 35 por ingredientes y procesado, 10 por micronutrientes y 10 por origen y etiqueta. Los pesos son un criterio propio de esta app, no un estándar científico. Datos de Mercadona y de <a href="https://es.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (licencia ODbL).</p>
   <p>Esta app es personal y no tiene relación con Mercadona.</p>
-  <p>Esto no sustituye a un nutricionista. Si tienes una enfermedad, tomas medicación o estás embarazada, consulta antes.</p></div></details></section>
-  <section><h2>Fotos</h2><p>Las de productos son de la tienda online de Mercadona. Las de platos están creadas con IA a partir de la receta, así que el tuyo puede quedar algo distinto. Si un plato aún no tiene foto o le cambias un ingrediente, verás sus ingredientes.</p></section>
+  <p>Esto no sustituye a un nutricionista. Si tienes una enfermedad, tomas medicación o estás embarazada, consulta antes.</p></div></details>
+  <details class="grupo"><summary>De dónde salen las fotos</summary><div><p>Las de productos son de la tienda online de Mercadona. Las de platos están creadas con IA a partir de la receta, así que el tuyo puede quedar algo distinto. Si un plato aún no tiene foto o le cambias un ingrediente, verás sus ingredientes.</p></div></details></section>
   <section><h2>Tus datos</h2><p>${nube?.activa() ? 'Se guardan en este móvil y se comparten al momento con tu familia. Haz una copia de vez en cuando.' : 'Se guardan solo en este dispositivo. Haz una copia de vez en cuando: si borras los datos del navegador, se pierden.'}</p><div class="botones" style="margin-top:12px"><button type="button" class="b sec" data-a="copia">Descargar copia</button><button type="button" class="b sec" data-a="importar">Recuperar copia</button><button type="button" class="b tx peligro" data-a="borrar">Borrar todo</button></div><input type="file" id="fich" accept=".json,application/json" hidden></section>`;
 }
 function pPersona(id) {
