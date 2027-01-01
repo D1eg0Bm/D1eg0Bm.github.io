@@ -1,6 +1,6 @@
 // Lógica de la app, sin interfaz. Todo lo que decide menús, cantidades, lista y despensa está aquí.
 import { ALIMENTOS } from './datos/alimentos.js';
-import { RECETAS, POR_ID } from './datos/recetas.js';
+import { RECETAS, POR_ID, ORIGENES } from './datos/recetas.js';
 import { cambiables, nombreDe, pasosDe, basicosDe, primos, encaje, racion } from './cambios.js';
 import { apetece, deMes } from './estacion.js';
 import { objetivos, objetivoDia } from './nutricion.js';
@@ -716,6 +716,14 @@ const APODOS = { pollo: 'ave', picada: 'carne picada', calamar: 'chipirones', ga
 const DE_TODOS = { queso: 'queso', cottage: 'queso', burrata: 'queso', untar: 'queso', fundir: 'queso', quesoazul: 'queso', mascarpone: 'queso', magra: 'carne', roja: 'carne', blanco: 'pescado', azul: 'pescado azul', conserva: 'pescado lata', marisco: 'marisco', legumbre: 'legumbre', fruto: 'fruto seco', semilla: 'semillas', pan: 'pan', leche: 'leche', yogur: 'yogur' };
 const NOMBRES = Object.entries(ALIMENTOS).map(([k, a]) => [k, ' ' + llano(`${a.nombre} ${APODOS[k] || ''} ${DE_TODOS[a.g] || ''}`)]);
 export const buscaAlimentos = q => { const ps = palabras(q); return ps.length ? NOMBRES.filter(([, n]) => ps.every(p => n.includes(' ' + p))).sort((a, b) => b[1].startsWith(' ' + ps[0]) - a[1].startsWith(' ' + ps[0]) || a[1].localeCompare(b[1])).map(([k]) => k) : []; };
+// Platos por su nombre o por lo que llevan, para cambiar una marca. Van antes los que lo tienen en el nombre
+const DE_ALIMENTO = Object.fromEntries(NOMBRES); let platos = null;
+export function buscaPlatos(q) {
+  const ps = palabras(q); if (!ps.length) return [];
+  platos ??= RECETAS.map(r => ({ r, n: ' ' + llano(r.nombre).replace(/[^a-z0-9]+/g, ' ') + ' ', i: r.ing.map(i => DE_ALIMENTO[i.k]).join('') + ` ${llano(ORIGENES[r.o] || '')} ${{ D: 'desayuno', M: 'merienda' }[r.m] || 'comida cena'}` }));
+  const nota = x => { const en = ps.filter(p => x.n.includes(' ' + p)).length; return en < ps.length ? 9 - en / ps.length : (x.n.startsWith(' ' + ps[0]) ? 0 : 2) + (ps.every(p => new RegExp(` ${p}(e?s)? `).test(x.n)) ? 0 : 1); };
+  return platos.filter(x => ps.every(p => x.n.includes(' ' + p) || x.i.includes(' ' + p))).map(x => [nota(x), x.r]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+}
 // Con qué alimentos del menú se corresponde un producto { id } o un texto { t }, del más parecido al menos. «si»: el nombre coincide del todo
 const palabras = s => llano(s).split(/[^a-z0-9]+/).filter(w => w && !['de', 'del', 'la', 'el', 'con', 'en', 'y', 'o'].includes(w)).map(w => w.length > 3 ? w.replace(/([^aeiou])es$|([aeiou])s$/, '$1$2') : w);
 export function comoAlimento(cat, { id, t }) {

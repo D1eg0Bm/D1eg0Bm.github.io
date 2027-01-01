@@ -208,3 +208,10 @@ test('el domingo avisa de descongelar lo del lunes', () => {
   assert.deepEqual(M.descongela(e, null, 6, L), [{ k: 'pollo', g: 400, m: 'C' }]); assert.deepEqual(M.descongela(e, null, 5, L), []);
   e.stock.push({ u: 'b', k: 'pollo', g: 500, cad: '2027-01-06', cong: false }); assert.deepEqual(M.descongela(e, null, 6, L), []);
 });
+test('buscar un plato por su nombre o por lo que lleva', () => {
+  const n = q => M.buscaPlatos(q).map(r => r.nombre);
+  assert.ok(n('pisto').length && /pisto/i.test(n('pisto')[0])); assert.deepEqual(n('PISTO'), n('pisto '));
+  const g = M.buscaPlatos('garbanzos'); assert.ok(g.length > 3); assert.ok(g.every(r => /garbanzo/i.test(r.nombre) || r.ing.some(i => ['garbanzo', 'harinagarbanzo'].includes(i.k))));
+  const con = g.map(r => /garbanzo/i.test(r.nombre)); assert.equal(con.lastIndexOf(true) + 1, con.filter(Boolean).length, 'primero los que lo dicen en el nombre');
+  assert.ok(n('pollo arroz').length && n('pollo arroz').length < n('pollo').length); assert.deepEqual(n('xyzq'), []); assert.deepEqual(n(' '), []); assert.deepEqual(n('(.*'), []);
+});

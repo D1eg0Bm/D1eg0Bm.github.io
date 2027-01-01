@@ -27,7 +27,7 @@ export function textoMarcas(e) {
 
 export function creaProbar({ app, estado, guarda, fi, volver }) {
   const $ = s => app.querySelector(s);
-  let filtro = '', modo = 'uno', cola = [], hechos = [];
+  let filtro = '', modo = 'uno', cola = [], hechos = [], texto = '', tocados = new Set();
   const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const visibles = () => ORDEN.filter(r => sirve(estado(), r) && (!filtro || de(r) === filtro || r.m === filtro));
   const rellena = () => { cola = visibles().filter(r => !M.marcaDe(estado(), r.id)).map(r => r.id); };
@@ -110,23 +110,42 @@ export function creaProbar({ app, estado, guarda, fi, volver }) {
   const fila = r => { const v = M.marcaDe(estado(), r.id), nom = esc(nombreDe(estado(), r)); return `<li class="marcaf"><span class="fila">${dibuja(r)}<span><b>${nom}</b><small>${cuando(r)}, ${r.min} min</small></span></span><span class="niv tres" role="group" aria-label="${nom}">${[-1, 1, 2].map(n => `<button type="button" class="m${n}" data-p="fila" data-id="${r.id}" data-v="${n}" aria-pressed="${v === n}">${M.PLATO[n]}</button>`).join('')}</span></li>`; };
   const ayuda = '<b>No</b>, nunca sale. <b>Top</b>, sale más.';
 
+  // Buscar un plato para cambiar su marca. Busca en todos, da igual el filtro o si ya está marcado
+  const MAX = 60;
+  function busca() {
+    const q = texto.trim(), caja = $('.probar'), res = $('#pres'); if (!caja) return;
+    const buscaba = caja.classList.contains('busca'); caja.classList.toggle('busca', !!q); caja.classList.toggle('uno', !q && modo === 'uno');
+    if (!q) {
+      res.innerHTML = ''; $('#pn').textContent = ''; if (!buscaba) return;
+      if (modo === 'lista') $('.todos').innerHTML = visibles().map(fila).join('');
+      else if (tocados.size) { hechos = hechos.filter(h => !tocados.has(h.id)); const quedan = visibles().filter(r => !M.marcaDe(estado(), r.id)).map(r => r.id); cola = [...cola.filter(id => quedan.includes(id)), ...quedan.filter(id => !cola.includes(id))]; mazo(); }
+      tocados.clear(); return cuenta();
+    }
+    const todos = M.buscaPlatos(q), xs = todos.filter(r => sirve(estado(), r)), no = todos.length - xs.length;
+    $('#pn').textContent = xs.length ? xs.length === 1 ? '1 plato' : `${xs.length} platos` : no ? 'No sale en tus menús' : 'No hay ningún plato así';
+    res.innerHTML = `${xs.length ? `<ul class="filas">${xs.slice(0, MAX).map(fila).join('')}</ul>` : ''}${xs.length > MAX ? `<p class="suave">Aquí están los ${MAX} primeros. Escribe algo más para afinar.</p>` : ''}${no ? `<p class="suave">${xs.length ? no === 1 ? 'Hay otro que no sale' : `Hay otros ${no} que no salen` : no === 1 ? 'Hay un plato, pero no sale' : `Hay ${no} platos, pero no salen`} porque ${no === 1 ? 'lleva' : 'llevan'} algo que no comes. Eso se cambia en Perfil, en «Mis gustos».</p>` : xs.length ? '' : '<p class="suave">Prueba con otra palabra o con algo que lleve, como «garbanzos».</p>'}`;
+  }
+  app.addEventListener('input', ev => { if (ev.target.id !== 'pq') return; texto = ev.target.value; busca(); scrollTo(0, 0); });
+  app.addEventListener('submit', ev => { if (ev.target.id === 'fpq') { ev.preventDefault(); $('#pq').blur(); } }); // «Buscar» guarda el teclado
+
   function vista() {
     const uno = modo === 'uno';
     return `<div class="probar ${uno ? 'uno' : ''}"><header class="cab"><button type="button" class="redondo" data-p="volver" aria-label="Volver al perfil">${ico('atras')}</button><h1 tabindex="-1">¿Qué te gusta?</h1><button type="button" class="redondo" data-p="modo" aria-label="${uno ? 'Ver en lista' : 'Ver de uno en uno'}">${ico(uno ? 'filas' : 'cartas')}</button></header>
+    <form id="fpq" class="buscap" role="search">${ico('lupa')}<input id="pq" type="search" maxlength="40" autocomplete="off" autocapitalize="off" enterkeyhint="search" aria-label="Busca un plato" placeholder="Busca un plato" value="${esc(texto)}"></form>
     <div class="op corre" role="group" aria-label="Qué platos ver">${FILTROS.map(([k, n]) => `<button type="button" data-p="filtro" data-k="${k}" aria-pressed="${k === filtro}">${n}</button>`).join('')}</div>
     <div class="avance"><span id="pcuenta"></span><button type="button" class="b tx" data-p="copiar">Copiar mis marcas</button><div class="progreso" role="progressbar" aria-label="Platos marcados" aria-valuemin="0"><i></i></div></div>
     ${uno ? `<div class="mazo"></div><div class="manda"><button type="button" class="b no" data-p="no">${ico('cerrar')}No</button><button type="button" class="b" data-p="si">${ico('corazon')}Me gusta</button><button type="button" class="b top" data-p="top">${ico('estrella')}Top</button><div class="otras"><button type="button" class="redondo" data-p="deshacer" aria-label="Volver al anterior">${ico('vuelta')}</button><p class="suave">${ayuda}</p><button type="button" class="redondo" data-p="paso" aria-label="Dejar para luego">${ico('sigue')}</button></div></div><p class="oculto" id="pdice" role="status"></p>`
-      : `<p class="suave">${ayuda} Toca otra vez para quitar la marca.</p><ul class="filas">${visibles().map(fila).join('')}</ul>`}</div>`;
+      : `<p class="suave ayuda">${ayuda} Toca otra vez para quitar la marca.</p><ul class="filas todos">${visibles().map(fila).join('')}</ul>`}<div class="result"><p class="pn" id="pn" role="status"></p><p class="suave">${ayuda} Toca otra vez para quitar la marca.</p><div id="pres"></div></div></div>`;
   }
-  function pinta() { app.innerHTML = vista(); if (modo === 'uno') mazo(); else cuenta(); }
+  function pinta() { app.innerHTML = vista(); if (modo === 'uno') mazo(); else cuenta(); if (texto.trim()) busca(); }
   app.addEventListener('click', ev => {
     const b = ev.target.closest('[data-p]'); if (!b) return; const d = b.dataset;
     if (d.p === 'volver') volver();
     if (d.p === 'si') decide(1); if (d.p === 'top') decide(2); if (d.p === 'no') decide(-1); if (d.p === 'paso') decide(0); if (d.p === 'deshacer') deshace();
     if (d.p === 'copiar') copia();
-    if (d.p === 'modo') { modo = modo === 'uno' ? 'lista' : 'uno'; hechos = []; rellena(); pinta(); scrollTo(0, 0); $('[data-p=modo]').focus({ preventScroll: true }); }
+    if (d.p === 'modo') { modo = modo === 'uno' ? 'lista' : 'uno'; hechos = []; texto = ''; rellena(); pinta(); scrollTo(0, 0); $('[data-p=modo]').focus({ preventScroll: true }); }
     if (d.p === 'filtro') { const x = $('.corre').scrollLeft; filtro = d.k; hechos = []; rellena(); pinta(); $('.corre').scrollLeft = x; const n = $(`[data-p=filtro][data-k="${filtro}"]`); n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
-    if (d.p === 'fila') { const e = estado(), v = +d.v; M.marcar(e, d.id, M.marcaDe(e, d.id) === v ? 0 : v); guarda(); const li = b.closest("li"); li.outerHTML = fila(POR_ID[d.id]); $(`[data-p=fila][data-id="${d.id}"][data-v="${v}"]`)?.focus({ preventScroll: true }); cuenta(); }
+    if (d.p === 'fila') { const e = estado(), v = +d.v; M.marcar(e, d.id, M.marcaDe(e, d.id) === v ? 0 : v); guarda(); tocados.add(d.id); const li = b.closest("li"); li.outerHTML = fila(POR_ID[d.id]); $(`[data-p=fila][data-id="${d.id}"][data-v="${v}"]`)?.focus({ preventScroll: true }); cuenta(); }
   });
-  return { pinta, abre() { hechos = []; modo = 'uno'; filtro = ''; rellena(); } };
+  return { pinta, abre() { hechos = []; modo = 'uno'; filtro = ''; texto = ''; tocados.clear(); rellena(); } };
 }
