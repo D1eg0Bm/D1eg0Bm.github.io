@@ -17,7 +17,9 @@ const RANGOS = [[30, '1 mes'], [90, '3 meses'], [180, '6 meses'], [365, '1 año'
 // Cantidades de vitaminas y minerales: con decimales solo si hacen falta
 const cant = (v, u) => `${v >= 100 ? miles(v) : v >= 10 ? kg(Math.round(v)) : dec1(v)}${u ? ` ${u}` : ''}`;
 // «plan» es lo que toca comer y «nutricion» lo que se ha comido. Gasto no sale de primeras: se pone en Personalizar o se abre desde Balance
-const SECCIONES = [['peso', 'Peso'], ['nutricion', 'Comido'], ['objetivo', 'Objetivo'], ['balance', 'Balance'], ['plan', 'Calorías y macros'], ['micros', 'Vitaminas y minerales'], ['habitos', 'Hábitos'], ['medidas', 'Medidas'], ['fotos', 'Fotos'], ['pasos', 'Pasos'], ['estrategia', 'Estrategia'], ['gasto', 'Gasto']];
+// Van por parejas: cómo voy, lo que toca y lo comido, la diferencia y cómo se ajusta, el cuerpo, la constancia
+const SECCIONES = [['peso', 'Peso'], ['objetivo', 'Objetivo'], ['plan', 'Calorías y macros'], ['nutricion', 'Comido'], ['micros', 'Vitaminas y minerales'], ['balance', 'Balance'], ['estrategia', 'Estrategia'], ['medidas', 'Medidas'], ['fotos', 'Fotos'], ['pasos', 'Pasos'], ['habitos', 'Hábitos'], ['gasto', 'Gasto']];
+const ORDEN_ANTES = 'peso,nutricion,objetivo,balance,plan,micros,habitos,medidas,fotos,pasos,estrategia'; // quien solo eligió qué se ve, sin moverlo, estrena el orden nuevo
 const FIJOS0 = ['fibra', 'ca', 'fe', 'mg', 'c', 'd'];
 const NOTA_FOTOS = 'Las fotos, las medidas, los pasos y el ciclo se quedan en este móvil. No se comparten con la familia.';
 
@@ -51,20 +53,21 @@ export function creaProgreso({ app, panel, abre, cierra, datos, yo, persona, nom
   // ——— Panel
   // Los paneles ordenados antes de que existiera «plan» guardan el sitio: Comido va donde estaba Gasto
   const panelDe = v => {
-    const ks = SECCIONES.map(x => x[0]), nuevo = v.orden?.includes('plan'), pasa = xs => nuevo ? xs || [] : (xs || []).map(k => k === 'gasto' ? 'nutricion' : k === 'nutricion' ? 'plan' : k), o = pasa(v.orden).filter(k => ks.includes(k));
+    const ks = SECCIONES.map(x => x[0]), nuevo = v.orden?.includes('plan'), pasa = xs => nuevo ? xs || [] : (xs || []).map(k => k === 'gasto' ? 'nutricion' : k === 'nutricion' ? 'plan' : k), g = pasa(v.orden).filter(k => ks.includes(k)), o = g.filter(k => k !== 'gasto').join() === ORDEN_ANTES ? [] : g;
     return { ks: [...o, ...ks.filter(k => !o.includes(k))], fuera: nuevo ? pasa(v.ocultas) : [...pasa(v.ocultas), 'gasto'] };
   };
   const estadoGasto = () => { const { q, p } = c(), r = K.revision(e(), q, hoy(), c().pasos().kcal); return r.listo ? p.gasto ? 'Medido' : 'Listo para medir' : 'Reuniendo datos'; };
+  const macros = o => `<span class="metas">${[['Proteína', o.prot], ['Hidratos', o.hid], ['Grasa', o.grasa]].map(([n, v]) => `<span>${n} <i>${miles(v)} g</i></span>`).join('')}</span>`;
   const FICHA = {
     peso: () => { const ts = c().h().todos, u = ts.at(-1), r = P.ritmo(ts, hoy()); return [u ? `${dec1(u.t)} kg` : 'Sin datos', r === null ? 'Tendencia' : Math.abs(r) < .05 ? 'Estable' : `${mas(r, dec2)} kg por semana`, chispa(ts.slice(-40).map(x => x.t))]; },
     gasto: () => { const s = c().h().gasto; return [`${miles(c().o.gasto)} kcal`, estadoGasto(), s.some(x => x.medido) ? chispa(s.slice(-60).map(x => x.k)) : '']; },
     objetivo: () => { const k = c().camino(); return k.m && !k.mant ? [k.listo ? 'Conseguido' : `${Math.round(k.hecho * 100)} %`, k.fecha ? `Llegas el ${corta(k.fecha)}` : `Hasta ${dec1(k.m.kg)} kg`, linea2(k.hecho)] : [k.m ? `${dec1(k.m.kg)} kg` : minus(OBJ[c().o.objetivo]).replace(/^./, x => x.toUpperCase()), k.m ? `Estás a ${dec1(Math.abs(k.lejos))} kg` : 'Pon un peso y verás la fecha', '']; },
     balance: () => { const b = P.balance(c().h(), contra, 30, hoy()); return [b.ds.length ? `${mas(b.dif)} kcal` : 'Sin datos', `Al día, frente ${contra === 'gasto' ? 'al gasto' : 'al tope'}`, b.ds.length > 1 ? chispa(b.ds.map(x => x.come - x.frente)) : '']; },
-    nutricion: () => { const xs = c().h().comido.filter(x => x.ok).slice(-7); return [xs.length ? `${miles(media(xs, 'kcal'))} kcal` : 'Sin datos', xs.length ? `Media de ${xs.length} ${xs.length === 1 ? 'día' : 'días'}` : 'Hacen falta días completos', chispa(xs.map(x => x.kcal))]; },
+    nutricion: () => { const xs = c().h().comido.filter(x => x.ok).slice(-7); return [xs.length ? `${miles(media(xs, 'kcal'))} kcal` : 'Sin datos', xs.length ? `Media de ${xs.length} ${xs.length === 1 ? 'día' : 'días'}` : 'Hacen falta días completos', xs.length ? macros({ prot: media(xs, 'p'), hid: media(xs, 'h'), grasa: media(xs, 'g') }) + chispa(xs.map(x => x.kcal)) : '']; },
     habitos: () => { const h = P.habitos(c().q, c().z, hoy()), x = c().p.simple ? h.comida : h.peso; return [`${x.racha} ${x.racha === 1 ? 'semana' : 'semanas'}`, c().p.simple ? 'De racha con la comida' : 'De racha pesándote'.replace('pesándote', deMi() ? 'pesándote' : 'con el peso'), '']; },
     medidas: () => { const ks = elegidas(), s = [...ks.filter(k => k === 'cintura'), ...ks].map(k => [k, P.serieMedida(c().z, k)]).find(x => x[1].length); return s ? [`${dec1(s[1].at(-1).v)} ${V.unidadDe(s[0])}`, V.NOMBRE_MEDIDA[s[0]], chispa(s[1].map(x => x.v))] : ['Sin datos', 'Cintura, brazo, muslo…', '']; },
     fotos: () => ['Antes y después', 'De frente, de lado y de espaldas', ''], pasos: () => { const x = c().pasos(); return [x.semana === null ? 'Sin datos' : miles(x.semana), 'Pasos al día, esta semana', chispa(x.xs.slice(-30).map(y => y.n))]; },
-    plan: () => { const o = c().o; return [`${miles(o.kcal)} kcal`, `${deMi() ? 'Tu' : 'Su'} objetivo, de media`, `<span class="metas">${[['Proteína', o.prot], ['Hidratos', o.hid], ['Grasa', o.grasa]].map(([n, v]) => `<span>${n} <i>${miles(v)} g</i></span>`).join('')}</span>`]; },
+    plan: () => { const o = c().o; return [`${miles(o.kcal)} kcal`, `${deMi() ? 'Tu' : 'Su'} objetivo, de media`, macros(o)]; },
     estrategia: () => [PROG[c().p.prog || ''], comeAsi(c().p), '']
   };
   const media = (xs, k) => xs.length ? xs.reduce((a, x) => a + x[k], 0) / xs.length : 0;
