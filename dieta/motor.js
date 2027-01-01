@@ -423,7 +423,7 @@ export function sumarPersona(e, cat, sem, p, desde = 0) {
   // Un acompañante que no le gusta se cambia por otro (si ya está comprado, solo lo que no come)
   sem.dias.forEach((d, i) => { if (i >= desde) for (const m of ['C', 'N']) { const h = d[m]; if (h.r && !h.fuera && !h.hecho && !h.no[p.id] && (!sem.compra.veces || !permitida(p, POR_ID[h.r], h.subs))) reparar(e, sem, h, i, m); } });
   // Lo que no come, fuera: se cambia ese plato por otro que puedan comer todos (con lo que haya en casa, si ya está comprado)
-  sem.dias.forEach((d, i) => { if (i >= desde) for (const m of ['C', 'N']) { const h = d[m]; if (!h.r || h.fuera || h.hecho || h.no[p.id] || permitida(p, POR_ID[h.r], h.subs)) continue; const a = alternativas(e, cat, sem, i, m, h.est)[0] || alternativas(e, cat, sem, i, m)[0]; if (a) cambiar(e, cat, sem, i, m, a.r.id, h.est); else h.no[p.id] = 1; } });
+  sem.dias.forEach((d, i) => { if (i >= desde) for (const m of ['C', 'N']) { const h = d[m]; if (!h.r || h.fuera || h.hecho || h.no[p.id] || permitida(p, POR_ID[h.r], h.subs)) continue; const a = relevo(e, cat, sem, i, m, h.est); if (a) cambiar(e, cat, sem, i, m, a.r.id, h.est); else h.no[p.id] = 1; } });
   if (!sem.compra.veces) ajustar(e, cat, sem, desde);
 }
 // Alguien deja la casa: fuera de los menús que quedan
@@ -461,7 +461,7 @@ export function suma(e, h, m, p) {
 }
 export function recomponer(e, cat, sem, desde = 0) {
   const quedan = () => activos(sem).filter(x => x.dia >= desde);
-  if (!sem.compra.veces) for (const { h, dia, m, p } of quedan()) if (compartido(m) && !comen(e, h, m).every(q => permitida(q, POR_ID[h.r], h.subs)) && !reparar(e, sem, h, dia, m)) { const a = alternativas(e, cat, sem, dia, m, h.est)[0] || alternativas(e, cat, sem, dia, m)[0]; if (a) { h.r = a.r.id; h.subs = a.subs; } }
+  if (!sem.compra.veces) for (const { h, dia, m, p } of quedan()) if (compartido(m) && !comen(e, h, m).every(q => permitida(q, POR_ID[h.r], h.subs)) && !reparar(e, sem, h, dia, m)) { const a = relevo(e, cat, sem, dia, m, h.est); if (a) { h.r = a.r.id; h.subs = a.subs; } }
   if (!sem.compra.veces) return ajustar(e, cat, sem, desde);
   for (const { h, dia, m, p } of quedan()) if (!suma(e, h, m, p)) racionaHueco(e, sem, h, dia, m, p);
 }
@@ -743,9 +743,10 @@ export const libre = (e, sem, salvo) => { const st = stockTotal(e), n = sem ? ne
 
 // ——— Cambios de plato
 export function faltanPara(e, sem, ing, h) { const l = libre(e, sem, h); return Object.entries(ing).filter(([k, g]) => (l[k] || 0) < g * .85).map(([k]) => k); }
-export function alternativas(e, cat, sem, dia, m, est = '', p = null) {
-  const h = huecoDe(sem, dia, m, p), comprada = sem.compra.veces > 0, gente = comen(e, { ...h, fuera: false }, m, p);
-  const quien = gente.length ? gente : e.personas, arregla = r => arreglo(quien, r, sem.lunes, { dias: compartido(m) ? dia - sem.inicio : 0, hay: enCasa(e) }), goloso = r => r.cap ? POR_ID[h.r]?.cap ? -8 : 12 : 0, va = r => r.m.includes(m) && r.id !== h.r && toca(r, sem.lunes) && (!est || r.estilo.includes(est)) && sirve(quien, r, sem.lunes);
+// Un capricho solo se cambia por otro capricho; con «todo» vale cualquier plato
+export function alternativas(e, cat, sem, dia, m, est = '', p = null, todo = false) {
+  const h = huecoDe(sem, dia, m, p), solo = !todo && esCapricho(h), comprada = sem.compra.veces > 0, gente = comen(e, { ...h, fuera: false }, m, p);
+  const quien = gente.length ? gente : e.personas, arregla = r => arreglo(quien, r, sem.lunes, { dias: compartido(m) ? dia - sem.inicio : 0, hay: enCasa(e) }), goloso = r => r.cap ? POR_ID[h.r]?.cap ? -8 : 12 : 0, va = r => r.m.includes(m) && r.id !== h.r && (!solo || r.cap) && toca(r, sem.lunes) && (!est || r.estilo.includes(est)) && sirve(quien, r, sem.lunes);
   if (compartido(m)) {
     const otros = activos(sem).filter(x => x.h !== h && compartido(x.m)).map(x => ({ ...sitio(e, x.h, x.dia, x.m, null), r: POR_ID[x.h.r] }));
     const ctx = contexto(e, { modo: sem.modo, inicio: sem.inicio, lunes: sem.lunes, quierePrep: sem.quierePrep, previos: previosDe(e, sem.lunes) }), yo = sitio(e, { ...h, fuera: false }, dia, m, null);
@@ -762,6 +763,11 @@ export function alternativas(e, cat, sem, dia, m, est = '', p = null) {
       const subs = arregla(r), faltan = comprada ? faltanPara(e, sem, raciones(r, objetivoHueco(q.perfil, dia, m), subs, null), h) : [];
       return { r, subs, faltan, c: -preferencia(q, r) - EPOCA / 2 * apetece(r, sem.lunes) + goloso(r) + faltan.length * 6 + (porProbar(q, r) ? 3 : 0) };
     }).sort((a, b) => a.c - b.c);
+}
+// El que entra solo cuando alguien no puede comer el que había. Si era un capricho y no queda otro que valga, un plato normal antes que nada
+function relevo(e, cat, sem, dia, m, est, p = null) {
+  if (esCapricho(huecoDe(sem, dia, m, p))) for (const x of new Set([est, ''])) { const a = alternativas(e, cat, sem, dia, m, x, p).find(a => !a.faltan.length); if (a) return a; }
+  return alternativas(e, cat, sem, dia, m, est, p, true)[0] || alternativas(e, cat, sem, dia, m, '', p, true)[0];
 }
 export function cambiar(e, cat, sem, dia, m, id, est, p) {
   const h = huecoDe(sem, dia, m, p), eraCapricho = esCapricho(h);
@@ -838,7 +844,7 @@ export function volverACasa(e, cat, sem, dia, m, quien) {
   const p = compartido(m) ? null : quien, h = huecoDe(sem, dia, m, p);
   if (compartido(m)) { if (quien) delete h.no[quien]; else h.no = {}; if (!e.personas.some(q => !h.no[q.id])) h.no = {}; }
   h.fuera = false;
-  if (!h.r || (compartido(m) && !((sem.compra.veces && comen(e, h, m).every(q => permitida(q, POR_ID[h.r], h.subs))) || reparar(e, sem, h, dia, m)))) { const a = alternativas(e, cat, sem, dia, m, h.est, p)[0] || alternativas(e, cat, sem, dia, m, '', p)[0]; if (a) { h.r = a.r.id; h.subs = a.subs; } }
+  if (!h.r || (compartido(m) && !((sem.compra.veces && comen(e, h, m).every(q => permitida(q, POR_ID[h.r], h.subs))) || reparar(e, sem, h, dia, m)))) { const a = relevo(e, cat, sem, dia, m, h.est, p); if (a) { h.r = a.r.id; h.subs = a.subs; } }
   racionar(e, sem, dia, m, p);
   if (!sem.compra.veces) ajustar(e, cat, sem);
 }

@@ -334,6 +334,17 @@ test('al cambiar un plato normal, los caprichos no salen los primeros; al cambia
   const e = nuevo(), s = M.planificar(e, cat, L), { i, m } = capr(s).find(x => M.compartido(x.m));
   assert.ok(M.alternativas(e, cat, s, 0, 'N').slice(0, 5).every(a => !a.r.cap)); assert.ok(M.alternativas(e, cat, s, i, m).slice(0, 3).every(a => a.r.cap));
 });
+test('un capricho solo se cambia por otro capricho, salado o dulce, con la compra hecha o sin hacer', () => {
+  const e = nuevo(), s = M.planificar(e, cat, L), q = yo(e), mira = () => { for (const { i, m } of capr(s)) { const p = M.compartido(m) ? null : q.id, xs = M.alternativas(e, cat, s, i, m, '', p); assert.ok(xs.length > 5 && xs.every(a => a.r.cap), `${m} ${xs.length}`); } };
+  mira(); const { i, m } = capr(s).find(x => M.compartido(x.m)); M.cambiar(e, cat, s, i, m, M.alternativas(e, cat, s, i, m)[0].r.id); mira(); assert.equal(capr(s).length, 2);
+  e.semanas[L] = s; M.comprado(e, cat, s, M.lista(e, cat, s).filter(x => x.id), L); mira();
+  assert.ok(M.alternativas(e, cat, s, 0, 'N').some(a => !a.r.cap));
+});
+test('si nadie puede comer ningún otro capricho, el hueco no se queda vacío', () => {
+  const e = nuevo(), s = M.planificar(e, cat, L), { i, m } = capr(s).find(x => M.compartido(x.m)); e.semanas[L] = s;
+  for (const r of RECETAS) if (r.cap) M.marcar(yo(e), r.id, -2);
+  assert.deepEqual(M.alternativas(e, cat, s, i, m), []); M.recomponer(e, cat, s); const h = M.huecoDe(s, i, m); assert.ok(h.r && !M.esCapricho(h));
+});
 test('en varias semanas seguidas casi no se repiten platos', () => {
   const e = nuevo(), v = new Set(); let antes = new Set(), rep = 0;
   for (let w = 0; w < 6; w++) { const l = M.sumaDias(L, 7 * w), s = M.planificar(e, cat, l), ps = new Set(s.dias.flatMap(d => [d.C.r, d.N.r])); e.semanas[l] = s; for (const r of ps) { v.add(r); if (antes.has(r)) rep++; } antes = ps; }
