@@ -20,6 +20,7 @@ En familia, comida y cena son las mismas para todos, con la ración de cada uno.
 - `datos/catalogo.json`: productos reales con su nota. Se genera con `MERCADONA_ALMACEN=<código> node dieta/herramientas/catalogo.mjs`. Con `SOLO_NUEVOS=1` solo añade los productos que faltan.
 - Precios: `herramientas/precios.mjs` los pone al día y `.github/workflows/precios.yml` lo lanza cada sábado. `herramientas/precios-zona.json` guarda lo que en la tienda por defecto cuesta distinto que en la zona del catálogo. También mira qué ha dejado de venderse: si un producto falta dos semanas seguidas en varias ciudades, pasa a `fuera` en `datos/tienda.json` y la app avisa; `herramientas/faltan.json` lleva la cuenta.
 - Versiones: `sw.js` lleva la huella de cada archivo. **Después de cambiar cualquier cosa hay que lanzar `node herramientas/version.mjs`**; si no, los móviles siguen con lo anterior (hay una prueba que lo comprueba). La app abre siempre con la copia guardada y la nueva entra entera, al salir de la app o al abrirla.
+- `tema.js`: modo claro, oscuro o el del móvil. Se elige en Perfil y se guarda solo en ese móvil.
 - `arranque.js`: si la página no arranca por mezclar versiones, baja todo de nuevo y recarga.
 - `lista.html`: la lista que se envía. Los productos viajan en el propio enlace.
 - Pruebas: `node --test dieta/herramientas/*.test.mjs`.
