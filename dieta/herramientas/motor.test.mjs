@@ -149,22 +149,24 @@ test('no se repite proteína el mismo día y las sustituciones tienen sentido', 
   const g = nuevo().personas; assert.deepEqual(M.equivalentes(g, 'ajo'), []); assert.ok(M.equivalentes(g, 'merluza').includes('lubina')); assert.deepEqual(M.equivalentes(g, 'prepLentejas'), []);
 });
 
-test('cada semana entran unos pocos platos sin probar, y los que se marcan salen más', () => {
+test('los platos sin marcar salen sin pedirlo, y «No» los quita', () => {
   const nuevos = s => s.dias.flatMap(d => huecos(d).map(([h]) => h.r)).filter(r => r && POR_ID[r].o && !POR_ID[r].cap);
-  for (const p of PERFILES) { const n = nuevos({ dias: planifica(nuevo(p)).dias.map(d => ({ ...d, D: d.C, M: d.C })) }); assert.ok(new Set(n).size >= 1 && new Set(n).size <= 3, n.join()); }
+  for (const p of PERFILES) { const n = nuevos({ dias: planifica(nuevo(p)).dias.map(d => ({ ...d, D: d.C, M: d.C })) }); assert.ok(new Set(n).size >= 5, n.join()); }
   const e = nuevo(), q = yo(e); M.marcar(q, 't-pisto', 1); M.marcar(q, 'w-larb', -1); assert.equal(M.marcaDe(q, 't-pisto'), 1); assert.equal(M.marcaDe(q, 'w-larb'), -1); assert.ok(!M.permitida(q, POR_ID['w-larb']));
   q.notas['w-larb'] = -2; assert.equal(M.marcaDe(q, 'w-larb'), -1); assert.ok(!M.permitida(q, POR_ID['w-larb'])); M.marcar(q, 't-pisto', 2); // un «No me gusta» de antes también es un «No»
   assert.equal(M.marcaDe(q, 't-pisto'), 2);
-  assert.ok([0, 1, 2, 3].some(vuelta => nuevos(M.planificar(e, cat, L, { vuelta })).includes('t-pisto')));
   for (const r of RECETAS) if (!r.o) M.marcar(q, r.id, -2); // aunque digas que no a todo lo de antes, hay menú
   assert.equal(M.planificar(e, cat, L).dias.filter(d => d.C.r && d.N.r && d.D.yo.r && d.M.yo.r).length, 7);
   M.marcar(q, 'w-larb', 0); assert.equal(M.marcaDe(q, 'w-larb'), 0);
 });
-test('«No» no sale nunca, «Me gusta» sale y «Top» sale más, también en desayunos y meriendas', () => {
-  const e = nuevo(), q = yo(e), n = {}, t = {};
-  for (const m of ['C', 'D', 'M']) RECETAS.filter(r => !r.cap && r.m.includes(m)).sort((a, b) => a.id < b.id ? -1 : 1).forEach((r, i) => { const v = [2, 1, -1, 1, 0, 0, 1, 0, 0, 0][i % 10]; M.marcar(q, r.id, v); (n[m] ??= {})[v] = (n[m][v] || 0) + 1; });
-  for (let w = 0; w < 6; w++) { const l = M.sumaDias(L, 7 * w), s = M.planificar(e, cat, l); e.semanas[l] = s; for (const d of s.dias) for (const [h, m] of huecos(d)) { if (M.esCapricho(h)) continue; const g = m === 'N' ? 'C' : m, v = M.marcaDe(q, h.r); (t[g] ??= {})[v] = (t[g][v] || 0) + 1; } }
-  for (const m of ['C', 'D', 'M']) { const x = v => (t[m][v] || 0) / n[m][v]; console.log('  ', m, 'por plato: Top', x(2).toFixed(2), 'Me gusta', x(1).toFixed(2), 'sin marcar', x(0).toFixed(2)); assert.equal(t[m][-1], undefined); assert.ok(x(1) > 0 && x(2) > 1.2 * x(1) && x(1) > x(0), m); }
+test('«No» no sale nunca, «Me gusta» sale y «Top» sale algo más, también en desayunos y meriendas', () => {
+  const n = {}, t = {};
+  for (let v = 0; v < 4; v++) { // con una sola persona, el azar manda demasiado
+    const e = nuevo(), q = yo(e);
+    for (const m of ['C', 'D', 'M']) RECETAS.filter(r => !r.cap && r.m.includes(m)).sort((a, b) => a.id < b.id ? -1 : 1).forEach((r, i) => { const k = [2, 1, -1, 1, 0, 0, 1, 0, 0, 0][(i + v) % 10]; M.marcar(q, r.id, k); (n[m] ??= {})[k] = (n[m][k] || 0) + 1; });
+    for (let w = 0; w < 4; w++) { const l = M.sumaDias(L, 7 * w), s = M.planificar(e, cat, l); e.semanas[l] = s; for (const d of s.dias) for (const [h, m] of huecos(d)) { if (M.esCapricho(h)) continue; const g = m === 'N' ? 'C' : m, k = M.marcaDe(q, h.r); (t[g] ??= {})[k] = (t[g][k] || 0) + 1; } }
+  }
+  for (const m of ['C', 'D', 'M']) { const x = k => (t[m][k] || 0) / n[m][k]; console.log('  ', m, 'por plato: Top', x(2).toFixed(2), 'Me gusta', x(1).toFixed(2), 'sin marcar', x(0).toFixed(2)); assert.equal(t[m][-1], undefined); assert.ok(x(1) > 0 && x(2) > 1.1 * x(1) && x(1) > x(0) * .95, m); if (m === 'C') assert.ok(x(2) < 3.5 * x(0), 'los Top, con medida'); }
 });
 test('al marcar «No», el plato sale también de la semana ya hecha y el día cuadra', () => {
   for (const comprada of [false, true]) {
@@ -370,7 +372,7 @@ test('si nadie puede comer ningún otro capricho, el hueco no se queda vacío', 
 test('en varias semanas seguidas casi no se repiten platos', () => {
   const e = nuevo(), v = new Set(); let antes = new Set(), rep = 0;
   for (let w = 0; w < 6; w++) { const l = M.sumaDias(L, 7 * w), s = M.planificar(e, cat, l), ps = new Set(s.dias.flatMap(d => [d.C.r, d.N.r])); e.semanas[l] = s; for (const r of ps) { v.add(r); if (antes.has(r)) rep++; } antes = ps; }
-  console.log('  distintos en 6 semanas', v.size, '· repetidos de una semana a la siguiente', rep); assert.ok(v.size >= 35 && rep <= 5);
+  console.log('  distintos en 6 semanas', v.size, '· repetidos de una semana a la siguiente', rep); assert.ok(v.size >= 74 && rep === 0);
 });
 test('los macros de cada día suman lo de sus comidas y van con el objetivo', () => {
   const e = nuevo(), s = planifica(e), q = yo(e);
@@ -382,4 +384,17 @@ test('los precios se ponen al día sin perder los de la zona ni creerse disparat
   const r = poner(c, t, { a: 2.2, b: 5, c: 9, x: 3.3 }, '2027-01-02', zona);
   assert.equal(c.productos.a.p, 2.2); assert.equal(c.productos.b.p, 4); assert.equal(c.productos.c.p, 1); assert.equal(t.p[1][4], 3.3); assert.equal(c.precios, '2027-01-02'); assert.deepEqual([r.vistos, r.raros.length], [4, 1]);
   poner(c, t, { b: 6 }, '2027-01-09', zona); assert.equal(c.productos.b.p, 4.8); assert.equal(zona.b, 6);
+});
+test('en la semana no se repite ninguna comida ni cena, ni siendo Top, y sale de todo', () => {
+  const cn = RECETAS.filter(r => !r.cap && /[CN]/.test(r.m));
+  for (const cada of [4, 30]) {
+    const e = nuevo(), q = yo(e), tops = []; cn.forEach((r, i) => { if (i % cada === 0) M.marcar(q, r.id, 2); });
+    for (let w = 0; w < 4; w++) { const l = M.sumaDias(L, 7 * w), s = M.planificar(e, cat, l), xs = s.dias.flatMap(d => [d.C.r, d.N.r]); e.semanas[l] = s; assert.equal(new Set(xs).size, 14, xs.join()); tops.push(xs.filter(r => M.marcaDe(q, r) === 2).length); }
+    const n = tops.reduce((a, b) => a + b); assert.ok(n >= 2 && n <= 4 * 8, `${cada}: ${tops}`);
+  }
+  // Al rehacerla a mitad de semana tampoco sale lo que ya se ha comido, ni lo de la siguiente
+  const e = nuevo(), s = M.planificar(e, cat, L); e.semanas[L] = s; const sig = M.sumaDias(L, 7), t = M.planificar(e, cat, sig); e.semanas[sig] = t;
+  const ya = new Set([...s.dias.slice(0, 3), ...t.dias].flatMap(d => [d.C.r, d.N.r])); for (const vuelta of [1, 2, 3]) for (const d of M.planificar(e, cat, L, { inicio: 3, vuelta }).dias.slice(3)) assert.ok(!ya.has(d.C.r) && !ya.has(d.N.r));
+  // Y con un tope de gasto, igual
+  const f = nuevo(), c = M.planificar(f, cat, L, { tope: 90 }); assert.equal(new Set(c.dias.flatMap(d => [d.C.r, d.N.r])).size, 14);
 });

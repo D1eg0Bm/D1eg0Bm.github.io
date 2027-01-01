@@ -68,7 +68,7 @@ test('a cada uno le cuadra cada día, pase lo que pase con el menú', () => {
     const { meta: m0, total: n } = M.macros(e, s, q, i), sobra = M.topeDia(s, q, i).sobra, meta = { ...m0, kcal: m0.kcal + sobra }; if (!meta.kcal) continue; // con los caprichos dentro
     const k = n[0] / meta.kcal, p = n[1] / meta.prot; if (!M.compensa(s, q)[i].cap) { dias++; if (Math.abs(p - 1) <= .06) justos++; }
     peor.k = Math.max(peor.k, Math.abs(k - 1)); peor.menos = Math.min(peor.menos, p); peor.mas = Math.max(peor.mas, p); peor.grasa = Math.max(peor.grasa, n[3] * 9 / n[0]);
-    assert.ok(Math.abs(k - 1) < mk && 1 - p < mp + (M.compensa(s, q)[i].cap ? .06 : 0) && p - 1 < mp + (M.compensa(s, q)[i].cap ? .2 : 0), `${que}, ${q.nombre} día ${i}: energía ${k.toFixed(2)}, proteína ${p.toFixed(2)}`);
+    assert.ok(Math.abs(k - 1) < mk && 1 - p < mp + (M.compensa(s, q)[i].cap ? .06 : 0) && p - 1 < mp + (M.compensa(s, q)[i].cap ? .3 : 0), `${que}, ${q.nombre} día ${i}: energía ${k.toFixed(2)}, proteína ${p.toFixed(2)}`);
   } for (const x of M.activos(s)) for (const por of [x.h.ing, ...Object.values(x.h.por)]) for (const k in por) assert.ok(por[k] > 0, `${que}: ${x.h.r} ${k} ${por[k]}`); };
   for (const l of ['2027-01-11', '2027-07-12']) {
     const e = casa(), s = M.planificar(e, cat, l); e.semanas[l] = s; mira(e, s, 'plan', .06, .16);
